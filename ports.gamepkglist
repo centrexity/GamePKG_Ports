@@ -55,3 +55,10 @@ title = "Halo: Combat Evolved — bring your Xbox data"
 version = "0.1.0"
 requires_rom = false
 download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.6/halo.gamepkg"
+[[games]]
+id = "com.gamepkg.pokemon-yellow"
+description = "Dependency-free Rust port of gen1recomp's Yellow engine on GamePKG native services. Select your own clean Pokemon Yellow (UE) ROM; no ROM or extracted assets are included."
+title = "Pokemon Yellow — requires your clean UE ROM"
+version = "0.1.19"
+requires_rom = true
+download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.7/pokemon-yellow.gamepkg"

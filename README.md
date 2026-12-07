@@ -35,6 +35,7 @@ Review the [published creator fingerprint](creator-identity.json) before approvi
 | Arkanoo | [arkanoo](arkanoo) | GamePKG |
 | 2048 | [2048](2048) | GamePKG |
 | Halo: Combat Evolved | [halo](halo) | GamePKG 0.1.17 or newer. On 64-bit Linux the default is linux-x86_64. 32-bit Linux and both Windows cross builds are ready. You supply the Xbox disc or extracted maps. The package has no Halo assets and no OpenCE source. See [HALO.md](HALO.md). |
+| Pokemon Yellow | [pokemon-yellow](pokemon-yellow) | GamePKG 0.2.3 native services and your own clean Pokemon Yellow (UE) ROM. No ROM or extracted assets are included. |
 
 ## Native gameplay preview
 
