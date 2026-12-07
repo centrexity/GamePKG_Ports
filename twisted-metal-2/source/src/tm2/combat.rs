@@ -12,10 +12,10 @@
 
 use crate::tm2::game::{damage, mass, max_health, Vehicle, MAX_CARS_IN_MATCH};
 
+use core::fmt;
 pub const COLLIDE_DIST: i32 = 512;
 pub const PICKUP_MAX: usize = 32;
 
-#[derive(Clone, Copy, PartialEq, Debug)]
 pub enum WeaponKind {
     MachineGun,
     Missiles,
@@ -26,13 +26,71 @@ pub enum WeaponKind {
     None,
 }
 
-#[derive(Clone, Copy)]
+// Manual Clone / Copy / PartialEq / Debug impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for WeaponKind {
+    fn clone(&self) -> Self {
+        match self {
+            Self::MachineGun => Self::MachineGun,
+            Self::Missiles => Self::Missiles,
+            Self::Homing => Self::Homing,
+            Self::Napalm => Self::Napalm,
+            Self::RemoteBomb => Self::RemoteBomb,
+            Self::PowerMissiles => Self::PowerMissiles,
+            Self::None => Self::None,
+        }
+    }
+}
+
+impl Copy for WeaponKind {}
+
+impl PartialEq for WeaponKind {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::MachineGun, Self::MachineGun) => true,
+            (Self::Missiles, Self::Missiles) => true,
+            (Self::Homing, Self::Homing) => true,
+            (Self::Napalm, Self::Napalm) => true,
+            (Self::RemoteBomb, Self::RemoteBomb) => true,
+            (Self::PowerMissiles, Self::PowerMissiles) => true,
+            (Self::None, Self::None) => true,
+            _ => false,
+        }
+    }
+}
+
+impl fmt::Debug for WeaponKind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::MachineGun => f.write_str("MachineGun"),
+            Self::Missiles => f.write_str("Missiles"),
+            Self::Homing => f.write_str("Homing"),
+            Self::Napalm => f.write_str("Napalm"),
+            Self::RemoteBomb => f.write_str("RemoteBomb"),
+            Self::PowerMissiles => f.write_str("PowerMissiles"),
+            Self::None => f.write_str("None"),
+        }
+    }
+}
+
+
 pub struct Weapon {
     pub kind: WeaponKind,
     pub damage: i32,
     pub range: i32,
     pub ammo: i32,
 }
+
+// Manual Clone / Copy impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for Weapon {
+    fn clone(&self) -> Self {
+        Self { kind: self.kind.clone(), damage: self.damage.clone(), range: self.range.clone(), ammo: self.ammo.clone() }
+    }
+}
+
+impl Copy for Weapon {}
+
 
 // Base damages, retail (TM2-Decomp weapon_launch.c
 // 801052BC, `weaponLaunchProjectile`: the damage is the
@@ -388,7 +446,6 @@ pub fn hammerhead_mount_spend(v: &mut Vehicle) -> bool {
 // the hit counts, not the spacing), and is recorded as
 // such. Minion's 4th hit is his freeze's 7 damage; the
 // freeze state itself is not modelled.
-#[derive(Clone, Copy)]
 pub struct SpecialFx {
     pub car: usize,
     pub target: i32,
@@ -398,6 +455,17 @@ pub struct SpecialFx {
     pub timer: i32,
     pub interval: i32,
 }
+
+// Manual Clone / Copy impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for SpecialFx {
+    fn clone(&self) -> Self {
+        Self { car: self.car.clone(), target: self.target.clone(), hits: self.hits.clone(), hit_count: self.hit_count.clone(), next_hit: self.next_hit.clone(), timer: self.timer.clone(), interval: self.interval.clone() }
+    }
+}
+
+impl Copy for SpecialFx {}
+
 
 pub fn special_schedule(car: usize) -> ([i32; 7], usize, i32) {
     if car == 1 {
@@ -587,7 +655,6 @@ pub fn ai_ammo_reset(v: &mut Vehicle) {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Debug)]
 pub enum PickupKind {
     Health,
     Turbo,
@@ -595,7 +662,45 @@ pub enum PickupKind {
     None,
 }
 
-#[derive(Clone, Copy)]
+// Manual Clone / Copy / PartialEq / Debug impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for PickupKind {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Health => Self::Health,
+            Self::Turbo => Self::Turbo,
+            Self::Weapon => Self::Weapon,
+            Self::None => Self::None,
+        }
+    }
+}
+
+impl Copy for PickupKind {}
+
+impl PartialEq for PickupKind {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Health, Self::Health) => true,
+            (Self::Turbo, Self::Turbo) => true,
+            (Self::Weapon, Self::Weapon) => true,
+            (Self::None, Self::None) => true,
+            _ => false,
+        }
+    }
+}
+
+impl fmt::Debug for PickupKind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Health => f.write_str("Health"),
+            Self::Turbo => f.write_str("Turbo"),
+            Self::Weapon => f.write_str("Weapon"),
+            Self::None => f.write_str("None"),
+        }
+    }
+}
+
+
 pub struct Pickup {
     pub kind: PickupKind,
     pub weapon: WeaponKind,
@@ -603,6 +708,17 @@ pub struct Pickup {
     pub taken: bool,
     pub respawn_frames: i32,
 }
+
+// Manual Clone / Copy impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for Pickup {
+    fn clone(&self) -> Self {
+        Self { kind: self.kind.clone(), weapon: self.weapon.clone(), position: self.position.clone(), taken: self.taken.clone(), respawn_frames: self.respawn_frames.clone() }
+    }
+}
+
+impl Copy for Pickup {}
+
 
 pub fn new_pickup(kind: PickupKind, weapon: WeaponKind, x: i32, z: i32) -> Pickup {
     Pickup { kind: kind, weapon: weapon, position: [x, 0, z], taken: false, respawn_frames: 0 }

@@ -14,19 +14,84 @@
 
 use crate::tm2::splitscreen::{layout_for_players, viewport, Layout};
 
+use core::fmt;
 pub const MAX_VIEWS: usize = 4;
 
-#[derive(Clone, Copy, PartialEq, Debug)]
 pub enum HudKind {
     Vertical,
     Horizontal,
 }
 
-#[derive(Clone, Copy, PartialEq, Debug)]
+// Manual Clone / Copy / PartialEq / Debug impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for HudKind {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Vertical => Self::Vertical,
+            Self::Horizontal => Self::Horizontal,
+        }
+    }
+}
+
+impl Copy for HudKind {}
+
+impl PartialEq for HudKind {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Vertical, Self::Vertical) => true,
+            (Self::Horizontal, Self::Horizontal) => true,
+            _ => false,
+        }
+    }
+}
+
+impl fmt::Debug for HudKind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Vertical => f.write_str("Vertical"),
+            Self::Horizontal => f.write_str("Horizontal"),
+        }
+    }
+}
+
+
 pub enum SplitMode {
     SideBySide,
     Stacked,
 }
+
+// Manual Clone / Copy / PartialEq / Debug impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for SplitMode {
+    fn clone(&self) -> Self {
+        match self {
+            Self::SideBySide => Self::SideBySide,
+            Self::Stacked => Self::Stacked,
+        }
+    }
+}
+
+impl Copy for SplitMode {}
+
+impl PartialEq for SplitMode {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::SideBySide, Self::SideBySide) => true,
+            (Self::Stacked, Self::Stacked) => true,
+            _ => false,
+        }
+    }
+}
+
+impl fmt::Debug for SplitMode {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::SideBySide => f.write_str("SideBySide"),
+            Self::Stacked => f.write_str("Stacked"),
+        }
+    }
+}
+
 
 // View count: with more than 2 humans and split mode 2
 // (quarters), one view per human; otherwise 2. Capped at 4.
@@ -61,13 +126,34 @@ pub fn split_mode_for_players(players: usize) -> SplitMode {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
 pub struct ViewFrame {
     pub view: usize,
     pub viewport: [u32; 4],
     pub buffer_parity: u32,
     pub hud: HudKind,
 }
+
+// Manual Clone / Copy / Debug impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for ViewFrame {
+    fn clone(&self) -> Self {
+        Self { view: self.view.clone(), viewport: self.viewport.clone(), buffer_parity: self.buffer_parity.clone(), hud: self.hud.clone() }
+    }
+}
+
+impl Copy for ViewFrame {}
+
+impl fmt::Debug for ViewFrame {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ViewFrame")
+            .field("view", &self.view)
+            .field("viewport", &self.viewport)
+            .field("buffer_parity", &self.buffer_parity)
+            .field("hud", &self.hud)
+            .finish()
+    }
+}
+
 
 // The frame's views in draw order: view 0 is the main view,
 // then views 1..N, each with its viewport and HUD kind.

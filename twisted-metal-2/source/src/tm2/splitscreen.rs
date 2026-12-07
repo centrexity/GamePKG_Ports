@@ -1,3 +1,5 @@
+use core::fmt;
+
 // Split-screen, in pure Rust. Up to 4 players, up to 16 cars in a
 // match. Each player gets a pad (keyboard or controller, via the
 // GamePKG input mask) and a viewport inside the 320x240 internal
@@ -9,12 +11,47 @@
 
 pub const MAX_PLAYERS: usize = 4;
 
-#[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Layout {
     Full,
     Horizontal2,
     Quad4,
 }
+
+// Manual Clone / Copy / PartialEq / Debug impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for Layout {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Full => Self::Full,
+            Self::Horizontal2 => Self::Horizontal2,
+            Self::Quad4 => Self::Quad4,
+        }
+    }
+}
+
+impl Copy for Layout {}
+
+impl PartialEq for Layout {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Full, Self::Full) => true,
+            (Self::Horizontal2, Self::Horizontal2) => true,
+            (Self::Quad4, Self::Quad4) => true,
+            _ => false,
+        }
+    }
+}
+
+impl fmt::Debug for Layout {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Full => f.write_str("Full"),
+            Self::Horizontal2 => f.write_str("Horizontal2"),
+            Self::Quad4 => f.write_str("Quad4"),
+        }
+    }
+}
+
 
 pub fn layout_for_players(players: usize) -> Layout {
     if players <= 1 {

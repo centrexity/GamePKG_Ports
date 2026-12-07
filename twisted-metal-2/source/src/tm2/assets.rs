@@ -25,10 +25,10 @@
 
 use crate::tm2::gpu::rgb15_to_rgba;
 
+use core::fmt;
 pub const TIM_MAGIC: u32 = 0x10;
 pub const TIM_MAX_CLUT: usize = 256;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TimImage {
     pub bpp: u32,
     pub width: u32,
@@ -46,6 +46,45 @@ pub struct TimImage {
     pub data_len: usize,
     pub total_size: usize,
 }
+
+// Manual Clone / Copy / Debug / PartialEq impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for TimImage {
+    fn clone(&self) -> Self {
+        Self { bpp: self.bpp.clone(), width: self.width.clone(), height: self.height.clone(), vram_x: self.vram_x.clone(), vram_y: self.vram_y.clone(), clut_x: self.clut_x.clone(), clut_y: self.clut_y.clone(), npal: self.npal.clone(), per: self.per.clone(), stride: self.stride.clone(), clut_count: self.clut_count.clone(), clut: self.clut.clone(), data_off: self.data_off.clone(), data_len: self.data_len.clone(), total_size: self.total_size.clone() }
+    }
+}
+
+impl Copy for TimImage {}
+
+impl PartialEq for TimImage {
+    fn eq(&self, other: &Self) -> bool {
+        self.bpp == other.bpp && self.width == other.width && self.height == other.height && self.vram_x == other.vram_x && self.vram_y == other.vram_y && self.clut_x == other.clut_x && self.clut_y == other.clut_y && self.npal == other.npal && self.per == other.per && self.stride == other.stride && self.clut_count == other.clut_count && self.clut == other.clut && self.data_off == other.data_off && self.data_len == other.data_len && self.total_size == other.total_size
+    }
+}
+
+impl fmt::Debug for TimImage {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("TimImage")
+            .field("bpp", &self.bpp)
+            .field("width", &self.width)
+            .field("height", &self.height)
+            .field("vram_x", &self.vram_x)
+            .field("vram_y", &self.vram_y)
+            .field("clut_x", &self.clut_x)
+            .field("clut_y", &self.clut_y)
+            .field("npal", &self.npal)
+            .field("per", &self.per)
+            .field("stride", &self.stride)
+            .field("clut_count", &self.clut_count)
+            .field("clut", &self.clut)
+            .field("data_off", &self.data_off)
+            .field("data_len", &self.data_len)
+            .field("total_size", &self.total_size)
+            .finish()
+    }
+}
+
 
 fn read_u32_le(data: &[u8], off: usize) -> u32 {
     if off + 4 > data.len() {

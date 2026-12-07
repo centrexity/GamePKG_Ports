@@ -11,7 +11,6 @@ pub const SAVE_VERSION: u32 = 1;
 pub const SAVE_SIZE: usize = 256;
 pub const SAVE_CHUNK_SIZE: usize = 1048576;
 
-#[derive(Clone, Copy, PartialEq)]
 pub struct SaveData {
     pub profile_name: [u8; 16],
     pub cars_unlocked: u32,
@@ -21,6 +20,23 @@ pub struct SaveData {
     pub best_score: u32,
     pub checksum: u32,
 }
+
+// Manual Clone / Copy / PartialEq impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for SaveData {
+    fn clone(&self) -> Self {
+        Self { profile_name: self.profile_name.clone(), cars_unlocked: self.cars_unlocked.clone(), arenas_unlocked: self.arenas_unlocked.clone(), wins: self.wins.clone(), losses: self.losses.clone(), best_score: self.best_score.clone(), checksum: self.checksum.clone() }
+    }
+}
+
+impl Copy for SaveData {}
+
+impl PartialEq for SaveData {
+    fn eq(&self, other: &Self) -> bool {
+        self.profile_name == other.profile_name && self.cars_unlocked == other.cars_unlocked && self.arenas_unlocked == other.arenas_unlocked && self.wins == other.wins && self.losses == other.losses && self.best_score == other.best_score && self.checksum == other.checksum
+    }
+}
+
 
 pub fn new_save() -> SaveData {
     SaveData {

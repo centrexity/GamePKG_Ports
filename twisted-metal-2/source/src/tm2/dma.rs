@@ -9,11 +9,19 @@
 pub const DMA_TERMINATOR: u32 = 0x00ffffff;
 pub const DMA_MAX_PACKETS: usize = 1024;
 
-#[derive(Clone)]
 pub struct DmaPacket {
     pub next: u32,
     pub words: Vec<u32>,
 }
+
+// Manual Clone impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for DmaPacket {
+    fn clone(&self) -> Self {
+        Self { next: self.next.clone(), words: self.words.clone() }
+    }
+}
+
 
 pub fn parse_header(word: u32) -> [u32; 2] {
     [word & 0x00ffffff, (word >> 24) & 0xff]

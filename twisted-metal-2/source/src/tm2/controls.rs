@@ -91,12 +91,22 @@ pub fn button_name(button: usize, xbox: bool) -> &'static str {
 // One player's bindings: layout + their own choices on top.
 // chosen[action] is 0 for the layout's button, BIND_NONE for
 // no button, else the player's button.
-#[derive(Clone, Copy)]
 pub struct Bindings {
     pub layout: usize,
     pub chosen: [u8; ACTION_COUNT],
     pub alt: [u8; ACTION_COUNT],
 }
+
+// Manual Clone / Copy impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for Bindings {
+    fn clone(&self) -> Self {
+        Self { layout: self.layout.clone(), chosen: self.chosen.clone(), alt: self.alt.clone() }
+    }
+}
+
+impl Copy for Bindings {}
+
 
 pub fn new_bindings(layout: usize) -> Bindings {
     Bindings { layout: if layout < LAYOUT_COUNT { layout } else { 0 }, chosen: [0; ACTION_COUNT], alt: [0; ACTION_COUNT] }

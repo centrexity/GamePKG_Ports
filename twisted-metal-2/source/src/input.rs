@@ -107,7 +107,6 @@ pub fn gamepad_mask(pad: &gamepkg::Gamepad) -> u32 {
     mask
 }
 
-#[derive(Clone, Copy)]
 pub struct Pad {
     pub accelerate: bool,
     pub brake: bool,
@@ -124,6 +123,17 @@ pub struct Pad {
     pub start: bool,
     pub select: bool,
 }
+
+// Manual Clone / Copy impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for Pad {
+    fn clone(&self) -> Self {
+        Self { accelerate: self.accelerate.clone(), brake: self.brake.clone(), steer_left: self.steer_left.clone(), steer_right: self.steer_right.clone(), forward: self.forward.clone(), reverse: self.reverse.clone(), tight_turn: self.tight_turn.clone(), turbo: self.turbo.clone(), machine_gun: self.machine_gun.clone(), fire_weapon: self.fire_weapon.clone(), prev_weapon: self.prev_weapon.clone(), next_weapon: self.next_weapon.clone(), start: self.start.clone(), select: self.select.clone() }
+    }
+}
+
+impl Copy for Pad {}
+
 
 pub fn pad_from_input(input: u32) -> Pad {
     Pad {

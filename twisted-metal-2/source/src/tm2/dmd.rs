@@ -170,6 +170,7 @@
 use crate::tm2::assets::parse_tim;
 use crate::tm2::gpu::rgb_to_15;
 
+use core::fmt;
 pub const DMD_MAGIC: [u8; 4] = [b'D', b'X', b'S', b'P'];
 pub const TMS_MAGIC: [u8; 4] = [b'T', b'X', b'S', b'P'];
 pub const DMD_VERSION: u32 = 67;
@@ -233,7 +234,6 @@ pub const CAR_SELECT_NAMES: [&str; 15] = [
     "Twister", "Axel", "Mr. Slam", "Shadow", "Sweet Tooth", "Minion", "Dark Tooth",
 ];
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct DmdRoot {
     pub opcode: u32,
     pub center: [i32; 3],
@@ -242,7 +242,41 @@ pub struct DmdRoot {
     pub child: u32,
 }
 
-#[derive(Clone, Copy, Debug)]
+// Manual Clone / Copy / Debug / Default / PartialEq impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for DmdRoot {
+    fn clone(&self) -> Self {
+        Self { opcode: self.opcode.clone(), center: self.center.clone(), field4: self.field4.clone(), field5: self.field5.clone(), child: self.child.clone() }
+    }
+}
+
+impl Copy for DmdRoot {}
+
+impl PartialEq for DmdRoot {
+    fn eq(&self, other: &Self) -> bool {
+        self.opcode == other.opcode && self.center == other.center && self.field4 == other.field4 && self.field5 == other.field5 && self.child == other.child
+    }
+}
+
+impl fmt::Debug for DmdRoot {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("DmdRoot")
+            .field("opcode", &self.opcode)
+            .field("center", &self.center)
+            .field("field4", &self.field4)
+            .field("field5", &self.field5)
+            .field("child", &self.child)
+            .finish()
+    }
+}
+
+impl Default for DmdRoot {
+    fn default() -> Self {
+        Self { opcode: Default::default(), center: Default::default(), field4: Default::default(), field5: Default::default(), child: Default::default() }
+    }
+}
+
+
 pub struct DmdModel {
     pub hash: u32,
     pub root_count: usize,
@@ -250,8 +284,29 @@ pub struct DmdModel {
     pub root_off: [usize; DMD_MAX_ROOTS],
 }
 
+// Manual Clone / Copy / Debug impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for DmdModel {
+    fn clone(&self) -> Self {
+        Self { hash: self.hash.clone(), root_count: self.root_count.clone(), roots: self.roots.clone(), root_off: self.root_off.clone() }
+    }
+}
+
+impl Copy for DmdModel {}
+
+impl fmt::Debug for DmdModel {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("DmdModel")
+            .field("hash", &self.hash)
+            .field("root_count", &self.root_count)
+            .field("roots", &self.roots)
+            .field("root_off", &self.root_off)
+            .finish()
+    }
+}
+
+
 // One group (0x01) node found by the walk.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct DmdGroup {
     pub offset: usize,
     pub center: [i32; 3],
@@ -259,6 +314,41 @@ pub struct DmdGroup {
     pub child_count: usize,
     pub flags: u32,
 }
+
+// Manual Clone / Copy / Debug / Default / PartialEq impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for DmdGroup {
+    fn clone(&self) -> Self {
+        Self { offset: self.offset.clone(), center: self.center.clone(), radius: self.radius.clone(), child_count: self.child_count.clone(), flags: self.flags.clone() }
+    }
+}
+
+impl Copy for DmdGroup {}
+
+impl PartialEq for DmdGroup {
+    fn eq(&self, other: &Self) -> bool {
+        self.offset == other.offset && self.center == other.center && self.radius == other.radius && self.child_count == other.child_count && self.flags == other.flags
+    }
+}
+
+impl fmt::Debug for DmdGroup {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("DmdGroup")
+            .field("offset", &self.offset)
+            .field("center", &self.center)
+            .field("radius", &self.radius)
+            .field("child_count", &self.child_count)
+            .field("flags", &self.flags)
+            .finish()
+    }
+}
+
+impl Default for DmdGroup {
+    fn default() -> Self {
+        Self { offset: Default::default(), center: Default::default(), radius: Default::default(), child_count: Default::default(), flags: Default::default() }
+    }
+}
+
 
 // One mesh record (0x0000ff00, 44 bytes) found by the walk.
 // trans/rot are the accumulated transform on the path to this
@@ -273,7 +363,6 @@ pub struct DmdGroup {
 // the mesh's normal pool lives outside its own DMD (a shared
 // pool, see the header note); the flat renderer does not use
 // normals.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct DmdMesh {
     pub offset: usize,
     pub group_offset: usize,
@@ -296,10 +385,52 @@ pub struct DmdMesh {
     pub bound_radius: i32,
 }
 
+// Manual Clone / Copy / Debug / Default / PartialEq impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for DmdMesh {
+    fn clone(&self) -> Self {
+        Self { offset: self.offset.clone(), group_offset: self.group_offset.clone(), center: self.center.clone(), vert_off: self.vert_off.clone(), normal_off: self.normal_off.clone(), prim_off: self.prim_off.clone(), prim_count: self.prim_count.clone(), scale: self.scale.clone(), fields: self.fields.clone(), trans: self.trans.clone(), rot: self.rot.clone(), selected: self.selected.clone(), bound_radius: self.bound_radius.clone() }
+    }
+}
+
+impl Copy for DmdMesh {}
+
+impl PartialEq for DmdMesh {
+    fn eq(&self, other: &Self) -> bool {
+        self.offset == other.offset && self.group_offset == other.group_offset && self.center == other.center && self.vert_off == other.vert_off && self.normal_off == other.normal_off && self.prim_off == other.prim_off && self.prim_count == other.prim_count && self.scale == other.scale && self.fields == other.fields && self.trans == other.trans && self.rot == other.rot && self.selected == other.selected && self.bound_radius == other.bound_radius
+    }
+}
+
+impl fmt::Debug for DmdMesh {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("DmdMesh")
+            .field("offset", &self.offset)
+            .field("group_offset", &self.group_offset)
+            .field("center", &self.center)
+            .field("vert_off", &self.vert_off)
+            .field("normal_off", &self.normal_off)
+            .field("prim_off", &self.prim_off)
+            .field("prim_count", &self.prim_count)
+            .field("scale", &self.scale)
+            .field("fields", &self.fields)
+            .field("trans", &self.trans)
+            .field("rot", &self.rot)
+            .field("selected", &self.selected)
+            .field("bound_radius", &self.bound_radius)
+            .finish()
+    }
+}
+
+impl Default for DmdMesh {
+    fn default() -> Self {
+        Self { offset: Default::default(), group_offset: Default::default(), center: Default::default(), vert_off: Default::default(), normal_off: Default::default(), prim_off: Default::default(), prim_count: Default::default(), scale: Default::default(), fields: Default::default(), trans: Default::default(), rot: Default::default(), selected: Default::default(), bound_radius: Default::default() }
+    }
+}
+
+
 // One primitive record, variable size (byte2 * 4 bytes). The
 // first 4 bytes are counts; the vertex indices follow at +4;
 // the words follow at +12. See the header comment.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct DmdPrim {
     pub off: usize,
     pub size_words: usize,
@@ -321,8 +452,55 @@ pub struct DmdPrim {
     pub normal_count: usize,
 }
 
+// Manual Clone / Copy / Debug / Default / PartialEq impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for DmdPrim {
+    fn clone(&self) -> Self {
+        Self { off: self.off.clone(), size_words: self.size_words.clone(), colour_words: self.colour_words.clone(), trailing_words: self.trailing_words.clone(), packet_words: self.packet_words.clone(), typ: self.typ.clone(), verts: self.verts.clone(), half_w: self.half_w.clone(), half_l: self.half_l.clone(), colour: self.colour.clone(), image: self.image.clone(), tpage: self.tpage.clone(), clut: self.clut.clone(), uvs: self.uvs.clone(), words: self.words.clone(), word_count: self.word_count.clone(), normals: self.normals.clone(), normal_count: self.normal_count.clone() }
+    }
+}
+
+impl Copy for DmdPrim {}
+
+impl PartialEq for DmdPrim {
+    fn eq(&self, other: &Self) -> bool {
+        self.off == other.off && self.size_words == other.size_words && self.colour_words == other.colour_words && self.trailing_words == other.trailing_words && self.packet_words == other.packet_words && self.typ == other.typ && self.verts == other.verts && self.half_w == other.half_w && self.half_l == other.half_l && self.colour == other.colour && self.image == other.image && self.tpage == other.tpage && self.clut == other.clut && self.uvs == other.uvs && self.words == other.words && self.word_count == other.word_count && self.normals == other.normals && self.normal_count == other.normal_count
+    }
+}
+
+impl fmt::Debug for DmdPrim {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("DmdPrim")
+            .field("off", &self.off)
+            .field("size_words", &self.size_words)
+            .field("colour_words", &self.colour_words)
+            .field("trailing_words", &self.trailing_words)
+            .field("packet_words", &self.packet_words)
+            .field("typ", &self.typ)
+            .field("verts", &self.verts)
+            .field("half_w", &self.half_w)
+            .field("half_l", &self.half_l)
+            .field("colour", &self.colour)
+            .field("image", &self.image)
+            .field("tpage", &self.tpage)
+            .field("clut", &self.clut)
+            .field("uvs", &self.uvs)
+            .field("words", &self.words)
+            .field("word_count", &self.word_count)
+            .field("normals", &self.normals)
+            .field("normal_count", &self.normal_count)
+            .finish()
+    }
+}
+
+impl Default for DmdPrim {
+    fn default() -> Self {
+        Self { off: Default::default(), size_words: Default::default(), colour_words: Default::default(), trailing_words: Default::default(), packet_words: Default::default(), typ: Default::default(), verts: Default::default(), half_w: Default::default(), half_l: Default::default(), colour: Default::default(), image: Default::default(), tpage: Default::default(), clut: Default::default(), uvs: Default::default(), words: Default::default(), word_count: Default::default(), normals: Default::default(), normal_count: Default::default() }
+    }
+}
+
+
 // The walked node tree of one DMD file.
-#[derive(Clone, Copy, Debug)]
 pub struct DmdScene {
     pub groups: [DmdGroup; DMD_MAX_GROUPS],
     pub group_count: usize,
@@ -350,6 +528,41 @@ pub struct DmdScene {
     pub bad_mesh_fields: [u32; 6],
 }
 
+// Manual Clone / Copy / Debug impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for DmdScene {
+    fn clone(&self) -> Self {
+        Self { groups: self.groups.clone(), group_count: self.group_count.clone(), selects: self.selects.clone(), transforms: self.transforms.clone(), unknowns: self.unknowns.clone(), unknown_first: self.unknown_first.clone(), meshes: self.meshes.clone(), mesh_count: self.mesh_count.clone(), prims: self.prims.clone(), tris: self.tris.clone(), prim_types: self.prim_types.clone(), max_vertex_index: self.max_vertex_index.clone(), bad_pointers: self.bad_pointers.clone(), bad_by_cause: self.bad_by_cause.clone(), bad_first: self.bad_first.clone(), bad_mesh_off: self.bad_mesh_off.clone(), bad_mesh_fields: self.bad_mesh_fields.clone() }
+    }
+}
+
+impl Copy for DmdScene {}
+
+impl fmt::Debug for DmdScene {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("DmdScene")
+            .field("groups", &self.groups)
+            .field("group_count", &self.group_count)
+            .field("selects", &self.selects)
+            .field("transforms", &self.transforms)
+            .field("unknowns", &self.unknowns)
+            .field("unknown_first", &self.unknown_first)
+            .field("meshes", &self.meshes)
+            .field("mesh_count", &self.mesh_count)
+            .field("prims", &self.prims)
+            .field("tris", &self.tris)
+            .field("prim_types", &self.prim_types)
+            .field("max_vertex_index", &self.max_vertex_index)
+            .field("bad_pointers", &self.bad_pointers)
+            .field("bad_by_cause", &self.bad_by_cause)
+            .field("bad_first", &self.bad_first)
+            .field("bad_mesh_off", &self.bad_mesh_off)
+            .field("bad_mesh_fields", &self.bad_mesh_fields)
+            .finish()
+    }
+}
+
+
 impl Default for DmdScene {
     fn default() -> Self {
         DmdScene {
@@ -375,13 +588,46 @@ impl Default for DmdScene {
 }
 
 // Result of checking a TMS container: every image's TIM parsed.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct TmsCheck {
     pub count: usize,
     pub parsed: usize,
     pub bad: usize,
     pub total_bytes: usize,
 }
+
+// Manual Clone / Copy / Debug / Default / PartialEq impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for TmsCheck {
+    fn clone(&self) -> Self {
+        Self { count: self.count.clone(), parsed: self.parsed.clone(), bad: self.bad.clone(), total_bytes: self.total_bytes.clone() }
+    }
+}
+
+impl Copy for TmsCheck {}
+
+impl PartialEq for TmsCheck {
+    fn eq(&self, other: &Self) -> bool {
+        self.count == other.count && self.parsed == other.parsed && self.bad == other.bad && self.total_bytes == other.total_bytes
+    }
+}
+
+impl fmt::Debug for TmsCheck {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("TmsCheck")
+            .field("count", &self.count)
+            .field("parsed", &self.parsed)
+            .field("bad", &self.bad)
+            .field("total_bytes", &self.total_bytes)
+            .finish()
+    }
+}
+
+impl Default for TmsCheck {
+    fn default() -> Self {
+        Self { count: Default::default(), parsed: Default::default(), bad: Default::default(), total_bytes: Default::default() }
+    }
+}
+
 
 pub fn read_u32_le(data: &[u8], offset: usize) -> u32 {
     if offset + 4 > data.len() {
@@ -761,7 +1007,6 @@ pub fn mat3_vec(m: [i16; 9], v: [i32; 3]) -> [i32; 3] {
 
 const IDENTITY_ROT: [i16; 9] = [4096, 0, 0, 0, 4096, 0, 0, 0, 4096];
 
-#[derive(Clone, Copy, Debug, Default)]
 struct WalkEntry {
     off: usize,
     trans: [i32; 3],
@@ -769,6 +1014,35 @@ struct WalkEntry {
     selected: bool,
     depth: u32,
 }
+
+// Manual Clone / Copy / Debug / Default impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for WalkEntry {
+    fn clone(&self) -> Self {
+        Self { off: self.off.clone(), trans: self.trans.clone(), rot: self.rot.clone(), selected: self.selected.clone(), depth: self.depth.clone() }
+    }
+}
+
+impl Copy for WalkEntry {}
+
+impl fmt::Debug for WalkEntry {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("WalkEntry")
+            .field("off", &self.off)
+            .field("trans", &self.trans)
+            .field("rot", &self.rot)
+            .field("selected", &self.selected)
+            .field("depth", &self.depth)
+            .finish()
+    }
+}
+
+impl Default for WalkEntry {
+    fn default() -> Self {
+        Self { off: Default::default(), trans: Default::default(), rot: Default::default(), selected: Default::default(), depth: Default::default() }
+    }
+}
+
 
 // Cause codes for bad_by_cause.
 pub const BAD_MESH_PTR: usize = 0;

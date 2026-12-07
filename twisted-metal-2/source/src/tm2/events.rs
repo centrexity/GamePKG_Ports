@@ -44,20 +44,55 @@
 
 use crate::tm2::terrain::RMP_MAX_SURFACES;
 
+use core::fmt;
 pub const QUAKE_RECORD: usize = 196;
 pub const QUAKE_TABLE_ADDR: u32 = 0x801AB438;
 pub const QUAKE_TABLE_COUNT: usize = 3;
 pub const QUAKE_FINALE_FRAMES: u32 = 20;
 pub const QUAKE_RETAIL_CUT_FRAME: u32 = 107;
 
-#[derive(Clone, Copy, PartialEq, Debug)]
 pub enum HazardKind {
     Ice,
     Lava,
     Vehicles,
 }
 
-#[derive(Clone, Copy, PartialEq, Debug)]
+// Manual Clone / Copy / PartialEq / Debug impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for HazardKind {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Ice => Self::Ice,
+            Self::Lava => Self::Lava,
+            Self::Vehicles => Self::Vehicles,
+        }
+    }
+}
+
+impl Copy for HazardKind {}
+
+impl PartialEq for HazardKind {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Ice, Self::Ice) => true,
+            (Self::Lava, Self::Lava) => true,
+            (Self::Vehicles, Self::Vehicles) => true,
+            _ => false,
+        }
+    }
+}
+
+impl fmt::Debug for HazardKind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Ice => f.write_str("Ice"),
+            Self::Lava => f.write_str("Lava"),
+            Self::Vehicles => f.write_str("Vehicles"),
+        }
+    }
+}
+
+
 pub enum DestructibleKind {
     LaQuake,
     Eiffel,
@@ -66,7 +101,48 @@ pub enum DestructibleKind {
     Holland,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+// Manual Clone / Copy / PartialEq / Debug impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for DestructibleKind {
+    fn clone(&self) -> Self {
+        match self {
+            Self::LaQuake => Self::LaQuake,
+            Self::Eiffel => Self::Eiffel,
+            Self::MoscowDish => Self::MoscowDish,
+            Self::NewYork => Self::NewYork,
+            Self::Holland => Self::Holland,
+        }
+    }
+}
+
+impl Copy for DestructibleKind {}
+
+impl PartialEq for DestructibleKind {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::LaQuake, Self::LaQuake) => true,
+            (Self::Eiffel, Self::Eiffel) => true,
+            (Self::MoscowDish, Self::MoscowDish) => true,
+            (Self::NewYork, Self::NewYork) => true,
+            (Self::Holland, Self::Holland) => true,
+            _ => false,
+        }
+    }
+}
+
+impl fmt::Debug for DestructibleKind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::LaQuake => f.write_str("LaQuake"),
+            Self::Eiffel => f.write_str("Eiffel"),
+            Self::MoscowDish => f.write_str("MoscowDish"),
+            Self::NewYork => f.write_str("NewYork"),
+            Self::Holland => f.write_str("Holland"),
+        }
+    }
+}
+
+
 pub struct QuakeRecord {
     pub on: bool,
     pub active: bool,
@@ -80,6 +156,41 @@ pub struct QuakeRecord {
     pub pos1: [i32; 3],
     pub pos2: [i32; 3],
 }
+
+// Manual Clone / Copy / Debug / PartialEq impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for QuakeRecord {
+    fn clone(&self) -> Self {
+        Self { on: self.on.clone(), active: self.active.clone(), end: self.end.clone(), done: self.done.clone(), lanes: self.lanes.clone(), timer: self.timer.clone(), section: self.section.clone(), starts: self.starts.clone(), lengths: self.lengths.clone(), pos1: self.pos1.clone(), pos2: self.pos2.clone() }
+    }
+}
+
+impl Copy for QuakeRecord {}
+
+impl PartialEq for QuakeRecord {
+    fn eq(&self, other: &Self) -> bool {
+        self.on == other.on && self.active == other.active && self.end == other.end && self.done == other.done && self.lanes == other.lanes && self.timer == other.timer && self.section == other.section && self.starts == other.starts && self.lengths == other.lengths && self.pos1 == other.pos1 && self.pos2 == other.pos2
+    }
+}
+
+impl fmt::Debug for QuakeRecord {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("QuakeRecord")
+            .field("on", &self.on)
+            .field("active", &self.active)
+            .field("end", &self.end)
+            .field("done", &self.done)
+            .field("lanes", &self.lanes)
+            .field("timer", &self.timer)
+            .field("section", &self.section)
+            .field("starts", &self.starts)
+            .field("lengths", &self.lengths)
+            .field("pos1", &self.pos1)
+            .field("pos2", &self.pos2)
+            .finish()
+    }
+}
+
 
 fn empty_quake() -> QuakeRecord {
     QuakeRecord { on: false, active: false, end: 0, done: 0, lanes: [0, 0], timer: 0, section: 0, starts: [0, 0], lengths: [0, 0], pos1: [0, 0, 0], pos2: [0, 0, 0] }
@@ -128,7 +239,6 @@ pub fn quake_table_offset(mem_base: u32) -> usize {
     (QUAKE_TABLE_ADDR - mem_base) as usize
 }
 
-#[derive(Clone, Copy, PartialEq, Debug)]
 pub enum EventPhase {
     Intact,
     Triggered,
@@ -136,7 +246,45 @@ pub enum EventPhase {
     Collapsed,
 }
 
-#[derive(Clone, Copy, Debug)]
+// Manual Clone / Copy / PartialEq / Debug impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for EventPhase {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Intact => Self::Intact,
+            Self::Triggered => Self::Triggered,
+            Self::Collapsing => Self::Collapsing,
+            Self::Collapsed => Self::Collapsed,
+        }
+    }
+}
+
+impl Copy for EventPhase {}
+
+impl PartialEq for EventPhase {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Intact, Self::Intact) => true,
+            (Self::Triggered, Self::Triggered) => true,
+            (Self::Collapsing, Self::Collapsing) => true,
+            (Self::Collapsed, Self::Collapsed) => true,
+            _ => false,
+        }
+    }
+}
+
+impl fmt::Debug for EventPhase {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Intact => f.write_str("Intact"),
+            Self::Triggered => f.write_str("Triggered"),
+            Self::Collapsing => f.write_str("Collapsing"),
+            Self::Collapsed => f.write_str("Collapsed"),
+        }
+    }
+}
+
+
 pub struct Destructible {
     pub kind: DestructibleKind,
     pub phase: EventPhase,
@@ -144,11 +292,32 @@ pub struct Destructible {
     pub collapse_frames: u32,
 }
 
+// Manual Clone / Copy / Debug impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for Destructible {
+    fn clone(&self) -> Self {
+        Self { kind: self.kind.clone(), phase: self.phase.clone(), timer: self.timer.clone(), collapse_frames: self.collapse_frames.clone() }
+    }
+}
+
+impl Copy for Destructible {}
+
+impl fmt::Debug for Destructible {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Destructible")
+            .field("kind", &self.kind)
+            .field("phase", &self.phase)
+            .field("timer", &self.timer)
+            .field("collapse_frames", &self.collapse_frames)
+            .finish()
+    }
+}
+
+
 fn new_destructible(kind: DestructibleKind, collapse_frames: u32) -> Destructible {
     Destructible { kind: kind, phase: EventPhase::Intact, timer: 0, collapse_frames: collapse_frames }
 }
 
-#[derive(Clone, Copy, Debug)]
 pub struct HazardZone {
     pub kind: HazardKind,
     pub x0: i32,
@@ -158,6 +327,31 @@ pub struct HazardZone {
     pub damage_per_second: i32,
     pub active: bool,
 }
+
+// Manual Clone / Copy / Debug impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for HazardZone {
+    fn clone(&self) -> Self {
+        Self { kind: self.kind.clone(), x0: self.x0.clone(), z0: self.z0.clone(), x1: self.x1.clone(), z1: self.z1.clone(), damage_per_second: self.damage_per_second.clone(), active: self.active.clone() }
+    }
+}
+
+impl Copy for HazardZone {}
+
+impl fmt::Debug for HazardZone {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("HazardZone")
+            .field("kind", &self.kind)
+            .field("x0", &self.x0)
+            .field("z0", &self.z0)
+            .field("x1", &self.x1)
+            .field("z1", &self.z1)
+            .field("damage_per_second", &self.damage_per_second)
+            .field("active", &self.active)
+            .finish()
+    }
+}
+
 
 // Per-arena event state. arena is the tournament index 0..7
 // (plus 8..10 for the secret arenas, which have no events).

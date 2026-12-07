@@ -1,3 +1,5 @@
+use core::fmt;
+
 // Arena terrain data, in pure Rust. An arena's terrain is three
 // files in TERRAIN/ on the disc, loaded by arenaLoad<Name> in the
 // original (see reference/OpenTM2 docs/ARENA_LOADING.md and
@@ -121,13 +123,37 @@ pub const RMP_MAX_SURFACES: usize = 225;
 pub const RMP_RECORD: usize = 28;
 pub const RMP_SIZE: usize = 6300;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RoutePoint {
     pub x: i32,
     pub z: i32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+// Manual Clone / Copy / Debug / PartialEq impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for RoutePoint {
+    fn clone(&self) -> Self {
+        Self { x: self.x.clone(), z: self.z.clone() }
+    }
+}
+
+impl Copy for RoutePoint {}
+
+impl PartialEq for RoutePoint {
+    fn eq(&self, other: &Self) -> bool {
+        self.x == other.x && self.z == other.z
+    }
+}
+
+impl fmt::Debug for RoutePoint {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("RoutePoint")
+            .field("x", &self.x)
+            .field("z", &self.z)
+            .finish()
+    }
+}
+
+
 pub struct Surface {
     pub kind: u16,
     pub index: usize,
@@ -138,6 +164,38 @@ pub struct Surface {
     pub heights: [i32; 4],
     pub gradient: [i16; 2],
 }
+
+// Manual Clone / Copy / Debug / PartialEq impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for Surface {
+    fn clone(&self) -> Self {
+        Self { kind: self.kind.clone(), index: self.index.clone(), x0: self.x0.clone(), z0: self.z0.clone(), x1: self.x1.clone(), z1: self.z1.clone(), heights: self.heights.clone(), gradient: self.gradient.clone() }
+    }
+}
+
+impl Copy for Surface {}
+
+impl PartialEq for Surface {
+    fn eq(&self, other: &Self) -> bool {
+        self.kind == other.kind && self.index == other.index && self.x0 == other.x0 && self.z0 == other.z0 && self.x1 == other.x1 && self.z1 == other.z1 && self.heights == other.heights && self.gradient == other.gradient
+    }
+}
+
+impl fmt::Debug for Surface {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Surface")
+            .field("kind", &self.kind)
+            .field("index", &self.index)
+            .field("x0", &self.x0)
+            .field("z0", &self.z0)
+            .field("x1", &self.x1)
+            .field("z1", &self.z1)
+            .field("heights", &self.heights)
+            .field("gradient", &self.gradient)
+            .finish()
+    }
+}
+
 
 pub fn read_i32_le(data: &[u8], offset: usize) -> i32 {
     if offset + 4 > data.len() {
@@ -253,7 +311,6 @@ pub const GRP_SHAPE_OFF: usize = 4667;
 pub const GRP_REM_OFF: usize = 4702;
 pub const GRP_COUNT_OFF: usize = 6032;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Section {
     pub x: i32,
     pub z: i32,
@@ -269,11 +326,46 @@ pub struct Section {
     pub f3: u8,
 }
 
+// Manual Clone / Copy / Debug / PartialEq impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for Section {
+    fn clone(&self) -> Self {
+        Self { x: self.x.clone(), z: self.z.clone(), floor_y: self.floor_y.clone(), width: self.width.clone(), depth: self.depth.clone(), sin: self.sin.clone(), cos: self.cos.clone(), rotated: self.rotated.clone(), shape: self.shape.clone(), f0: self.f0.clone(), f2: self.f2.clone(), f3: self.f3.clone() }
+    }
+}
+
+impl Copy for Section {}
+
+impl PartialEq for Section {
+    fn eq(&self, other: &Self) -> bool {
+        self.x == other.x && self.z == other.z && self.floor_y == other.floor_y && self.width == other.width && self.depth == other.depth && self.sin == other.sin && self.cos == other.cos && self.rotated == other.rotated && self.shape == other.shape && self.f0 == other.f0 && self.f2 == other.f2 && self.f3 == other.f3
+    }
+}
+
+impl fmt::Debug for Section {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Section")
+            .field("x", &self.x)
+            .field("z", &self.z)
+            .field("floor_y", &self.floor_y)
+            .field("width", &self.width)
+            .field("depth", &self.depth)
+            .field("sin", &self.sin)
+            .field("cos", &self.cos)
+            .field("rotated", &self.rotated)
+            .field("shape", &self.shape)
+            .field("f0", &self.f0)
+            .field("f2", &self.f2)
+            .field("f3", &self.f3)
+            .finish()
+    }
+}
+
+
 fn empty_section() -> Section {
     Section { x: 0, z: 0, floor_y: 0, width: 0, depth: 0, sin: 0, cos: 4096, rotated: false, shape: 0, f0: 0, f2: 0, f3: 0 }
 }
 
-#[derive(Clone, Debug)]
 pub struct Grp {
     pub sections: [Section; GRP_MAX_SECTIONS],
     pub count: usize,
@@ -282,6 +374,28 @@ pub struct Grp {
     pub speed: [[i8; GRP_MAX_SECTIONS]; GRP_MAX_SECTIONS],
     pub rem: [u8; 1318],
 }
+
+// Manual Clone / Debug impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for Grp {
+    fn clone(&self) -> Self {
+        Self { sections: self.sections.clone(), count: self.count.clone(), next_node: self.next_node.clone(), next_sect: self.next_sect.clone(), speed: self.speed.clone(), rem: self.rem.clone() }
+    }
+}
+
+impl fmt::Debug for Grp {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Grp")
+            .field("sections", &self.sections)
+            .field("count", &self.count)
+            .field("next_node", &self.next_node)
+            .field("next_sect", &self.next_sect)
+            .field("speed", &self.speed)
+            .field("rem", &self.rem)
+            .finish()
+    }
+}
+
 
 pub fn new_grp() -> Grp {
     Grp { sections: [empty_section(); GRP_MAX_SECTIONS], count: 0, next_node: [[-1; GRP_MAX_SECTIONS]; GRP_MAX_SECTIONS], next_sect: [[0; GRP_MAX_SECTIONS]; GRP_MAX_SECTIONS], speed: [[0; GRP_MAX_SECTIONS]; GRP_MAX_SECTIONS], rem: [0; 1318] }

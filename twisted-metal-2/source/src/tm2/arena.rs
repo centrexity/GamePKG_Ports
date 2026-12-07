@@ -24,6 +24,7 @@ use crate::tm2::cd::DirEntry;
 use crate::tm2::game::ARENA_COUNT;
 use crate::tm2::menu::arena_music_da;
 
+use core::fmt;
 pub const TERRAIN_PREFIXES: [&str; 8] = [
     "FWY", "DISH", "PARIS", "LAVA", "ROOF", "ICE", "SWAMP", "HKONG",
 ];
@@ -49,13 +50,51 @@ pub fn music_da_file(arena: usize) -> &'static str {
     arena_music_da(arena)
 }
 
-#[derive(Clone, Copy, PartialEq, Debug)]
 pub enum LoadState {
     Unloaded,
     Loading,
     Loaded,
     Failed,
 }
+
+// Manual Clone / Copy / PartialEq / Debug impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for LoadState {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Unloaded => Self::Unloaded,
+            Self::Loading => Self::Loading,
+            Self::Loaded => Self::Loaded,
+            Self::Failed => Self::Failed,
+        }
+    }
+}
+
+impl Copy for LoadState {}
+
+impl PartialEq for LoadState {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Unloaded, Self::Unloaded) => true,
+            (Self::Loading, Self::Loading) => true,
+            (Self::Loaded, Self::Loaded) => true,
+            (Self::Failed, Self::Failed) => true,
+            _ => false,
+        }
+    }
+}
+
+impl fmt::Debug for LoadState {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Unloaded => f.write_str("Unloaded"),
+            Self::Loading => f.write_str("Loading"),
+            Self::Loaded => f.write_str("Loaded"),
+            Self::Failed => f.write_str("Failed"),
+        }
+    }
+}
+
 
 pub struct Arena {
     pub index: usize,

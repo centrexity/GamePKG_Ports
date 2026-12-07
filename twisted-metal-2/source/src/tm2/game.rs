@@ -1,3 +1,5 @@
+use core::fmt;
+
 // Twisted Metal 2 game logic, in Rust. Modes, cars, arenas, weapons,
 // vehicle physics, damage and split-screen. Car and arena names come
 // from the disc layout in INVENTORY.md (BIOS/*.TIM, DMD/, .DA files).
@@ -47,7 +49,6 @@ pub const ARENA_NAMES: [[u8; 16]; ARENA_COUNT] = [
     [b'H', b'o', b'n', b'g', b' ', b'K', b'o', b'n', b'g', 0, 0, 0, 0, 0, 0, 0],
 ];
 
-#[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Mode {
     Title,
     CarSelect,
@@ -57,7 +58,51 @@ pub enum Mode {
     Options,
 }
 
-#[derive(Clone, Copy)]
+// Manual Clone / Copy / PartialEq / Debug impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for Mode {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Title => Self::Title,
+            Self::CarSelect => Self::CarSelect,
+            Self::ArenaSelect => Self::ArenaSelect,
+            Self::Battle => Self::Battle,
+            Self::Results => Self::Results,
+            Self::Options => Self::Options,
+        }
+    }
+}
+
+impl Copy for Mode {}
+
+impl PartialEq for Mode {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Title, Self::Title) => true,
+            (Self::CarSelect, Self::CarSelect) => true,
+            (Self::ArenaSelect, Self::ArenaSelect) => true,
+            (Self::Battle, Self::Battle) => true,
+            (Self::Results, Self::Results) => true,
+            (Self::Options, Self::Options) => true,
+            _ => false,
+        }
+    }
+}
+
+impl fmt::Debug for Mode {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Title => f.write_str("Title"),
+            Self::CarSelect => f.write_str("CarSelect"),
+            Self::ArenaSelect => f.write_str("ArenaSelect"),
+            Self::Battle => f.write_str("Battle"),
+            Self::Results => f.write_str("Results"),
+            Self::Options => f.write_str("Options"),
+        }
+    }
+}
+
+
 pub struct Vehicle {
     pub car: usize,
     pub health: i32,
@@ -144,6 +189,17 @@ pub struct Vehicle {
     pub sinking: bool,
     pub died_by_level: bool,
 }
+
+// Manual Clone / Copy impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for Vehicle {
+    fn clone(&self) -> Self {
+        Self { car: self.car.clone(), health: self.health.clone(), position: self.position.clone(), velocity: self.velocity.clone(), heading: self.heading.clone(), speed: self.speed.clone(), turbo: self.turbo.clone(), weapon: self.weapon.clone(), is_human: self.is_human.clone(), drifting: self.drifting.clone(), steer: self.steer.clone(), body_pitch: self.body_pitch.clone(), body_roll: self.body_roll.clone(), body_y: self.body_y.clone(), lean_roll: self.lean_roll.clone(), shield: self.shield.clone(), shield_frames: self.shield_frames.clone(), ammo: self.ammo.clone(), bomb_out: self.bomb_out.clone(), bomb_pos: self.bomb_pos.clone(), mega_napalm: self.mega_napalm.clone(), special_timer: self.special_timer.clone(), last_attacker: self.last_attacker.clone(), alive: self.alive.clone(), falling: self.falling.clone(), fall_speed: self.fall_speed.clone(), sinking: self.sinking.clone(), died_by_level: self.died_by_level.clone() }
+    }
+}
+
+impl Copy for Vehicle {}
+
 
 pub fn new_vehicle(car: usize) -> Vehicle {
     Vehicle { car: car, health: max_health(car), position: [0, 0, 0], velocity: [0, 0, 0], heading: 0, speed: 0, turbo: 3, weapon: 0, is_human: false, drifting: false, shield: false, shield_frames: 0, ammo: [2, 0, 0, 0, 0, 0, 0, 0], special_timer: 0, last_attacker: -1, alive: true, falling: false, fall_speed: 0, sinking: false, died_by_level: false, bomb_out: false, bomb_pos: [0, 0, 0], mega_napalm: false, steer: 0, body_pitch: 0, body_roll: 0, body_y: 0, lean_roll: 0 }

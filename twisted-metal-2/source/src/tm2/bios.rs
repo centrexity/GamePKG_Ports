@@ -8,7 +8,6 @@
 pub const EVENT_COUNT: usize = 32;
 pub const TCB_COUNT: usize = 4;
 
-#[derive(Clone, Copy, PartialEq)]
 pub struct BiosEvent {
     pub class: u32,
     pub spec: u32,
@@ -16,6 +15,23 @@ pub struct BiosEvent {
     pub enabled: bool,
     pub fired: bool,
 }
+
+// Manual Clone / Copy / PartialEq impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for BiosEvent {
+    fn clone(&self) -> Self {
+        Self { class: self.class.clone(), spec: self.spec.clone(), mode: self.mode.clone(), enabled: self.enabled.clone(), fired: self.fired.clone() }
+    }
+}
+
+impl Copy for BiosEvent {}
+
+impl PartialEq for BiosEvent {
+    fn eq(&self, other: &Self) -> bool {
+        self.class == other.class && self.spec == other.spec && self.mode == other.mode && self.enabled == other.enabled && self.fired == other.fired
+    }
+}
+
 
 pub fn new_event() -> BiosEvent {
     BiosEvent { class: 0, spec: 0, mode: 0, enabled: false, fired: false }

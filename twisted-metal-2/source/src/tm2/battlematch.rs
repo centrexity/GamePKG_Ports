@@ -9,9 +9,9 @@
 
 use crate::tm2::game::{max_health, Vehicle, MAX_CARS_IN_MATCH};
 
+use core::fmt;
 pub const START_LIVES: i32 = 3;
 
-#[derive(Clone, Copy, PartialEq, Debug)]
 pub enum MatchPhase {
     RoundStart,
     Battle,
@@ -19,7 +19,45 @@ pub enum MatchPhase {
     MatchEnd,
 }
 
-#[derive(Clone, Copy)]
+// Manual Clone / Copy / PartialEq / Debug impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for MatchPhase {
+    fn clone(&self) -> Self {
+        match self {
+            Self::RoundStart => Self::RoundStart,
+            Self::Battle => Self::Battle,
+            Self::RoundEnd => Self::RoundEnd,
+            Self::MatchEnd => Self::MatchEnd,
+        }
+    }
+}
+
+impl Copy for MatchPhase {}
+
+impl PartialEq for MatchPhase {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::RoundStart, Self::RoundStart) => true,
+            (Self::Battle, Self::Battle) => true,
+            (Self::RoundEnd, Self::RoundEnd) => true,
+            (Self::MatchEnd, Self::MatchEnd) => true,
+            _ => false,
+        }
+    }
+}
+
+impl fmt::Debug for MatchPhase {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::RoundStart => f.write_str("RoundStart"),
+            Self::Battle => f.write_str("Battle"),
+            Self::RoundEnd => f.write_str("RoundEnd"),
+            Self::MatchEnd => f.write_str("MatchEnd"),
+        }
+    }
+}
+
+
 pub struct MatchResult {
     pub car: usize,
     pub kills: i32,
@@ -28,7 +66,17 @@ pub struct MatchResult {
     pub winner: bool,
 }
 
-#[derive(Clone, Copy)]
+// Manual Clone / Copy impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for MatchResult {
+    fn clone(&self) -> Self {
+        Self { car: self.car.clone(), kills: self.kills.clone(), deaths: self.deaths.clone(), lives_left: self.lives_left.clone(), winner: self.winner.clone() }
+    }
+}
+
+impl Copy for MatchResult {}
+
+
 pub struct Match {
     pub phase: MatchPhase,
     pub lives: [i32; MAX_CARS_IN_MATCH],
@@ -38,6 +86,17 @@ pub struct Match {
     pub round: u32,
     pub winner: i32,
 }
+
+// Manual Clone / Copy impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for Match {
+    fn clone(&self) -> Self {
+        Self { phase: self.phase.clone(), lives: self.lives.clone(), kills: self.kills.clone(), deaths: self.deaths.clone(), frame: self.frame.clone(), round: self.round.clone(), winner: self.winner.clone() }
+    }
+}
+
+impl Copy for Match {}
+
 
 pub fn new_match(vehicle_count: usize) -> Match {
     let mut m = Match { phase: MatchPhase::RoundStart, lives: [0; MAX_CARS_IN_MATCH], kills: [0; MAX_CARS_IN_MATCH], deaths: [0; MAX_CARS_IN_MATCH], frame: 0, round: 1, winner: -1 };

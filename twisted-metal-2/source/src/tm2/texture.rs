@@ -37,6 +37,7 @@ use crate::tm2::assets::{parse_tim, tim_index, TIM_MAX_CLUT};
 use crate::tm2::dmd::{DMD_VERSION, TMS_MAGIC};
 use crate::tm2::dmd::{DmdScene, read_prim};
 
+use core::fmt;
 fn read_u32_le(data: &[u8], off: usize) -> u32 {
     if off + 4 > data.len() {
         return 0;
@@ -69,7 +70,6 @@ fn fmt_bpp(fmt: u32) -> u32 {
 // TIM's whole CLUT, so any of its npal palettes can be
 // sampled. clut is copied from the TIM (clut_count entries,
 // `per` per palette).
-#[derive(Clone)]
 pub struct TexImage {
     pub x_px: u32,
     pub y: u32,
@@ -85,12 +85,20 @@ pub struct TexImage {
     pub indices: Vec<u16>,
 }
 
+// Manual Clone impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for TexImage {
+    fn clone(&self) -> Self {
+        Self { x_px: self.x_px.clone(), y: self.y.clone(), width: self.width.clone(), height: self.height.clone(), bpp: self.bpp.clone(), clut_x: self.clut_x.clone(), clut_y: self.clut_y.clone(), npal: self.npal.clone(), per: self.per.clone(), clut_count: self.clut_count.clone(), clut: self.clut.clone(), indices: self.indices.clone() }
+    }
+}
+
+
 // One CLUT block as uploaded to VRAM: (x, y) is its base
 // position, `per` entries per palette, `npal` palettes
 // stacked in y. A prim's CLUT word selects the palette
 // (want_cy - y) of the block whose x matches and whose y
 // range covers want_cy.
-#[derive(Clone)]
 pub struct ClutBlock {
     pub x: i32,
     pub y: i32,
@@ -99,10 +107,18 @@ pub struct ClutBlock {
     pub entries: [u16; TIM_MAX_CLUT],
 }
 
+// Manual Clone impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for ClutBlock {
+    fn clone(&self) -> Self {
+        Self { x: self.x.clone(), y: self.y.clone(), per: self.per.clone(), npal: self.npal.clone(), entries: self.entries.clone() }
+    }
+}
+
+
 // One textured prim's UV bounding box, page-relative, with
 // the TPAGE it samples from. Collected from a DMD scene by
 // uv_boxes_for_scene; the input to place_unpositioned.
-#[derive(Clone, Copy)]
 pub struct PrimUvBox {
     pub tpage: u32,
     pub umin: u32,
@@ -110,6 +126,17 @@ pub struct PrimUvBox {
     pub vmin: u32,
     pub vmax: u32,
 }
+
+// Manual Clone / Copy impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for PrimUvBox {
+    fn clone(&self) -> Self {
+        Self { tpage: self.tpage.clone(), umin: self.umin.clone(), umax: self.umax.clone(), vmin: self.vmin.clone(), vmax: self.vmax.clone() }
+    }
+}
+
+impl Copy for PrimUvBox {}
+
 
 // Walk a DMD scene's meshes and collect one UV box per textured
 // prim (triangles and quads with enough trailing words). UVs are
@@ -778,7 +805,6 @@ pub const VRAM_COLS: u32 = 1024;
 pub const VRAM_ROWS: u32 = 512;
 pub const VRAM_WORDS: usize = 8192; // 1024*512 bits / 64
 
-#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct VramRecord {
     pub key: u32,
     pub page: u32,
@@ -787,6 +813,36 @@ pub struct VramRecord {
     pub clut_x: i32,
     pub clut_y: i32,
 }
+
+// Manual Clone / Copy / Debug / PartialEq impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for VramRecord {
+    fn clone(&self) -> Self {
+        Self { key: self.key.clone(), page: self.page.clone(), x: self.x.clone(), y: self.y.clone(), clut_x: self.clut_x.clone(), clut_y: self.clut_y.clone() }
+    }
+}
+
+impl Copy for VramRecord {}
+
+impl PartialEq for VramRecord {
+    fn eq(&self, other: &Self) -> bool {
+        self.key == other.key && self.page == other.page && self.x == other.x && self.y == other.y && self.clut_x == other.clut_x && self.clut_y == other.clut_y
+    }
+}
+
+impl fmt::Debug for VramRecord {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("VramRecord")
+            .field("key", &self.key)
+            .field("page", &self.page)
+            .field("x", &self.x)
+            .field("y", &self.y)
+            .field("clut_x", &self.clut_x)
+            .field("clut_y", &self.clut_y)
+            .finish()
+    }
+}
+
 
 pub struct VramMap {
     bits: [u64; VRAM_WORDS],
@@ -906,7 +962,6 @@ fn tms_page(x_cols: u32, y: u32, fmt: u32) -> u32 {
     (x_cols / 64) | ((y / 256) << 4) | (fmt << 7)
 }
 
-#[derive(Clone, Debug, Default)]
 pub struct CarPlaceStats {
     pub images: usize,
     pub reused: usize,
@@ -918,6 +973,33 @@ pub struct CarPlaceStats {
     // indexes this by the prim's stored tpage low 5 bits.
     pub slots: Vec<Option<VramRecord>>,
 }
+
+// Manual Clone / Debug / Default impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for CarPlaceStats {
+    fn clone(&self) -> Self {
+        Self { images: self.images.clone(), reused: self.reused.clone(), placed: self.placed.clone(), failed: self.failed.clone(), slots: self.slots.clone() }
+    }
+}
+
+impl fmt::Debug for CarPlaceStats {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("CarPlaceStats")
+            .field("images", &self.images)
+            .field("reused", &self.reused)
+            .field("placed", &self.placed)
+            .field("failed", &self.failed)
+            .field("slots", &self.slots)
+            .finish()
+    }
+}
+
+impl Default for CarPlaceStats {
+    fn default() -> Self {
+        Self { images: Default::default(), reused: Default::default(), placed: Default::default(), failed: Default::default(), slots: Default::default() }
+    }
+}
+
 
 impl TextureSet {
     // Walk a TMS file the same way add_tms does, but place each

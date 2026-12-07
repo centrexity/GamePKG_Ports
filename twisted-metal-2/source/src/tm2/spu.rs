@@ -8,7 +8,6 @@ pub const SPU_SAMPLE_RATE: u32 = 44100;
 pub const HOST_SAMPLE_RATE: u32 = 48000;
 pub const MAX_SAMPLES_PER_TICK: usize = 1600;
 
-#[derive(Clone, Copy)]
 pub struct Voice {
     pub active: bool,
     pub volume_left: i32,
@@ -23,6 +22,17 @@ pub struct Voice {
     pub envelope_stage: u32,
     pub phase: u32,
 }
+
+// Manual Clone / Copy impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for Voice {
+    fn clone(&self) -> Self {
+        Self { active: self.active.clone(), volume_left: self.volume_left.clone(), volume_right: self.volume_right.clone(), pitch: self.pitch.clone(), sample_address: self.sample_address.clone(), adsr_attack: self.adsr_attack.clone(), adsr_decay: self.adsr_decay.clone(), adsr_sustain: self.adsr_sustain.clone(), adsr_release: self.adsr_release.clone(), envelope: self.envelope.clone(), envelope_stage: self.envelope_stage.clone(), phase: self.phase.clone() }
+    }
+}
+
+impl Copy for Voice {}
+
 
 pub fn new_voice() -> Voice {
     Voice { active: false, volume_left: 0, volume_right: 0, pitch: 0x1000, sample_address: 0, adsr_attack: 0, adsr_decay: 0, adsr_sustain: 0, adsr_release: 0, envelope: 0, envelope_stage: 0, phase: 0 }

@@ -1,3 +1,5 @@
+use core::fmt;
+
 // PS1 CD and disc filesystem, in pure Rust. No filesystem, network or
 // unsafe code. All reads are over byte slices supplied by the caller;
 // in a GamePKG package those bytes come from the ROM grant
@@ -51,13 +53,40 @@ pub fn is_iso9660(sector: &[u8]) -> bool {
     sector[0] == 1 && sector[1] == b'C' && sector[2] == b'D' && sector[3] == b'0' && sector[4] == b'0' && sector[5] == b'1'
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DirEntry {
     pub extent: u32,
     pub size: u32,
     pub is_dir: bool,
     pub name_len: usize,
 }
+
+// Manual Clone / Copy / Debug / PartialEq impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for DirEntry {
+    fn clone(&self) -> Self {
+        Self { extent: self.extent.clone(), size: self.size.clone(), is_dir: self.is_dir.clone(), name_len: self.name_len.clone() }
+    }
+}
+
+impl Copy for DirEntry {}
+
+impl PartialEq for DirEntry {
+    fn eq(&self, other: &Self) -> bool {
+        self.extent == other.extent && self.size == other.size && self.is_dir == other.is_dir && self.name_len == other.name_len
+    }
+}
+
+impl fmt::Debug for DirEntry {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("DirEntry")
+            .field("extent", &self.extent)
+            .field("size", &self.size)
+            .field("is_dir", &self.is_dir)
+            .field("name_len", &self.name_len)
+            .finish()
+    }
+}
+
 
 pub fn parse_dir_record(record: &[u8]) -> Option<DirEntry> {
     if record.len() < 34 {
@@ -178,7 +207,6 @@ pub fn parse_cue_index(line: &[u8]) -> Option<[u32; 3]> {
     None
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PsxExe {
     pub pc: u32,
     pub gp: u32,
@@ -187,6 +215,36 @@ pub struct PsxExe {
     pub stack_top: u32,
     pub stack_size: u32,
 }
+
+// Manual Clone / Copy / Debug / PartialEq impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for PsxExe {
+    fn clone(&self) -> Self {
+        Self { pc: self.pc.clone(), gp: self.gp.clone(), load_address: self.load_address.clone(), load_size: self.load_size.clone(), stack_top: self.stack_top.clone(), stack_size: self.stack_size.clone() }
+    }
+}
+
+impl Copy for PsxExe {}
+
+impl PartialEq for PsxExe {
+    fn eq(&self, other: &Self) -> bool {
+        self.pc == other.pc && self.gp == other.gp && self.load_address == other.load_address && self.load_size == other.load_size && self.stack_top == other.stack_top && self.stack_size == other.stack_size
+    }
+}
+
+impl fmt::Debug for PsxExe {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("PsxExe")
+            .field("pc", &self.pc)
+            .field("gp", &self.gp)
+            .field("load_address", &self.load_address)
+            .field("load_size", &self.load_size)
+            .field("stack_top", &self.stack_top)
+            .field("stack_size", &self.stack_size)
+            .finish()
+    }
+}
+
 
 pub fn parse_psx_exe(header: &[u8]) -> Option<PsxExe> {
     if header.len() < 0x800 {
@@ -208,7 +266,6 @@ pub fn parse_psx_exe(header: &[u8]) -> Option<PsxExe> {
     })
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TimHeader {
     pub bpp: u32,
     pub has_clut: bool,
@@ -221,6 +278,40 @@ pub struct TimHeader {
     pub image_w: u16,
     pub image_h: u16,
 }
+
+// Manual Clone / Copy / Debug / PartialEq impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for TimHeader {
+    fn clone(&self) -> Self {
+        Self { bpp: self.bpp.clone(), has_clut: self.has_clut.clone(), clut_x: self.clut_x.clone(), clut_y: self.clut_y.clone(), clut_w: self.clut_w.clone(), clut_h: self.clut_h.clone(), image_x: self.image_x.clone(), image_y: self.image_y.clone(), image_w: self.image_w.clone(), image_h: self.image_h.clone() }
+    }
+}
+
+impl Copy for TimHeader {}
+
+impl PartialEq for TimHeader {
+    fn eq(&self, other: &Self) -> bool {
+        self.bpp == other.bpp && self.has_clut == other.has_clut && self.clut_x == other.clut_x && self.clut_y == other.clut_y && self.clut_w == other.clut_w && self.clut_h == other.clut_h && self.image_x == other.image_x && self.image_y == other.image_y && self.image_w == other.image_w && self.image_h == other.image_h
+    }
+}
+
+impl fmt::Debug for TimHeader {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("TimHeader")
+            .field("bpp", &self.bpp)
+            .field("has_clut", &self.has_clut)
+            .field("clut_x", &self.clut_x)
+            .field("clut_y", &self.clut_y)
+            .field("clut_w", &self.clut_w)
+            .field("clut_h", &self.clut_h)
+            .field("image_x", &self.image_x)
+            .field("image_y", &self.image_y)
+            .field("image_w", &self.image_w)
+            .field("image_h", &self.image_h)
+            .finish()
+    }
+}
+
 
 pub fn parse_tim(data: &[u8]) -> Option<TimHeader> {
     if data.len() < 20 {

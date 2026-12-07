@@ -27,6 +27,7 @@ use crate::tm2::terrain::{Terrain, surface_height};
 use crate::tm2::dmd::{mat3_vec, prim_colour, read_prim, read_u32_le, read_vertex, DmdMesh, DmdPrim};
 use crate::tm2::texture::TextureSet;
 
+use core::fmt;
 pub const CAM_H: i32 = 320;
 pub const CAM_OFX: i32 = 160;
 pub const CAM_OFY: i32 = 120;
@@ -38,13 +39,34 @@ pub const CAM_NEAR: i32 = 64;
 pub const CAM_FAR: i32 = 4800;
 pub const MAX_SCENE_TRIS: usize = 8192;
 
-#[derive(Clone, Copy, Debug)]
 pub struct Camera {
     pub pos: [i32; 3],
     pub x_axis: [i32; 3],
     pub y_axis: [i32; 3],
     pub z_axis: [i32; 3],
 }
+
+// Manual Clone / Copy / Debug impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for Camera {
+    fn clone(&self) -> Self {
+        Self { pos: self.pos.clone(), x_axis: self.x_axis.clone(), y_axis: self.y_axis.clone(), z_axis: self.z_axis.clone() }
+    }
+}
+
+impl Copy for Camera {}
+
+impl fmt::Debug for Camera {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Camera")
+            .field("pos", &self.pos)
+            .field("x_axis", &self.x_axis)
+            .field("y_axis", &self.y_axis)
+            .field("z_axis", &self.z_axis)
+            .finish()
+    }
+}
+
 
 fn normalize(v: [i32; 3]) -> [i32; 3] {
     let len2: i64 = (v[0] as i64) * (v[0] as i64) + (v[1] as i64) * (v[1] as i64) + (v[2] as i64) * (v[2] as i64);
@@ -149,7 +171,6 @@ pub fn set_gte(gte: &mut Gte, cam: &Camera) {
 // TextureSet and the UV inside that image for each vertex. The
 // texel is drawn as-is (no colour modulation yet); a triangle
 // with tex None draws flat in `colour`.
-#[derive(Clone, Copy, Debug)]
 // A textured triangle's reference: the prim's TPAGE and CLUT
 // plus the three vertices' page-relative UVs. The UVs are
 // kept page-relative (not resolved to one image) because one
@@ -160,6 +181,27 @@ pub struct TexRef {
     pub clut: u32,
     pub uv: [[u16; 2]; 3],
 }
+
+// Manual Clone / Copy / Debug impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for TexRef {
+    fn clone(&self) -> Self {
+        Self { tpage: self.tpage.clone(), clut: self.clut.clone(), uv: self.uv.clone() }
+    }
+}
+
+impl Copy for TexRef {}
+
+impl fmt::Debug for TexRef {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("TexRef")
+            .field("tpage", &self.tpage)
+            .field("clut", &self.clut)
+            .field("uv", &self.uv)
+            .finish()
+    }
+}
+
 
 // Page origin in VRAM pixels for a TPAGE word, plus the
 // page's width in pixels (256 for 4bpp, 128 for 8bpp, 64
@@ -172,7 +214,6 @@ fn page_origin(tpage: u32) -> (u32, u32, u32) {
     (page_x * pw, page_y * 256, pw)
 }
 
-#[derive(Clone, Copy, Debug)]
 pub struct SceneTri {
     pub p: [[i32; 2]; 3],
     pub depth: i32,
@@ -185,7 +226,29 @@ pub struct SceneTri {
     pub skip: bool,
 }
 
-#[derive(Clone, Copy, Debug)]
+// Manual Clone / Copy / Debug impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for SceneTri {
+    fn clone(&self) -> Self {
+        Self { p: self.p.clone(), depth: self.depth.clone(), colour: self.colour.clone(), tex: self.tex.clone(), skip: self.skip.clone() }
+    }
+}
+
+impl Copy for SceneTri {}
+
+impl fmt::Debug for SceneTri {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SceneTri")
+            .field("p", &self.p)
+            .field("depth", &self.depth)
+            .field("colour", &self.colour)
+            .field("tex", &self.tex)
+            .field("skip", &self.skip)
+            .finish()
+    }
+}
+
+
 pub struct SceneStats {
     pub collected: usize,
     pub drawn: usize,
@@ -196,6 +259,32 @@ pub struct SceneStats {
     pub textured: usize,
     pub tex_fallback: usize,
 }
+
+// Manual Clone / Copy / Debug impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for SceneStats {
+    fn clone(&self) -> Self {
+        Self { collected: self.collected.clone(), drawn: self.drawn.clone(), culled_far: self.culled_far.clone(), culled_back: self.culled_back.clone(), culled_screen: self.culled_screen.clone(), dropped_cap: self.dropped_cap.clone(), textured: self.textured.clone(), tex_fallback: self.tex_fallback.clone() }
+    }
+}
+
+impl Copy for SceneStats {}
+
+impl fmt::Debug for SceneStats {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SceneStats")
+            .field("collected", &self.collected)
+            .field("drawn", &self.drawn)
+            .field("culled_far", &self.culled_far)
+            .field("culled_back", &self.culled_back)
+            .field("culled_screen", &self.culled_screen)
+            .field("dropped_cap", &self.dropped_cap)
+            .field("textured", &self.textured)
+            .field("tex_fallback", &self.tex_fallback)
+            .finish()
+    }
+}
+
 
 fn terrain_shade(height: i32, kind: u16) -> u16 {
     let mut base: i32 = 96;
@@ -229,11 +318,21 @@ fn car_colour(car: usize) -> u16 {
 }
 
 // One set of DMD meshes with the bytes they were walked from.
-#[derive(Clone, Copy)]
 pub struct MeshSet<'a> {
     pub meshes: &'a [DmdMesh],
     pub data: &'a [u8],
 }
+
+// Manual Clone / Copy impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl<'a> Clone for MeshSet<'a> {
+    fn clone(&self) -> Self {
+        Self { meshes: self.meshes, data: self.data }
+    }
+}
+
+impl<'a> Copy for MeshSet<'a> {}
+
 
 // Resolve one triangle's texture: every vertex's UV must
 // land in some image of the set, and the prim's CLUT must

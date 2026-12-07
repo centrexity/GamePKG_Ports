@@ -21,12 +21,12 @@
 use crate::tm2::game::{Vehicle, max_health, new_vehicle, top_speed};
 use crate::tm2::terrain::{Grp, RoutePoint, grp_next_node, section_lookup};
 
+use core::fmt;
 pub const AI_MAX: usize = 16;
 
 // Mood states (ai_steps.c 800E8A84): 0 idle, 1 hunt, 2 attack,
 // 3 flee. This is a separate axis from AiState (Route/Chase/
 // Wait/Dead), which is what the car is doing on the route.
-#[derive(Clone, Copy, PartialEq, Debug)]
 pub enum AiMood {
     Idle,
     Hunt,
@@ -34,7 +34,45 @@ pub enum AiMood {
     Flee,
 }
 
-#[derive(Clone, Copy, PartialEq, Debug)]
+// Manual Clone / Copy / PartialEq / Debug impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for AiMood {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Idle => Self::Idle,
+            Self::Hunt => Self::Hunt,
+            Self::Attack => Self::Attack,
+            Self::Flee => Self::Flee,
+        }
+    }
+}
+
+impl Copy for AiMood {}
+
+impl PartialEq for AiMood {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Idle, Self::Idle) => true,
+            (Self::Hunt, Self::Hunt) => true,
+            (Self::Attack, Self::Attack) => true,
+            (Self::Flee, Self::Flee) => true,
+            _ => false,
+        }
+    }
+}
+
+impl fmt::Debug for AiMood {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Idle => f.write_str("Idle"),
+            Self::Hunt => f.write_str("Hunt"),
+            Self::Attack => f.write_str("Attack"),
+            Self::Flee => f.write_str("Flee"),
+        }
+    }
+}
+
+
 pub enum AiState {
     Route,
     Chase,
@@ -42,7 +80,45 @@ pub enum AiState {
     Dead,
 }
 
-#[derive(Clone, Copy)]
+// Manual Clone / Copy / PartialEq / Debug impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for AiState {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Route => Self::Route,
+            Self::Chase => Self::Chase,
+            Self::Wait => Self::Wait,
+            Self::Dead => Self::Dead,
+        }
+    }
+}
+
+impl Copy for AiState {}
+
+impl PartialEq for AiState {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Route, Self::Route) => true,
+            (Self::Chase, Self::Chase) => true,
+            (Self::Wait, Self::Wait) => true,
+            (Self::Dead, Self::Dead) => true,
+            _ => false,
+        }
+    }
+}
+
+impl fmt::Debug for AiState {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Route => f.write_str("Route"),
+            Self::Chase => f.write_str("Chase"),
+            Self::Wait => f.write_str("Wait"),
+            Self::Dead => f.write_str("Dead"),
+        }
+    }
+}
+
+
 pub struct AiCar {
     pub vehicle: Vehicle,
     pub state: AiState,
@@ -82,6 +158,17 @@ pub struct AiCar {
     // 6 = distance gate). Tallied by the match loop.
     pub route_miss: u32,
 }
+
+// Manual Clone / Copy impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for AiCar {
+    fn clone(&self) -> Self {
+        Self { vehicle: self.vehicle.clone(), state: self.state.clone(), route_node: self.route_node.clone(), wait_frames: self.wait_frames.clone(), fire_timer: self.fire_timer.clone(), target: self.target.clone(), mood: self.mood.clone(), mood_clock: self.mood_clock.clone(), mood_time: self.mood_time.clone(), retaliate: self.retaliate.clone(), roll_state: self.roll_state.clone(), goal: self.goal.clone(), chase_clock: self.chase_clock.clone(), chase_dist: self.chase_dist.clone(), route_chase: self.route_chase.clone(), route_chase_node: self.route_chase_node.clone(), route_miss: self.route_miss.clone() }
+    }
+}
+
+impl Copy for AiCar {}
+
 
 // Per-car AI tables, grounded in CAR_STATS.md section 2
 // (stats-block fields +124..+144, +36, +42), port car order

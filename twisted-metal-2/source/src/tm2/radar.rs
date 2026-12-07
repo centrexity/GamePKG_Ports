@@ -17,11 +17,11 @@
 
 use crate::tm2::game::{sin_fixed, cos_fixed, FIXED_ONE};
 
+use core::fmt;
 pub const RADAR_HEIGHT_RANGE: i32 = 400;
 pub const RADAR_MAX_DOTS: usize = 16;
 pub const RADAR_MAX_AI: usize = 9;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RadarDot {
     pub car: usize,
     pub is_ai: bool,
@@ -29,6 +29,35 @@ pub struct RadarDot {
     pub dz: i32,
     pub faint: bool,
 }
+
+// Manual Clone / Copy / Debug / PartialEq impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for RadarDot {
+    fn clone(&self) -> Self {
+        Self { car: self.car.clone(), is_ai: self.is_ai.clone(), dx: self.dx.clone(), dz: self.dz.clone(), faint: self.faint.clone() }
+    }
+}
+
+impl Copy for RadarDot {}
+
+impl PartialEq for RadarDot {
+    fn eq(&self, other: &Self) -> bool {
+        self.car == other.car && self.is_ai == other.is_ai && self.dx == other.dx && self.dz == other.dz && self.faint == other.faint
+    }
+}
+
+impl fmt::Debug for RadarDot {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("RadarDot")
+            .field("car", &self.car)
+            .field("is_ai", &self.is_ai)
+            .field("dx", &self.dx)
+            .field("dz", &self.dz)
+            .field("faint", &self.faint)
+            .finish()
+    }
+}
+
 
 // One other car, as the radar sees it. Returns None when the
 // car is not shown this frame (height rule + twinkle).

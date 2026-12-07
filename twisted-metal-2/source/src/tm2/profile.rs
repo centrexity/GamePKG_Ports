@@ -63,7 +63,6 @@ pub const FLAG_TOURNAMENT_WON: usize = 34;
 pub const PROFILE_NAME_MAX: usize = 16;
 pub const PROFILE_BLOB_SIZE: usize = 128;
 
-#[derive(Clone, Copy)]
 pub struct Profile {
     pub name: [u8; PROFILE_NAME_MAX],
     pub name_len: usize,
@@ -75,6 +74,17 @@ pub struct Profile {
     pub dark_tooth_unlocked: bool,
     pub minion_unlocked: bool,
 }
+
+// Manual Clone / Copy impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for Profile {
+    fn clone(&self) -> Self {
+        Self { name: self.name.clone(), name_len: self.name_len.clone(), counts: self.counts.clone(), flags: self.flags.clone(), seconds_played: self.seconds_played.clone(), tournaments_started: self.tournaments_started.clone(), tournaments_won: self.tournaments_won.clone(), dark_tooth_unlocked: self.dark_tooth_unlocked.clone(), minion_unlocked: self.minion_unlocked.clone() }
+    }
+}
+
+impl Copy for Profile {}
+
 
 pub fn new_profile() -> Profile {
     Profile { name: [0; PROFILE_NAME_MAX], name_len: 0, counts: [0; FEAT_COUNTERS], flags: 0, seconds_played: 0, tournaments_started: 0, tournaments_won: 0, dark_tooth_unlocked: false, minion_unlocked: false }

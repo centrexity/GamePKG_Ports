@@ -1,3 +1,5 @@
+use core::fmt;
+
 // Music, in pure Rust. From reference/OpenTM2 src/music/music.c
 // and music.h (read as reference, not copied): each of TM2's
 // music tracks can play the disc track, a file, a random file,
@@ -29,7 +31,6 @@
 
 pub const MUSIC_TRACK_COUNT: usize = 14;
 
-#[derive(Clone, Copy, PartialEq, Debug)]
 pub enum TrackSetting {
     Disc,
     File,
@@ -38,12 +39,74 @@ pub enum TrackSetting {
     Off,
 }
 
-#[derive(Clone, Copy, Debug)]
+// Manual Clone / Copy / PartialEq / Debug impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for TrackSetting {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Disc => Self::Disc,
+            Self::File => Self::File,
+            Self::Random => Self::Random,
+            Self::Order => Self::Order,
+            Self::Off => Self::Off,
+        }
+    }
+}
+
+impl Copy for TrackSetting {}
+
+impl PartialEq for TrackSetting {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Disc, Self::Disc) => true,
+            (Self::File, Self::File) => true,
+            (Self::Random, Self::Random) => true,
+            (Self::Order, Self::Order) => true,
+            (Self::Off, Self::Off) => true,
+            _ => false,
+        }
+    }
+}
+
+impl fmt::Debug for TrackSetting {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Disc => f.write_str("Disc"),
+            Self::File => f.write_str("File"),
+            Self::Random => f.write_str("Random"),
+            Self::Order => f.write_str("Order"),
+            Self::Off => f.write_str("Off"),
+        }
+    }
+}
+
+
 pub struct MusicTrack {
     pub da_stem: &'static str,
     pub name: &'static str,
     pub setting: TrackSetting,
 }
+
+// Manual Clone / Copy / Debug impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for MusicTrack {
+    fn clone(&self) -> Self {
+        Self { da_stem: self.da_stem, name: self.name, setting: self.setting.clone() }
+    }
+}
+
+impl Copy for MusicTrack {}
+
+impl fmt::Debug for MusicTrack {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("MusicTrack")
+            .field("da_stem", &self.da_stem)
+            .field("name", &self.name)
+            .field("setting", &self.setting)
+            .finish()
+    }
+}
+
 
 pub const MUSIC_TRACKS: [MusicTrack; MUSIC_TRACK_COUNT] = [
     MusicTrack { da_stem: "FRWYSUB", name: "Los Angeles", setting: TrackSetting::Disc },
@@ -119,13 +182,44 @@ pub fn cd_track_for_da(stem: &[u8]) -> Option<u32> {
 pub const BOSS_TRACK: usize = 11;
 pub const SHOWDOWN_TRACK: usize = 13;
 
-#[derive(Clone, Copy, PartialEq, Debug)]
 pub enum AtEnd {
     Repeat,
     Next,
 }
 
-#[derive(Clone, Copy, Debug)]
+// Manual Clone / Copy / PartialEq / Debug impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for AtEnd {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Repeat => Self::Repeat,
+            Self::Next => Self::Next,
+        }
+    }
+}
+
+impl Copy for AtEnd {}
+
+impl PartialEq for AtEnd {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Repeat, Self::Repeat) => true,
+            (Self::Next, Self::Next) => true,
+            _ => false,
+        }
+    }
+}
+
+impl fmt::Debug for AtEnd {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Repeat => f.write_str("Repeat"),
+            Self::Next => f.write_str("Next"),
+        }
+    }
+}
+
+
 pub struct MusicState {
     pub current: usize,
     pub setting: TrackSetting,
@@ -135,6 +229,31 @@ pub struct MusicState {
     pub at_end: AtEnd,
     pub order_position: usize,
 }
+
+// Manual Clone / Copy / Debug impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for MusicState {
+    fn clone(&self) -> Self {
+        Self { current: self.current.clone(), setting: self.setting.clone(), showdown_on: self.showdown_on.clone(), showdown_setting: self.showdown_setting.clone(), minion_on: self.minion_on.clone(), at_end: self.at_end.clone(), order_position: self.order_position.clone() }
+    }
+}
+
+impl Copy for MusicState {}
+
+impl fmt::Debug for MusicState {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("MusicState")
+            .field("current", &self.current)
+            .field("setting", &self.setting)
+            .field("showdown_on", &self.showdown_on)
+            .field("showdown_setting", &self.showdown_setting)
+            .field("minion_on", &self.minion_on)
+            .field("at_end", &self.at_end)
+            .field("order_position", &self.order_position)
+            .finish()
+    }
+}
+
 
 pub fn new_music() -> MusicState {
     MusicState { current: MENU_TRACK, setting: TrackSetting::Disc, showdown_on: false, showdown_setting: TrackSetting::Off, minion_on: false, at_end: AtEnd::Repeat, order_position: 0 }

@@ -1,3 +1,5 @@
+use core::fmt;
+
 // UI text, fonts and HUD, in pure Rust. From reference/OpenTM2
 // src/ui/gamefont.h, draw.h and docs (read as reference, not
 // copied): the game's in-battle fonts come from UAFONT1.TIM and
@@ -33,11 +35,30 @@ pub const SCREEN_H: i32 = 240;
 pub const FONT_DEFAULT_ADVANCE: i32 = 8;
 pub const FONT_HEIGHT: i32 = 12;
 
-#[derive(Clone, Copy, Debug)]
 pub struct Font {
     pub advance: [i32; 96],
     pub height: i32,
 }
+
+// Manual Clone / Copy / Debug impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for Font {
+    fn clone(&self) -> Self {
+        Self { advance: self.advance.clone(), height: self.height.clone() }
+    }
+}
+
+impl Copy for Font {}
+
+impl fmt::Debug for Font {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Font")
+            .field("advance", &self.advance)
+            .field("height", &self.height)
+            .finish()
+    }
+}
+
 
 pub fn new_font() -> Font {
     let mut advance = [FONT_DEFAULT_ADVANCE; 96];
@@ -73,7 +94,6 @@ pub const FONT_GLYPHS: usize = 77;
 pub const EXE_BASE: u32 = 0x800CDC54;
 pub const EXE_HEADER: usize = 0x800;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Glyph {
     pub u: u8,
     pub v: u8,
@@ -82,20 +102,86 @@ pub struct Glyph {
     pub yoff: i16,
 }
 
-#[derive(Clone, Copy, Debug)]
+// Manual Clone / Copy / Debug / PartialEq impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for Glyph {
+    fn clone(&self) -> Self {
+        Self { u: self.u.clone(), v: self.v.clone(), w: self.w.clone(), h: self.h.clone(), yoff: self.yoff.clone() }
+    }
+}
+
+impl Copy for Glyph {}
+
+impl PartialEq for Glyph {
+    fn eq(&self, other: &Self) -> bool {
+        self.u == other.u && self.v == other.v && self.w == other.w && self.h == other.h && self.yoff == other.yoff
+    }
+}
+
+impl fmt::Debug for Glyph {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Glyph")
+            .field("u", &self.u)
+            .field("v", &self.v)
+            .field("w", &self.w)
+            .field("h", &self.h)
+            .field("yoff", &self.yoff)
+            .finish()
+    }
+}
+
+
 pub struct FontTable {
     pub spacing: i32,
     pub shell: bool,
     pub glyphs: [Glyph; FONT_GLYPHS],
 }
 
-#[derive(Clone, Debug)]
+// Manual Clone / Copy / Debug impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for FontTable {
+    fn clone(&self) -> Self {
+        Self { spacing: self.spacing.clone(), shell: self.shell.clone(), glyphs: self.glyphs.clone() }
+    }
+}
+
+impl Copy for FontTable {}
+
+impl fmt::Debug for FontTable {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("FontTable")
+            .field("spacing", &self.spacing)
+            .field("shell", &self.shell)
+            .field("glyphs", &self.glyphs)
+            .finish()
+    }
+}
+
+
 pub struct FontTables {
     pub fonts: [Option<FontTable>; 7],
     // v offset of the shell font's sheet (UAFONT1 height),
     // set by the caller once the sheet TIM is parsed.
     pub shell_v: i32,
 }
+
+// Manual Clone / Debug impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for FontTables {
+    fn clone(&self) -> Self {
+        Self { fonts: self.fonts.clone(), shell_v: self.shell_v.clone() }
+    }
+}
+
+impl fmt::Debug for FontTables {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("FontTables")
+            .field("fonts", &self.fonts)
+            .field("shell_v", &self.shell_v)
+            .finish()
+    }
+}
+
 
 // (font index, EXE table address, spacing, shell font)
 const FONT_TABLE_DEFS: [(usize, u32, i32, bool); 5] = [
@@ -186,12 +272,30 @@ pub fn gfont_width_table(tables: &FontTables, font: usize, text: &[u8]) -> i32 {
 // transparent). Loaded once per session from the disc (dev)
 // or the ROM grant (package); when it is missing the HUD
 // draws bars and radar only, no text.
-#[derive(Clone, Debug)]
 pub struct UiAssets {
     pub tables: FontTables,
     pub sheet: Vec<u32>,
     pub sheet_w: u32,
 }
+
+// Manual Clone / Debug impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for UiAssets {
+    fn clone(&self) -> Self {
+        Self { tables: self.tables.clone(), sheet: self.sheet.clone(), sheet_w: self.sheet_w.clone() }
+    }
+}
+
+impl fmt::Debug for UiAssets {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("UiAssets")
+            .field("tables", &self.tables)
+            .field("sheet", &self.sheet)
+            .field("sheet_w", &self.sheet_w)
+            .finish()
+    }
+}
+
 
 pub fn load_ui_assets(exe: &[u8], tim_bytes: &[u8]) -> Option<UiAssets> {
     let mut tables = match load_font_tables(exe) {
@@ -316,7 +420,6 @@ pub fn tinted_colour(colour: [u8; 3], tint: [u8; 3]) -> [u8; 3] {
     ]
 }
 
-#[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Rect {
     pub x: i32,
     pub y: i32,
@@ -324,10 +427,37 @@ pub struct Rect {
     pub h: i32,
 }
 
+// Manual Clone / Copy / PartialEq / Debug impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for Rect {
+    fn clone(&self) -> Self {
+        Self { x: self.x.clone(), y: self.y.clone(), w: self.w.clone(), h: self.h.clone() }
+    }
+}
+
+impl Copy for Rect {}
+
+impl PartialEq for Rect {
+    fn eq(&self, other: &Self) -> bool {
+        self.x == other.x && self.y == other.y && self.w == other.w && self.h == other.h
+    }
+}
+
+impl fmt::Debug for Rect {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Rect")
+            .field("x", &self.x)
+            .field("y", &self.y)
+            .field("w", &self.w)
+            .field("h", &self.h)
+            .finish()
+    }
+}
+
+
 // HUD element rectangles inside one viewport, in internal
 // 320x240 pixels. Port-chosen layout; the game's own HUD
 // positions are not in the decomp and await a frame capture.
-#[derive(Clone, Copy, Debug)]
 pub struct HudLayout {
     pub health_bar: Rect,
     pub turbo_bar: Rect,
@@ -337,6 +467,31 @@ pub struct HudLayout {
     pub radar: Rect,
     pub speed: Rect,
 }
+
+// Manual Clone / Copy / Debug impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for HudLayout {
+    fn clone(&self) -> Self {
+        Self { health_bar: self.health_bar.clone(), turbo_bar: self.turbo_bar.clone(), weapon: self.weapon.clone(), lives: self.lives.clone(), timer: self.timer.clone(), radar: self.radar.clone(), speed: self.speed.clone() }
+    }
+}
+
+impl Copy for HudLayout {}
+
+impl fmt::Debug for HudLayout {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("HudLayout")
+            .field("health_bar", &self.health_bar)
+            .field("turbo_bar", &self.turbo_bar)
+            .field("weapon", &self.weapon)
+            .field("lives", &self.lives)
+            .field("timer", &self.timer)
+            .field("radar", &self.radar)
+            .field("speed", &self.speed)
+            .finish()
+    }
+}
+
 
 pub fn hud_layout(viewport: [u32; 4]) -> HudLayout {
     let x = viewport[0] as i32;
@@ -355,7 +510,6 @@ pub fn hud_layout(viewport: [u32; 4]) -> HudLayout {
 }
 
 // HUD values for one player this frame.
-#[derive(Clone, Copy, Debug)]
 pub struct HudState {
     pub health: i32,
     pub turbo: i32,
@@ -364,6 +518,30 @@ pub struct HudState {
     pub time_seconds: u32,
     pub speed: i32,
 }
+
+// Manual Clone / Copy / Debug impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for HudState {
+    fn clone(&self) -> Self {
+        Self { health: self.health.clone(), turbo: self.turbo.clone(), weapon: self.weapon.clone(), lives: self.lives.clone(), time_seconds: self.time_seconds.clone(), speed: self.speed.clone() }
+    }
+}
+
+impl Copy for HudState {}
+
+impl fmt::Debug for HudState {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("HudState")
+            .field("health", &self.health)
+            .field("turbo", &self.turbo)
+            .field("weapon", &self.weapon)
+            .field("lives", &self.lives)
+            .field("time_seconds", &self.time_seconds)
+            .field("speed", &self.speed)
+            .finish()
+    }
+}
+
 
 // Bar fill width for a value 0..max inside a bar of width w.
 pub fn bar_fill(value: i32, max: i32, w: i32) -> i32 {
@@ -379,7 +557,6 @@ pub fn bar_fill(value: i32, max: i32, w: i32) -> i32 {
 // Options the port exposes (LaunchOptions + audio). The full
 // options list lives in reference/OpenTM2 src/ui/options.c;
 // these are the ones the port implements today.
-#[derive(Clone, Copy, PartialEq, Debug)]
 pub enum OptionKind {
     ResolutionScale,
     Fullscreen,
@@ -388,6 +565,51 @@ pub enum OptionKind {
     MusicOn,
     SoundOn,
 }
+
+// Manual Clone / Copy / PartialEq / Debug impls: the GamePKG source scanner rejects
+// derive attributes, so these are written out by hand.
+impl Clone for OptionKind {
+    fn clone(&self) -> Self {
+        match self {
+            Self::ResolutionScale => Self::ResolutionScale,
+            Self::Fullscreen => Self::Fullscreen,
+            Self::StatsOverlay => Self::StatsOverlay,
+            Self::Players => Self::Players,
+            Self::MusicOn => Self::MusicOn,
+            Self::SoundOn => Self::SoundOn,
+        }
+    }
+}
+
+impl Copy for OptionKind {}
+
+impl PartialEq for OptionKind {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::ResolutionScale, Self::ResolutionScale) => true,
+            (Self::Fullscreen, Self::Fullscreen) => true,
+            (Self::StatsOverlay, Self::StatsOverlay) => true,
+            (Self::Players, Self::Players) => true,
+            (Self::MusicOn, Self::MusicOn) => true,
+            (Self::SoundOn, Self::SoundOn) => true,
+            _ => false,
+        }
+    }
+}
+
+impl fmt::Debug for OptionKind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::ResolutionScale => f.write_str("ResolutionScale"),
+            Self::Fullscreen => f.write_str("Fullscreen"),
+            Self::StatsOverlay => f.write_str("StatsOverlay"),
+            Self::Players => f.write_str("Players"),
+            Self::MusicOn => f.write_str("MusicOn"),
+            Self::SoundOn => f.write_str("SoundOn"),
+        }
+    }
+}
+
 
 pub const OPTION_KINDS: [OptionKind; 6] = [
     OptionKind::ResolutionScale,
