@@ -78,3 +78,11 @@ title = "Blast Corps"
 version = "0.1.0"
 requires_rom = true
 download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.8/blastcorps.gamepkg"
+
+[[games]]
+id = "com.sirdorksalot.tm2"
+description = "100% Rust native port of Twisted Metal 2 (PlayStation, 1996) to GamePKG. Vehicular combat across 8 arenas with 15 cars. Your disc stays on your drive; no original game data is included in this package."
+title = "Twisted Metal 2"
+version = "0.1.0"
+requires_rom = true
+download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.8/tm2.gamepkg"
