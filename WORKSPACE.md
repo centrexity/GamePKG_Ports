@@ -1,9 +1,9 @@
 # Ports workspace
 
-This directory is the independent GamePKG_Ports Git repository. Start individual port tasks here. The local `workspace/individual-ports` branch begins at reviewed commit `470f36f`; it includes local integration work beyond the last published main. No changes have been pushed for this workspace move.
+This directory is the independent GamePKG_Ports Git repository. Start individual port tasks here. All reviewed integration work lives on `main`.
 
-GamePKG application: `/media/user/660p1/c-site1/GamePKG/app`.
-Ports repository: `/media/user/660p1/c-site1/GamePKG Ports`.
+GamePKG application: the GamePKG checkout beside this repository.
+Ports repository: this checkout.
 
 ## Ownership
 
@@ -24,14 +24,12 @@ Ordinary game sources must have no Cargo dependencies. All game code, including 
 
 ## Local evidence and preserved files
 
-The original verification evidence remains under `/media/user/660p1/c-site1/GamePKG/.verification`; it is private and is not part of this repository. Halo evidence includes `halo-windows-20261113`, `halo-input-20261113`, `halo-movies-windows-20261114`, `halo-settings-20261114`, `halo-contained-20261114` and `halo-windows-prepared-20261114`. The latter contains a draft Windows recipe, not a finished player release. Burnout evidence includes `app-d3d11-session-20261114`, `burnout-return-menu-20261114`, `burnout-cube-profile-20261114` and the rejected `burnout-vs-ring-20261114` experiment.
-
-The old flattened ports folder is preserved in ignored `.local/legacy-workspace-ports`. Old checkout paths are compatibility links. Do not publish private evidence, credentials, keys, ROMs, extracted assets, saves or local tool bundles. User ROMs and remote test installations were not moved or modified.
+Private verification evidence is kept outside this repository in the GamePKG workspace's `.verification` tree and is not published. Do not publish private evidence, credentials, keys, ROMs, extracted assets, saves or local tool bundles. User ROMs and remote test installations were not moved or modified.
 
 Local catalog validation: `python3 tools/check_catalog.py`. Python is maintainer tooling here; it must not become an end-user requirement. Use the app's checks when changing host interfaces. Build and test locally; publish only when requested.
 
 ## Shared SDK for port migrations
 
-Use `/media/user/660p1/c-site1/GamePKG/app/docs/PORT_SERVICES.md` as the current contract. Implementation: `app/src/port_host`; audited generated client: `app/engines/native-services/client.rs`; C interface: `app/include/gamepkg_port.h`. These remain owned by GamePKG. The SDK covers controller, keyboard, mouse and touch input; window/fullscreen/cursor controls; Vulkan textures, indexed geometry, depth/MSAA and cubemap mips; output audio; capability files and ROM reads in place; HTTPS/TCP/UDP multiplayer; private-pipe calls and object-import checks.
+Use the GamePKG application's `docs/PORT_SERVICES.md` as the current contract. Implementation: `app/src/port_host`; audited generated client: `app/engines/native-services/client.rs`; C interface: `app/include/gamepkg_port.h`. These remain owned by GamePKG. The SDK covers controller, keyboard, mouse and touch input; window/fullscreen/cursor controls; Vulkan textures, indexed geometry, depth/MSAA and cubemap mips; output audio; capability files and ROM reads in place; HTTPS/TCP/UDP multiplayer; private-pipe calls and object-import checks.
 
 For each port: replace its direct calls, stage host-generated bindings after source checks, audit game objects before linking the trusted host runtime, wire the private service connection into its launcher, and retain OS confinement. Keep generated native Rust and validate graphics/input/audio against the existing port. Record SDK and shader hashes in native cache receipts. Shared APIs do not make the current legacy integrations compliant until that port task completes these steps.
