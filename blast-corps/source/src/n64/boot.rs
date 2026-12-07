@@ -64,7 +64,6 @@ pub const FRONT_END_ZERO_FILL: u32 = 0x37D00;
 
 /// Boot stages, in retail order. `boot_from_rom` records each stage
 /// it reaches; a `--boot` run prints them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BootStage {
     /// entry.s: stack set, jump to func_init_80220730.
     Entry,
@@ -96,8 +95,64 @@ pub enum BootStage {
     FrontEndEntry,
 }
 
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for BootStage {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Entry => Self::Entry,
+            Self::ZeroInitBss => Self::ZeroInitBss,
+            Self::DmaCompressed => Self::DmaCompressed,
+            Self::InflateHdCode => Self::InflateHdCode,
+            Self::ZeroHdCodeBss => Self::ZeroHdCodeBss,
+            Self::Mailbox => Self::Mailbox,
+            Self::MainJump => Self::MainJump,
+            Self::Thread1 => Self::Thread1,
+            Self::Thread3Setup => Self::Thread3Setup,
+            Self::FrontEndDma => Self::FrontEndDma,
+            Self::FrontEndEntry => Self::FrontEndEntry,
+        }
+    }
+}
+impl Copy for BootStage {}
+impl core::fmt::Debug for BootStage {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::Entry => f.write_str("Entry"),
+            Self::ZeroInitBss => f.write_str("ZeroInitBss"),
+            Self::DmaCompressed => f.write_str("DmaCompressed"),
+            Self::InflateHdCode => f.write_str("InflateHdCode"),
+            Self::ZeroHdCodeBss => f.write_str("ZeroHdCodeBss"),
+            Self::Mailbox => f.write_str("Mailbox"),
+            Self::MainJump => f.write_str("MainJump"),
+            Self::Thread1 => f.write_str("Thread1"),
+            Self::Thread3Setup => f.write_str("Thread3Setup"),
+            Self::FrontEndDma => f.write_str("FrontEndDma"),
+            Self::FrontEndEntry => f.write_str("FrontEndEntry"),
+        }
+    }
+}
+impl PartialEq for BootStage {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Entry, Self::Entry) => true,
+            (Self::ZeroInitBss, Self::ZeroInitBss) => true,
+            (Self::DmaCompressed, Self::DmaCompressed) => true,
+            (Self::InflateHdCode, Self::InflateHdCode) => true,
+            (Self::ZeroHdCodeBss, Self::ZeroHdCodeBss) => true,
+            (Self::Mailbox, Self::Mailbox) => true,
+            (Self::MainJump, Self::MainJump) => true,
+            (Self::Thread1, Self::Thread1) => true,
+            (Self::Thread3Setup, Self::Thread3Setup) => true,
+            (Self::FrontEndDma, Self::FrontEndDma) => true,
+            (Self::FrontEndEntry, Self::FrontEndEntry) => true,
+            _ => false,
+        }
+    }
+}
+impl Eq for BootStage {}
+
 /// Everything the boot proves, for the `--boot` report and tests.
-#[derive(Clone, Copy, Debug)]
 pub struct BootResult {
     pub rom_sha1: [u8; 20],
     pub hd_code_code_sha1: [u8; 20],
@@ -117,6 +172,52 @@ pub struct BootResult {
     pub next_state: u64,
     pub stages: [BootStage; 11],
     pub stage_count: usize,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for BootResult {
+    fn clone(&self) -> Self {
+        Self {
+            rom_sha1: self.rom_sha1.clone(),
+            hd_code_code_sha1: self.hd_code_code_sha1.clone(),
+            hd_code_data_sha1: self.hd_code_data_sha1.clone(),
+            hd_code_sha1: self.hd_code_sha1.clone(),
+            front_end_code_sha1: self.front_end_code_sha1.clone(),
+            front_end_data_sha1: self.front_end_data_sha1.clone(),
+            front_end_sha1: self.front_end_sha1.clone(),
+            hd_code_size: self.hd_code_size.clone(),
+            front_end_size: self.front_end_size.clone(),
+            mailbox_front_end_rom_start: self.mailbox_front_end_rom_start.clone(),
+            mailbox_layout_end: self.mailbox_layout_end.clone(),
+            current_state: self.current_state.clone(),
+            next_state: self.next_state.clone(),
+            stages: self.stages.clone(),
+            stage_count: self.stage_count.clone(),
+        }
+    }
+}
+impl Copy for BootResult {}
+impl core::fmt::Debug for BootResult {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("BootResult")
+            .field("rom_sha1", &self.rom_sha1)
+            .field("hd_code_code_sha1", &self.hd_code_code_sha1)
+            .field("hd_code_data_sha1", &self.hd_code_data_sha1)
+            .field("hd_code_sha1", &self.hd_code_sha1)
+            .field("front_end_code_sha1", &self.front_end_code_sha1)
+            .field("front_end_data_sha1", &self.front_end_data_sha1)
+            .field("front_end_sha1", &self.front_end_sha1)
+            .field("hd_code_size", &self.hd_code_size)
+            .field("front_end_size", &self.front_end_size)
+            .field("mailbox_front_end_rom_start", &self.mailbox_front_end_rom_start)
+            .field("mailbox_layout_end", &self.mailbox_layout_end)
+            .field("current_state", &self.current_state)
+            .field("next_state", &self.next_state)
+            .field("stages", &self.stages)
+            .field("stage_count", &self.stage_count)
+            .finish()
+    }
 }
 
 impl BootResult {

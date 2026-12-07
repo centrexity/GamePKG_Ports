@@ -101,7 +101,6 @@ pub const CYC_COPY: u32 = 2;
 pub const CYC_FILL: u32 = 3;
 
 /// One RDP tile descriptor.
-#[derive(Clone, Copy, Debug)]
 pub struct Tile {
     pub fmt: u8,
     pub size: u8,
@@ -120,6 +119,56 @@ pub struct Tile {
     pub lrs: u16,
     pub lrt: u16,
     pub tex_index: Option<usize>,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for Tile {
+    fn clone(&self) -> Self {
+        Self {
+            fmt: self.fmt.clone(),
+            size: self.size.clone(),
+            line: self.line.clone(),
+            tmem: self.tmem.clone(),
+            tile: self.tile.clone(),
+            palette: self.palette.clone(),
+            cms: self.cms.clone(),
+            cmt: self.cmt.clone(),
+            mask_s: self.mask_s.clone(),
+            mask_t: self.mask_t.clone(),
+            shift_s: self.shift_s.clone(),
+            shift_t: self.shift_t.clone(),
+            uls: self.uls.clone(),
+            ult: self.ult.clone(),
+            lrs: self.lrs.clone(),
+            lrt: self.lrt.clone(),
+            tex_index: self.tex_index.clone(),
+        }
+    }
+}
+impl Copy for Tile {}
+impl core::fmt::Debug for Tile {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Tile")
+            .field("fmt", &self.fmt)
+            .field("size", &self.size)
+            .field("line", &self.line)
+            .field("tmem", &self.tmem)
+            .field("tile", &self.tile)
+            .field("palette", &self.palette)
+            .field("cms", &self.cms)
+            .field("cmt", &self.cmt)
+            .field("mask_s", &self.mask_s)
+            .field("mask_t", &self.mask_t)
+            .field("shift_s", &self.shift_s)
+            .field("shift_t", &self.shift_t)
+            .field("uls", &self.uls)
+            .field("ult", &self.ult)
+            .field("lrs", &self.lrs)
+            .field("lrt", &self.lrt)
+            .field("tex_index", &self.tex_index)
+            .finish()
+    }
 }
 
 impl Tile {
@@ -152,14 +201,31 @@ impl Tile {
 
 /// One registry texture: the decoded texel bytes plus the
 /// format/size from the SETTIMG that loaded it.
-#[derive(Clone, Debug)]
 pub struct TextureEntry {
     pub key: u32,
     pub data: Vec<u8>,
 }
 
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for TextureEntry {
+    fn clone(&self) -> Self {
+        Self {
+            key: self.key.clone(),
+            data: self.data.clone(),
+        }
+    }
+}
+impl core::fmt::Debug for TextureEntry {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("TextureEntry")
+            .field("key", &self.key)
+            .field("data", &self.data)
+            .finish()
+    }
+}
+
 /// One cached RSP vertex (clip space + screen space + attrs).
-#[derive(Clone, Copy, Debug)]
 pub struct CachedVert {
     pub clip: [f32; 4],
     pub screen_x: f32,
@@ -172,6 +238,40 @@ pub struct CachedVert {
     pub loaded: bool,
 }
 
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for CachedVert {
+    fn clone(&self) -> Self {
+        Self {
+            clip: self.clip.clone(),
+            screen_x: self.screen_x.clone(),
+            screen_y: self.screen_y.clone(),
+            eye_z: self.eye_z.clone(),
+            s: self.s.clone(),
+            t: self.t.clone(),
+            color: self.color.clone(),
+            fog: self.fog.clone(),
+            loaded: self.loaded.clone(),
+        }
+    }
+}
+impl Copy for CachedVert {}
+impl core::fmt::Debug for CachedVert {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("CachedVert")
+            .field("clip", &self.clip)
+            .field("screen_x", &self.screen_x)
+            .field("screen_y", &self.screen_y)
+            .field("eye_z", &self.eye_z)
+            .field("s", &self.s)
+            .field("t", &self.t)
+            .field("color", &self.color)
+            .field("fog", &self.fog)
+            .field("loaded", &self.loaded)
+            .finish()
+    }
+}
+
 impl CachedVert {
     pub fn empty() -> CachedVert {
         CachedVert {
@@ -181,7 +281,6 @@ impl CachedVert {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default)]
 pub struct F3dStats {
     pub dl_calls: u32,
     pub tris_emitted: u32,
@@ -195,8 +294,59 @@ pub struct F3dStats {
     pub lines_drawn: u32,
 }
 
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for F3dStats {
+    fn clone(&self) -> Self {
+        Self {
+            dl_calls: self.dl_calls.clone(),
+            tris_emitted: self.tris_emitted.clone(),
+            tris_backface_culled: self.tris_backface_culled.clone(),
+            tris_frustum_culled: self.tris_frustum_culled.clone(),
+            tris_clipped: self.tris_clipped.clone(),
+            vtx_loaded: self.vtx_loaded.clone(),
+            tex_loads: self.tex_loads.clone(),
+            tex_misses: self.tex_misses.clone(),
+            unknown_opcodes: self.unknown_opcodes.clone(),
+            lines_drawn: self.lines_drawn.clone(),
+        }
+    }
+}
+impl Copy for F3dStats {}
+impl core::fmt::Debug for F3dStats {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("F3dStats")
+            .field("dl_calls", &self.dl_calls)
+            .field("tris_emitted", &self.tris_emitted)
+            .field("tris_backface_culled", &self.tris_backface_culled)
+            .field("tris_frustum_culled", &self.tris_frustum_culled)
+            .field("tris_clipped", &self.tris_clipped)
+            .field("vtx_loaded", &self.vtx_loaded)
+            .field("tex_loads", &self.tex_loads)
+            .field("tex_misses", &self.tex_misses)
+            .field("unknown_opcodes", &self.unknown_opcodes)
+            .field("lines_drawn", &self.lines_drawn)
+            .finish()
+    }
+}
+impl Default for F3dStats {
+    fn default() -> Self {
+        Self {
+            dl_calls: Default::default(),
+            tris_emitted: Default::default(),
+            tris_backface_culled: Default::default(),
+            tris_frustum_culled: Default::default(),
+            tris_clipped: Default::default(),
+            vtx_loaded: Default::default(),
+            tex_loads: Default::default(),
+            tex_misses: Default::default(),
+            unknown_opcodes: Default::default(),
+            lines_drawn: Default::default(),
+        }
+    }
+}
+
 /// The F3D interpreter.
-#[derive(Debug)]
 pub struct F3dInterpreter {
     pub segments: [Option<Arc<[u8]>>; 16],
     pub registry: Vec<TextureEntry>,
@@ -253,6 +403,56 @@ pub struct F3dInterpreter {
     /// as before.
     pub defer_draw: bool,
     pub deferred: DeferredDraw,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl core::fmt::Debug for F3dInterpreter {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("F3dInterpreter")
+            .field("segments", &self.segments)
+            .field("registry", &self.registry)
+            .field("rast", &self.rast)
+            .field("proj", &self.proj)
+            .field("mv", &self.mv)
+            .field("mv_stack", &self.mv_stack)
+            .field("geom_mode", &self.geom_mode)
+            .field("othermode_l", &self.othermode_l)
+            .field("othermode_h", &self.othermode_h)
+            .field("vp_scale", &self.vp_scale)
+            .field("vp_trans", &self.vp_trans)
+            .field("tex_scale", &self.tex_scale)
+            .field("tex_tile", &self.tex_tile)
+            .field("tex_on", &self.tex_on)
+            .field("prim_color", &self.prim_color)
+            .field("env_color", &self.env_color)
+            .field("blend_color", &self.blend_color)
+            .field("fog_color", &self.fog_color)
+            .field("fill_color", &self.fill_color)
+            .field("comb0", &self.comb0)
+            .field("comb1", &self.comb1)
+            .field("tiles", &self.tiles)
+            .field("tex_cache", &self.tex_cache)
+            .field("tex_cache_gen", &self.tex_cache_gen)
+            .field("tex_gen", &self.tex_gen)
+            .field("cur_timg_fmt", &self.cur_timg_fmt)
+            .field("cur_timg_size", &self.cur_timg_size)
+            .field("cur_timg_width", &self.cur_timg_width)
+            .field("cur_timg_addr", &self.cur_timg_addr)
+            .field("tlut", &self.tlut)
+            .field("lights", &self.lights)
+            .field("ambient", &self.ambient)
+            .field("num_lights", &self.num_lights)
+            .field("fog_min", &self.fog_min)
+            .field("fog_max", &self.fog_max)
+            .field("persp_norm", &self.persp_norm)
+            .field("verts", &self.verts)
+            .field("stats", &self.stats)
+            .field("max_dl_depth", &self.max_dl_depth)
+            .field("defer_draw", &self.defer_draw)
+            .field("deferred", &self.deferred)
+            .finish()
+    }
 }
 
 impl F3dInterpreter {

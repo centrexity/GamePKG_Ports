@@ -40,7 +40,6 @@
 /// One entry of the LevelData table (`S_80367C04`). Field names
 /// follow the decomp struct; see `leveldata_table.rs` for the
 /// grounded meaning of each field.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LevelDataEntry {
     pub id: u8,
     pub level_type: u8,
@@ -66,6 +65,66 @@ pub struct LevelDataEntry {
     /// [platinum, gold, silver, bronze] (fastest first).
     pub medal_times: [u16; 4],
 }
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for LevelDataEntry {
+    fn clone(&self) -> Self {
+        Self {
+            id: self.id.clone(),
+            level_type: self.level_type.clone(),
+            world: self.world.clone(),
+            u2: self.u2.clone(),
+            u4: self.u4.clone(),
+            u6: self.u6.clone(),
+            u8: self.u8.clone(),
+            u_a: self.u_a.clone(),
+            u_c: self.u_c.clone(),
+            u_e: self.u_e.clone(),
+            u10: self.u10.clone(),
+            unk12: self.unk12.clone(),
+            objective_count: self.objective_count.clone(),
+            u1c: self.u1c.clone(),
+            u1e: self.u1e.clone(),
+            u24: self.u24.clone(),
+            unk2c: self.unk2c.clone(),
+            cam: self.cam.clone(),
+            medal_times: self.medal_times.clone(),
+        }
+    }
+}
+impl Copy for LevelDataEntry {}
+impl core::fmt::Debug for LevelDataEntry {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("LevelDataEntry")
+            .field("id", &self.id)
+            .field("level_type", &self.level_type)
+            .field("world", &self.world)
+            .field("u2", &self.u2)
+            .field("u4", &self.u4)
+            .field("u6", &self.u6)
+            .field("u8", &self.u8)
+            .field("u_a", &self.u_a)
+            .field("u_c", &self.u_c)
+            .field("u_e", &self.u_e)
+            .field("u10", &self.u10)
+            .field("unk12", &self.unk12)
+            .field("objective_count", &self.objective_count)
+            .field("u1c", &self.u1c)
+            .field("u1e", &self.u1e)
+            .field("u24", &self.u24)
+            .field("unk2c", &self.unk2c)
+            .field("cam", &self.cam)
+            .field("medal_times", &self.medal_times)
+            .finish()
+    }
+}
+impl PartialEq for LevelDataEntry {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id && self.level_type == other.level_type && self.world == other.world && self.u2 == other.u2 && self.u4 == other.u4 && self.u6 == other.u6 && self.u8 == other.u8 && self.u_a == other.u_a && self.u_c == other.u_c && self.u_e == other.u_e && self.u10 == other.u10 && self.unk12 == other.unk12 && self.objective_count == other.objective_count && self.u1c == other.u1c && self.u1e == other.u1e && self.u24 == other.u24 && self.unk2c == other.unk2c && self.cam == other.cam && self.medal_times == other.medal_times
+    }
+}
+impl Eq for LevelDataEntry {}
 
 /// Objective completion, grounded in the per-frame mission
 /// update `func_hd_code_80262BF4` (`1D990.c:1293`) and the
@@ -258,7 +317,6 @@ pub fn level_area(level: u8) -> u8 {
 }
 
 /// Objective kind for a level type, from the `80262840` text switch.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Objective {
     /// Type 1: clear the carrier path (the default demolition level).
     ClearCarrierPath,
@@ -277,6 +335,59 @@ pub enum Objective {
     /// Type 0x80 (runtime): clear the carrier path (unlocked form).
     ClearCarrierPathUnlocked,
 }
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for Objective {
+    fn clone(&self) -> Self {
+        match self {
+            Self::ClearCarrierPath => Self::ClearCarrierPath,
+            Self::Laps(v0) => Self::Laps(v0.clone()),
+            Self::DestroyCount(v0) => Self::DestroyCount(v0.clone()),
+            Self::DestroyCounted => Self::DestroyCounted,
+            Self::Damage(v0) => Self::Damage(v0.clone()),
+            Self::FindRdus(v0) => Self::FindRdus(v0.clone()),
+            Self::ClearCarrierPathUnlocked => Self::ClearCarrierPathUnlocked,
+        }
+    }
+}
+impl Copy for Objective {}
+impl core::fmt::Debug for Objective {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::ClearCarrierPath => f.write_str("ClearCarrierPath"),
+            Self::Laps(v0) => f.debug_tuple("Laps")
+                .field(v0)
+                .finish(),
+            Self::DestroyCount(v0) => f.debug_tuple("DestroyCount")
+                .field(v0)
+                .finish(),
+            Self::DestroyCounted => f.write_str("DestroyCounted"),
+            Self::Damage(v0) => f.debug_tuple("Damage")
+                .field(v0)
+                .finish(),
+            Self::FindRdus(v0) => f.debug_tuple("FindRdus")
+                .field(v0)
+                .finish(),
+            Self::ClearCarrierPathUnlocked => f.write_str("ClearCarrierPathUnlocked"),
+        }
+    }
+}
+impl PartialEq for Objective {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::ClearCarrierPath, Self::ClearCarrierPath) => true,
+            (Self::Laps(a0), Self::Laps(b0)) => a0 == b0,
+            (Self::DestroyCount(a0), Self::DestroyCount(b0)) => a0 == b0,
+            (Self::DestroyCounted, Self::DestroyCounted) => true,
+            (Self::Damage(a0), Self::Damage(b0)) => a0 == b0,
+            (Self::FindRdus(a0), Self::FindRdus(b0)) => a0 == b0,
+            (Self::ClearCarrierPathUnlocked, Self::ClearCarrierPathUnlocked) => true,
+            _ => false,
+        }
+    }
+}
+impl Eq for Objective {}
 
 /// Objective for a level, from its table type + `unk18` count.
 pub fn objective_for(level: u8) -> Option<Objective> {

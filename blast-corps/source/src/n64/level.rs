@@ -52,7 +52,6 @@ use crate::n64::deflate::gzip_decompress;
 
 /// One level: ROM spans of the gzip-compressed `.raw` and
 /// `_dl.raw` files, from `tools/src/gen_level_table.c`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LevelInfo {
     pub id: u8,
     pub name: &'static str,
@@ -62,6 +61,42 @@ pub struct LevelInfo {
     pub dl_start: usize,
     pub dl_end: usize,
 }
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for LevelInfo {
+    fn clone(&self) -> Self {
+        Self {
+            id: self.id.clone(),
+            name: self.name,
+            file: self.file,
+            raw_start: self.raw_start.clone(),
+            raw_end: self.raw_end.clone(),
+            dl_start: self.dl_start.clone(),
+            dl_end: self.dl_end.clone(),
+        }
+    }
+}
+impl Copy for LevelInfo {}
+impl core::fmt::Debug for LevelInfo {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("LevelInfo")
+            .field("id", &self.id)
+            .field("name", &self.name)
+            .field("file", &self.file)
+            .field("raw_start", &self.raw_start)
+            .field("raw_end", &self.raw_end)
+            .field("dl_start", &self.dl_start)
+            .field("dl_end", &self.dl_end)
+            .finish()
+    }
+}
+impl PartialEq for LevelInfo {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id && self.name == other.name && self.file == other.file && self.raw_start == other.raw_start && self.raw_end == other.raw_end && self.dl_start == other.dl_start && self.dl_end == other.dl_end
+    }
+}
+impl Eq for LevelInfo {}
 
 /// The 60 levels, in `proc_8025615C` jump-table order
 /// (`docs/blast_corps_levels.txt`).
@@ -175,7 +210,6 @@ pub const TERRAIN_POND: u8 = 0x05;
 pub const TERRAIN_GRAVEL: u8 = 0x67;
 
 /// A parsed 0xC8-byte level header.
-#[derive(Clone, Copy, Debug)]
 pub struct LevelHeader {
     pub h: [u16; 12],
     pub gravity: i32,
@@ -185,6 +219,34 @@ pub struct LevelHeader {
     /// F3D DL offsets 0x78..0x9C (10 entries, combined space).
     pub dl_offsets: [u32; 10],
     pub tail: [u32; 9],
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for LevelHeader {
+    fn clone(&self) -> Self {
+        Self {
+            h: self.h.clone(),
+            gravity: self.gravity.clone(),
+            flag: self.flag.clone(),
+            sections: self.sections.clone(),
+            dl_offsets: self.dl_offsets.clone(),
+            tail: self.tail.clone(),
+        }
+    }
+}
+impl Copy for LevelHeader {}
+impl core::fmt::Debug for LevelHeader {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("LevelHeader")
+            .field("h", &self.h)
+            .field("gravity", &self.gravity)
+            .field("flag", &self.flag)
+            .field("sections", &self.sections)
+            .field("dl_offsets", &self.dl_offsets)
+            .field("tail", &self.tail)
+            .finish()
+    }
 }
 
 impl LevelHeader {
@@ -263,16 +325,42 @@ impl LevelHeader {
 
 /// One 20-byte terrain triangle: 3 vertices of (x, y, z) i16
 /// in file units, a terrain type byte and a flag byte.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TerrainTri {
     pub v: [[i16; 3]; 3],
     pub terrain_type: u8,
     pub flag: u8,
 }
 
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for TerrainTri {
+    fn clone(&self) -> Self {
+        Self {
+            v: self.v.clone(),
+            terrain_type: self.terrain_type.clone(),
+            flag: self.flag.clone(),
+        }
+    }
+}
+impl Copy for TerrainTri {}
+impl core::fmt::Debug for TerrainTri {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("TerrainTri")
+            .field("v", &self.v)
+            .field("terrain_type", &self.terrain_type)
+            .field("flag", &self.flag)
+            .finish()
+    }
+}
+impl PartialEq for TerrainTri {
+    fn eq(&self, other: &Self) -> bool {
+        self.v == other.v && self.terrain_type == other.terrain_type && self.flag == other.flag
+    }
+}
+impl Eq for TerrainTri {}
+
 /// One 22-byte X/Z collision triangle: 3 vertices, a u16 and
 /// two flag bytes (doc 0x6C).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CollisionTri {
     pub v: [[i16; 3]; 3],
     pub field_a: u16,
@@ -280,9 +368,38 @@ pub struct CollisionTri {
     pub field_c: u8,
 }
 
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for CollisionTri {
+    fn clone(&self) -> Self {
+        Self {
+            v: self.v.clone(),
+            field_a: self.field_a.clone(),
+            field_b: self.field_b.clone(),
+            field_c: self.field_c.clone(),
+        }
+    }
+}
+impl Copy for CollisionTri {}
+impl core::fmt::Debug for CollisionTri {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("CollisionTri")
+            .field("v", &self.v)
+            .field("field_a", &self.field_a)
+            .field("field_b", &self.field_b)
+            .field("field_c", &self.field_c)
+            .finish()
+    }
+}
+impl PartialEq for CollisionTri {
+    fn eq(&self, other: &Self) -> bool {
+        self.v == other.v && self.field_a == other.field_a && self.field_b == other.field_b && self.field_c == other.field_c
+    }
+}
+impl Eq for CollisionTri {}
+
 /// One 8-byte ammo box: position + type (0 Ballista missile,
 /// 1 Sideswipe hydraulic).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AmmoBox {
     pub x: i16,
     pub y: i16,
@@ -290,16 +407,72 @@ pub struct AmmoBox {
     pub kind: u16,
 }
 
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for AmmoBox {
+    fn clone(&self) -> Self {
+        Self {
+            x: self.x.clone(),
+            y: self.y.clone(),
+            z: self.z.clone(),
+            kind: self.kind.clone(),
+        }
+    }
+}
+impl Copy for AmmoBox {}
+impl core::fmt::Debug for AmmoBox {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("AmmoBox")
+            .field("x", &self.x)
+            .field("y", &self.y)
+            .field("z", &self.z)
+            .field("kind", &self.kind)
+            .finish()
+    }
+}
+impl PartialEq for AmmoBox {
+    fn eq(&self, other: &Self) -> bool {
+        self.x == other.x && self.y == other.y && self.z == other.z && self.kind == other.kind
+    }
+}
+impl Eq for AmmoBox {}
+
 /// One 6-byte RDU position.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rdu {
     pub x: i16,
     pub y: i16,
     pub z: i16,
 }
 
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for Rdu {
+    fn clone(&self) -> Self {
+        Self {
+            x: self.x.clone(),
+            y: self.y.clone(),
+            z: self.z.clone(),
+        }
+    }
+}
+impl Copy for Rdu {}
+impl core::fmt::Debug for Rdu {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Rdu")
+            .field("x", &self.x)
+            .field("y", &self.y)
+            .field("z", &self.z)
+            .finish()
+    }
+}
+impl PartialEq for Rdu {
+    fn eq(&self, other: &Self) -> bool {
+        self.x == other.x && self.y == other.y && self.z == other.z
+    }
+}
+impl Eq for Rdu {}
+
 /// One 12-byte TNT crate.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TntCrate {
     pub x: i16,
     pub y: i16,
@@ -310,9 +483,44 @@ pub struct TntCrate {
     pub ha: u16,
 }
 
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for TntCrate {
+    fn clone(&self) -> Self {
+        Self {
+            x: self.x.clone(),
+            y: self.y.clone(),
+            z: self.z.clone(),
+            b6: self.b6.clone(),
+            timer: self.timer.clone(),
+            h8: self.h8.clone(),
+            ha: self.ha.clone(),
+        }
+    }
+}
+impl Copy for TntCrate {}
+impl core::fmt::Debug for TntCrate {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("TntCrate")
+            .field("x", &self.x)
+            .field("y", &self.y)
+            .field("z", &self.z)
+            .field("b6", &self.b6)
+            .field("timer", &self.timer)
+            .field("h8", &self.h8)
+            .field("ha", &self.ha)
+            .finish()
+    }
+}
+impl PartialEq for TntCrate {
+    fn eq(&self, other: &Self) -> bool {
+        self.x == other.x && self.y == other.y && self.z == other.z && self.b6 == other.b6 && self.timer == other.timer && self.h8 == other.h8 && self.ha == other.ha
+    }
+}
+impl Eq for TntCrate {}
+
 /// One 9-byte vehicle placement (doc 0x50): type, position,
 /// heading (0x0 N/+Z, 0x400 W/+X, 0x800 S/-Z, 0xC00 E/-X).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct VehicleSpawn {
     pub vehicle_type: u8,
     pub x: i16,
@@ -321,8 +529,39 @@ pub struct VehicleSpawn {
     pub heading: u16,
 }
 
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for VehicleSpawn {
+    fn clone(&self) -> Self {
+        Self {
+            vehicle_type: self.vehicle_type.clone(),
+            x: self.x.clone(),
+            y: self.y.clone(),
+            z: self.z.clone(),
+            heading: self.heading.clone(),
+        }
+    }
+}
+impl Copy for VehicleSpawn {}
+impl core::fmt::Debug for VehicleSpawn {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("VehicleSpawn")
+            .field("vehicle_type", &self.vehicle_type)
+            .field("x", &self.x)
+            .field("y", &self.y)
+            .field("z", &self.z)
+            .field("heading", &self.heading)
+            .finish()
+    }
+}
+impl PartialEq for VehicleSpawn {
+    fn eq(&self, other: &Self) -> bool {
+        self.vehicle_type == other.vehicle_type && self.x == other.x && self.y == other.y && self.z == other.z && self.heading == other.heading
+    }
+}
+impl Eq for VehicleSpawn {}
+
 /// Missile carrier settings (doc 0x54): 11 bytes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CarrierSettings {
     pub speed: u8,
     pub x: i16,
@@ -332,8 +571,41 @@ pub struct CarrierSettings {
     pub unused: u8,
 }
 
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for CarrierSettings {
+    fn clone(&self) -> Self {
+        Self {
+            speed: self.speed.clone(),
+            x: self.x.clone(),
+            z: self.z.clone(),
+            heading: self.heading.clone(),
+            distance: self.distance.clone(),
+            unused: self.unused.clone(),
+        }
+    }
+}
+impl Copy for CarrierSettings {}
+impl core::fmt::Debug for CarrierSettings {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("CarrierSettings")
+            .field("speed", &self.speed)
+            .field("x", &self.x)
+            .field("z", &self.z)
+            .field("heading", &self.heading)
+            .field("distance", &self.distance)
+            .field("unused", &self.unused)
+            .finish()
+    }
+}
+impl PartialEq for CarrierSettings {
+    fn eq(&self, other: &Self) -> bool {
+        self.speed == other.speed && self.x == other.x && self.z == other.z && self.heading == other.heading && self.distance == other.distance && self.unused == other.unused
+    }
+}
+impl Eq for CarrierSettings {}
+
 /// One 14-byte building (doc 0x5C).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Building {
     pub x: i16,
     pub y: i16,
@@ -345,8 +617,45 @@ pub struct Building {
     pub speed: u16,
 }
 
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for Building {
+    fn clone(&self) -> Self {
+        Self {
+            x: self.x.clone(),
+            y: self.y.clone(),
+            z: self.z.clone(),
+            kind: self.kind.clone(),
+            counts: self.counts.clone(),
+            b9: self.b9.clone(),
+            behavior: self.behavior.clone(),
+            speed: self.speed.clone(),
+        }
+    }
+}
+impl Copy for Building {}
+impl core::fmt::Debug for Building {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Building")
+            .field("x", &self.x)
+            .field("y", &self.y)
+            .field("z", &self.z)
+            .field("kind", &self.kind)
+            .field("counts", &self.counts)
+            .field("b9", &self.b9)
+            .field("behavior", &self.behavior)
+            .field("speed", &self.speed)
+            .finish()
+    }
+}
+impl PartialEq for Building {
+    fn eq(&self, other: &Self) -> bool {
+        self.x == other.x && self.y == other.y && self.z == other.z && self.kind == other.kind && self.counts == other.counts && self.b9 == other.b9 && self.behavior == other.behavior && self.speed == other.speed
+    }
+}
+impl Eq for Building {}
+
 /// A decompressed level: `.raw` + `_dl.raw` + parsed header.
-#[derive(Debug)]
 pub struct LevelData {
     pub info: LevelInfo,
     pub raw: Vec<u8>,
@@ -358,6 +667,20 @@ pub struct LevelData {
     /// Gameplay uses these for the money increment; a kind
     /// missing here falls back to the flat modelled value.
     pub model_values: Vec<(u16, u32)>,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl core::fmt::Debug for LevelData {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("LevelData")
+            .field("info", &self.info)
+            .field("raw", &self.raw)
+            .field("dl", &self.dl)
+            .field("header", &self.header)
+            .field("model_values", &self.model_values)
+            .finish()
+    }
 }
 
 fn be_u16(data: &[u8], off: usize) -> i16 {

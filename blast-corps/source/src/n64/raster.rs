@@ -65,7 +65,6 @@ pub const AMUX_ZERO: u8 = 7;
 /// A decoded texture, ready to sample. `data` is row-major in
 /// the texture's native format; `width`/`height` come from the
 /// tile's SETTILESIZE (the game is authoritative there).
-#[derive(Clone, Debug)]
 pub struct Texture {
     pub fmt: u8,
     pub size: u8,
@@ -74,6 +73,33 @@ pub struct Texture {
     pub data: Vec<u8>,
     /// TLUT for CI textures (RGBA16 entries, big-endian).
     pub tlut: Vec<u8>,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for Texture {
+    fn clone(&self) -> Self {
+        Self {
+            fmt: self.fmt.clone(),
+            size: self.size.clone(),
+            width: self.width.clone(),
+            height: self.height.clone(),
+            data: self.data.clone(),
+            tlut: self.tlut.clone(),
+        }
+    }
+}
+impl core::fmt::Debug for Texture {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Texture")
+            .field("fmt", &self.fmt)
+            .field("size", &self.size)
+            .field("width", &self.width)
+            .field("height", &self.height)
+            .field("data", &self.data)
+            .field("tlut", &self.tlut)
+            .finish()
+    }
 }
 
 impl Texture {
@@ -218,7 +244,6 @@ impl Texture {
 }
 
 /// One screen-space vertex for the rasterizer.
-#[derive(Clone, Copy, Debug)]
 pub struct ScreenVert {
     pub x: f32,
     pub y: f32,
@@ -233,8 +258,45 @@ pub struct ScreenVert {
     pub fog: f32,
 }
 
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for ScreenVert {
+    fn clone(&self) -> Self {
+        Self {
+            x: self.x.clone(),
+            y: self.y.clone(),
+            z: self.z.clone(),
+            w: self.w.clone(),
+            s: self.s.clone(),
+            t: self.t.clone(),
+            r: self.r.clone(),
+            g: self.g.clone(),
+            b: self.b.clone(),
+            a: self.a.clone(),
+            fog: self.fog.clone(),
+        }
+    }
+}
+impl Copy for ScreenVert {}
+impl core::fmt::Debug for ScreenVert {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("ScreenVert")
+            .field("x", &self.x)
+            .field("y", &self.y)
+            .field("z", &self.z)
+            .field("w", &self.w)
+            .field("s", &self.s)
+            .field("t", &self.t)
+            .field("r", &self.r)
+            .field("g", &self.g)
+            .field("b", &self.b)
+            .field("a", &self.a)
+            .field("fog", &self.fog)
+            .finish()
+    }
+}
+
 /// Combiner state for one draw (colour + alpha).
-#[derive(Clone, Copy, Debug)]
 pub struct Combiner {
     pub a_rgb: u8,
     pub b_rgb: u8,
@@ -244,6 +306,38 @@ pub struct Combiner {
     pub b_a: u8,
     pub c_a: u8,
     pub d_a: u8,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for Combiner {
+    fn clone(&self) -> Self {
+        Self {
+            a_rgb: self.a_rgb.clone(),
+            b_rgb: self.b_rgb.clone(),
+            c_rgb: self.c_rgb.clone(),
+            d_rgb: self.d_rgb.clone(),
+            a_a: self.a_a.clone(),
+            b_a: self.b_a.clone(),
+            c_a: self.c_a.clone(),
+            d_a: self.d_a.clone(),
+        }
+    }
+}
+impl Copy for Combiner {}
+impl core::fmt::Debug for Combiner {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Combiner")
+            .field("a_rgb", &self.a_rgb)
+            .field("b_rgb", &self.b_rgb)
+            .field("c_rgb", &self.c_rgb)
+            .field("d_rgb", &self.d_rgb)
+            .field("a_a", &self.a_a)
+            .field("b_a", &self.b_a)
+            .field("c_a", &self.c_a)
+            .field("d_a", &self.d_a)
+            .finish()
+    }
 }
 
 impl Combiner {
@@ -376,13 +470,38 @@ pub fn combine(comb: &Combiner, texel: (u8, u8, u8, u8), texel1: (u8, u8, u8, u8
 /// rasterizer can skip the rest (texel samples, shade
 /// interpolation, s/t divisions) — an unused value never reaches
 /// any output.
-#[derive(Clone, Copy, Debug)]
 struct CombPlan {
     fold_d: [Option<u8>; 4],
     uses_tex0: bool,
     uses_tex1: bool,
     uses_shade: bool,
     uses_combined: bool,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for CombPlan {
+    fn clone(&self) -> Self {
+        Self {
+            fold_d: self.fold_d.clone(),
+            uses_tex0: self.uses_tex0.clone(),
+            uses_tex1: self.uses_tex1.clone(),
+            uses_shade: self.uses_shade.clone(),
+            uses_combined: self.uses_combined.clone(),
+        }
+    }
+}
+impl Copy for CombPlan {}
+impl core::fmt::Debug for CombPlan {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("CombPlan")
+            .field("fold_d", &self.fold_d)
+            .field("uses_tex0", &self.uses_tex0)
+            .field("uses_tex1", &self.uses_tex1)
+            .field("uses_shade", &self.uses_shade)
+            .field("uses_combined", &self.uses_combined)
+            .finish()
+    }
 }
 
 /// Sources a mux can read, for the plan's `uses_*` accounting.
@@ -543,7 +662,6 @@ fn plan_combiner(comb: &Combiner, is_cycle0: bool) -> CombPlan {
 /// boundary, so truncating the rounded value equals the
 /// integer division. The same argument covers the alpha
 /// product `(texel.a*shade.a)/255`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum CombShape {
     /// rgb = texel*shade, alpha = 0.
     ModulateA0,
@@ -558,6 +676,48 @@ enum CombShape {
     /// Not a fast shape: use eval_combiner.
     Other,
 }
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for CombShape {
+    fn clone(&self) -> Self {
+        match self {
+            Self::ModulateA0 => Self::ModulateA0,
+            Self::ModulateAShade => Self::ModulateAShade,
+            Self::ModulateAProd => Self::ModulateAProd,
+            Self::TexelAShade => Self::TexelAShade,
+            Self::BlackAShade => Self::BlackAShade,
+            Self::Other => Self::Other,
+        }
+    }
+}
+impl Copy for CombShape {}
+impl core::fmt::Debug for CombShape {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::ModulateA0 => f.write_str("ModulateA0"),
+            Self::ModulateAShade => f.write_str("ModulateAShade"),
+            Self::ModulateAProd => f.write_str("ModulateAProd"),
+            Self::TexelAShade => f.write_str("TexelAShade"),
+            Self::BlackAShade => f.write_str("BlackAShade"),
+            Self::Other => f.write_str("Other"),
+        }
+    }
+}
+impl PartialEq for CombShape {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::ModulateA0, Self::ModulateA0) => true,
+            (Self::ModulateAShade, Self::ModulateAShade) => true,
+            (Self::ModulateAProd, Self::ModulateAProd) => true,
+            (Self::TexelAShade, Self::TexelAShade) => true,
+            (Self::BlackAShade, Self::BlackAShade) => true,
+            (Self::Other, Self::Other) => true,
+            _ => false,
+        }
+    }
+}
+impl Eq for CombShape {}
 
 /// One channel's integer product, bit-identical to the f32
 /// combiner formula for the (A-0)*C+0 shape (see above).
@@ -883,7 +1043,6 @@ impl RowSpan {
 /// `DeferredDraw::textures` (deduped, owned clones) so the
 /// buffer owns all its data and can be replayed in any
 /// order after the display list has run.
-#[derive(Clone, Debug)]
 pub struct DeferredTri {
     pub v: [ScreenVert; 3],
     pub tex: Option<u32>,
@@ -899,6 +1058,45 @@ pub struct DeferredTri {
     pub z_test: bool,
 }
 
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for DeferredTri {
+    fn clone(&self) -> Self {
+        Self {
+            v: self.v.clone(),
+            tex: self.tex.clone(),
+            tex1: self.tex1.clone(),
+            bilinear: self.bilinear.clone(),
+            comb0: self.comb0.clone(),
+            comb1: self.comb1.clone(),
+            prim: self.prim.clone(),
+            env: self.env.clone(),
+            fog_on: self.fog_on.clone(),
+            fog_color: self.fog_color.clone(),
+            z_write: self.z_write.clone(),
+            z_test: self.z_test.clone(),
+        }
+    }
+}
+impl core::fmt::Debug for DeferredTri {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("DeferredTri")
+            .field("v", &self.v)
+            .field("tex", &self.tex)
+            .field("tex1", &self.tex1)
+            .field("bilinear", &self.bilinear)
+            .field("comb0", &self.comb0)
+            .field("comb1", &self.comb1)
+            .field("prim", &self.prim)
+            .field("env", &self.env)
+            .field("fog_on", &self.fog_on)
+            .field("fog_color", &self.fog_color)
+            .field("z_write", &self.z_write)
+            .field("z_test", &self.z_test)
+            .finish()
+    }
+}
+
 /// Phase 8L: the deferred-draw buffer for one pass
 /// (vehicle pass only). `textures` holds the distinct
 /// textures referenced by `tris`, deduped by content — a
@@ -906,10 +1104,36 @@ pub struct DeferredTri {
 /// tiny and the per-triangle dedup is a few scalar
 /// compares (the full data memcmp runs only when the
 /// scalars match).
-#[derive(Clone, Debug, Default)]
 pub struct DeferredDraw {
     pub tris: Vec<DeferredTri>,
     pub textures: Vec<Texture>,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for DeferredDraw {
+    fn clone(&self) -> Self {
+        Self {
+            tris: self.tris.clone(),
+            textures: self.textures.clone(),
+        }
+    }
+}
+impl core::fmt::Debug for DeferredDraw {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("DeferredDraw")
+            .field("tris", &self.tris)
+            .field("textures", &self.textures)
+            .finish()
+    }
+}
+impl Default for DeferredDraw {
+    fn default() -> Self {
+        Self {
+            tris: Default::default(),
+            textures: Default::default(),
+        }
+    }
 }
 
 impl DeferredDraw {
@@ -950,7 +1174,6 @@ pub const DEFER_TILE_W: usize = FB_WIDTH / DEFER_TILE;
 pub const DEFER_TILE_H: usize = FB_HEIGHT / DEFER_TILE;
 pub const DEFER_TILE_FULL: u32 = (DEFER_TILE * DEFER_TILE) as u32;
 
-#[derive(Debug)]
 pub struct Rasterizer {
     /// Phase 8L: the colour buffer is boxed — it is a
     /// 307,200-byte inline array, and holding it by value
@@ -1001,6 +1224,34 @@ pub struct Rasterizer {
     pub defer_resolved: Vec<u8>,
     pub defer_tile_count: Vec<u32>,
     pub px_bucket_drawn: [u64; 4],
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl core::fmt::Debug for Rasterizer {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Rasterizer")
+            .field("fb", &self.fb)
+            .field("zbuf", &self.zbuf)
+            .field("triangles_drawn", &self.triangles_drawn)
+            .field("pixels_drawn", &self.pixels_drawn)
+            .field("scissor", &self.scissor)
+            .field("px_const", &self.px_const)
+            .field("px_shade", &self.px_shade)
+            .field("px_texel", &self.px_texel)
+            .field("px_modulate", &self.px_modulate)
+            .field("px_other", &self.px_other)
+            .field("px_tested", &self.px_tested)
+            .field("px_inside", &self.px_inside)
+            .field("px_2cycle", &self.px_2cycle)
+            .field("px_bucket_tri", &self.px_bucket_tri)
+            .field("px_bucket_inside", &self.px_bucket_inside)
+            .field("defer_mode", &self.defer_mode)
+            .field("defer_resolved", &self.defer_resolved)
+            .field("defer_tile_count", &self.defer_tile_count)
+            .field("px_bucket_drawn", &self.px_bucket_drawn)
+            .finish()
+    }
 }
 
 impl Rasterizer {

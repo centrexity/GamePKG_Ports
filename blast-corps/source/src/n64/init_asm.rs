@@ -28,7 +28,6 @@
 //! which MainJump runs over the 16 words read from 0xFFB000.
 
 /// Debug flags set by `func_hd_code_80270AE0`'s argument parser.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DebugFlags {
     /// `-d`: prevents the double start of Thread3 in Thread1.
     pub no_double_thread3: bool,
@@ -46,6 +45,58 @@ pub struct DebugFlags {
     pub flag_c: bool,
     /// `-C`: sets D_hd_code_802FA26C and D_hd_code_802FA268.
     pub flag_cap_c: bool,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for DebugFlags {
+    fn clone(&self) -> Self {
+        Self {
+            no_double_thread3: self.no_double_thread3.clone(),
+            verbose: self.verbose.clone(),
+            flag_s: self.flag_s.clone(),
+            flag_j: self.flag_j.clone(),
+            flag_m: self.flag_m.clone(),
+            flag_l: self.flag_l.clone(),
+            flag_c: self.flag_c.clone(),
+            flag_cap_c: self.flag_cap_c.clone(),
+        }
+    }
+}
+impl Copy for DebugFlags {}
+impl core::fmt::Debug for DebugFlags {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("DebugFlags")
+            .field("no_double_thread3", &self.no_double_thread3)
+            .field("verbose", &self.verbose)
+            .field("flag_s", &self.flag_s)
+            .field("flag_j", &self.flag_j)
+            .field("flag_m", &self.flag_m)
+            .field("flag_l", &self.flag_l)
+            .field("flag_c", &self.flag_c)
+            .field("flag_cap_c", &self.flag_cap_c)
+            .finish()
+    }
+}
+impl PartialEq for DebugFlags {
+    fn eq(&self, other: &Self) -> bool {
+        self.no_double_thread3 == other.no_double_thread3 && self.verbose == other.verbose && self.flag_s == other.flag_s && self.flag_j == other.flag_j && self.flag_m == other.flag_m && self.flag_l == other.flag_l && self.flag_c == other.flag_c && self.flag_cap_c == other.flag_cap_c
+    }
+}
+impl Eq for DebugFlags {}
+impl Default for DebugFlags {
+    fn default() -> Self {
+        Self {
+            no_double_thread3: Default::default(),
+            verbose: Default::default(),
+            flag_s: Default::default(),
+            flag_j: Default::default(),
+            flag_m: Default::default(),
+            flag_l: Default::default(),
+            flag_c: Default::default(),
+            flag_cap_c: Default::default(),
+        }
+    }
 }
 
 impl DebugFlags {

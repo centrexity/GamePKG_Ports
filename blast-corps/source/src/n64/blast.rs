@@ -100,12 +100,39 @@ pub const BLAST5_LUT_LEN: usize = 256;
 
 /// One offsets-table entry: `{start u32 BE, compressed_size u16
 /// BE, blast_type u16 BE}`; data at ROM `0x4CE0 + start`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BlastTableEntry {
     pub start: u32,
     pub compressed_size: u16,
     pub blast_type: u16,
 }
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for BlastTableEntry {
+    fn clone(&self) -> Self {
+        Self {
+            start: self.start.clone(),
+            compressed_size: self.compressed_size.clone(),
+            blast_type: self.blast_type.clone(),
+        }
+    }
+}
+impl Copy for BlastTableEntry {}
+impl core::fmt::Debug for BlastTableEntry {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("BlastTableEntry")
+            .field("start", &self.start)
+            .field("compressed_size", &self.compressed_size)
+            .field("blast_type", &self.blast_type)
+            .finish()
+    }
+}
+impl PartialEq for BlastTableEntry {
+    fn eq(&self, other: &Self) -> bool {
+        self.start == other.start && self.compressed_size == other.compressed_size && self.blast_type == other.blast_type
+    }
+}
+impl Eq for BlastTableEntry {}
 
 impl BlastTableEntry {
     /// ROM file offset of this entry's compressed data.

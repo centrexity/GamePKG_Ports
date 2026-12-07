@@ -85,7 +85,6 @@ pub fn yoshi_next(first: u16, count: u16, cur: u16, mask: u16) -> u16 {
 /// `pending` is `8036BB1A`; `progress` is `8036BB38` (window
 /// scale 0..1); `auto_close` counts frames in state 2 for the
 /// auto-close timer (`unkC` seconds).
-#[derive(Clone, Debug)]
 pub struct YoshiState {
     pub demand: u16,
     pub state: u8,
@@ -112,6 +111,45 @@ pub struct YoshiState {
     /// (The table's static `unk1a` is always 0; this is the
     /// live value the C writes into the screen struct.)
     pub unk1a: bool,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for YoshiState {
+    fn clone(&self) -> Self {
+        Self {
+            demand: self.demand.clone(),
+            state: self.state.clone(),
+            selection: self.selection.clone(),
+            window: self.window.clone(),
+            pending: self.pending.clone(),
+            progress: self.progress.clone(),
+            auto_close: self.auto_close.clone(),
+            last_sfx: self.last_sfx.clone(),
+            prev_stick_x: self.prev_stick_x.clone(),
+            prev_stick_y: self.prev_stick_y.clone(),
+            screen_selection: self.screen_selection.clone(),
+            unk1a: self.unk1a.clone(),
+        }
+    }
+}
+impl core::fmt::Debug for YoshiState {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("YoshiState")
+            .field("demand", &self.demand)
+            .field("state", &self.state)
+            .field("selection", &self.selection)
+            .field("window", &self.window)
+            .field("pending", &self.pending)
+            .field("progress", &self.progress)
+            .field("auto_close", &self.auto_close)
+            .field("last_sfx", &self.last_sfx)
+            .field("prev_stick_x", &self.prev_stick_x)
+            .field("prev_stick_y", &self.prev_stick_y)
+            .field("screen_selection", &self.screen_selection)
+            .field("unk1a", &self.unk1a)
+            .finish()
+    }
 }
 
 impl YoshiState {

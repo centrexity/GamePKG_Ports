@@ -62,7 +62,6 @@ pub const COPYRIGHT_LOGO_SIZE: usize = COPYRIGHT_LOGO_W * COPYRIGHT_LOGO_H;
 /// The front-end images, decompressed from the ROM once at
 /// startup. Held outside `PortState` (which stays small) and
 /// passed to `tick()` by reference.
-#[derive(Clone, Debug)]
 pub struct FrontEndAssets {
     /// Title logo, 280x64 RGBA16 big-endian u16 pixels.
     pub title_logo: Vec<u16>,
@@ -74,6 +73,31 @@ pub struct FrontEndAssets {
     pub sixtyfourk: Vec<u8>,
     /// copyrightLogo, 256x16 IA8 bytes.
     pub copyright_logo: Vec<u8>,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for FrontEndAssets {
+    fn clone(&self) -> Self {
+        Self {
+            title_logo: self.title_logo.clone(),
+            title_picture: self.title_picture.clone(),
+            nink: self.nink.clone(),
+            sixtyfourk: self.sixtyfourk.clone(),
+            copyright_logo: self.copyright_logo.clone(),
+        }
+    }
+}
+impl core::fmt::Debug for FrontEndAssets {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("FrontEndAssets")
+            .field("title_logo", &self.title_logo)
+            .field("title_picture", &self.title_picture)
+            .field("nink", &self.nink)
+            .field("sixtyfourk", &self.sixtyfourk)
+            .field("copyright_logo", &self.copyright_logo)
+            .finish()
+    }
 }
 
 /// ROM file offset of the model table: 512 x u32 big-endian

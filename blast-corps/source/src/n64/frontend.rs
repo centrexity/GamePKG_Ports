@@ -73,7 +73,6 @@ pub const FADE_IN_RATE: f32 = 8.0;
 pub const FADE_RATE_NUM: f32 = 4.25;
 
 /// The fade state (`30430.c`).
-#[derive(Clone, Debug)]
 pub struct FadeState {
     /// Current overlay alpha (0 = clear, 0xFF = black).
     pub alpha: u8,
@@ -87,6 +86,33 @@ pub struct FadeState {
     pub saved_demand: u16,
     /// The fade counter (retraces).
     pub counter: u32,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for FadeState {
+    fn clone(&self) -> Self {
+        Self {
+            alpha: self.alpha.clone(),
+            target: self.target.clone(),
+            rate: self.rate.clone(),
+            start: self.start.clone(),
+            saved_demand: self.saved_demand.clone(),
+            counter: self.counter.clone(),
+        }
+    }
+}
+impl core::fmt::Debug for FadeState {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("FadeState")
+            .field("alpha", &self.alpha)
+            .field("target", &self.target)
+            .field("rate", &self.rate)
+            .field("start", &self.start)
+            .field("saved_demand", &self.saved_demand)
+            .field("counter", &self.counter)
+            .finish()
+    }
 }
 
 impl FadeState {
@@ -248,7 +274,6 @@ pub fn music_fade_out(state: u64, level: u8) -> bool {
 }
 
 /// The front-end state machine.
-#[derive(Clone, Debug)]
 pub struct FrontEnd {
     /// Current game state (`g_currentGameState`).
     pub current: u64,
@@ -347,6 +372,117 @@ pub struct FrontEnd {
     pub pak_sfx_played: bool,
     /// `802154B0` (modelled: 0).
     pub menu_flag_802154b0: u8,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for FrontEnd {
+    fn clone(&self) -> Self {
+        Self {
+            current: self.current.clone(),
+            next: self.next.clone(),
+            pending_next: self.pending_next.clone(),
+            previous: self.previous.clone(),
+            frame_count: self.frame_count.clone(),
+            global_frame: self.global_frame.clone(),
+            player_number: self.player_number.clone(),
+            player_number_at_start: self.player_number_at_start.clone(),
+            player_at_start_saved: self.player_at_start_saved.clone(),
+            current_level: self.current_level.clone(),
+            vehicle: self.vehicle.clone(),
+            yoshi: self.yoshi.clone(),
+            fade: self.fade.clone(),
+            intro: self.intro.clone(),
+            title: self.title.clone(),
+            vehicle_select: self.vehicle_select.clone(),
+            world_view: self.world_view.clone(),
+            pak: self.pak.clone(),
+            music_track: self.music_track.clone(),
+            music_force_replay: self.music_force_replay.clone(),
+            music_fading_out: self.music_fading_out.clone(),
+            eeprom_mode: self.eeprom_mode.clone(),
+            no_eeprom: self.no_eeprom.clone(),
+            eeprom_present: self.eeprom_present.clone(),
+            pak_ok: self.pak_ok.clone(),
+            file_list_nonempty: self.file_list_nonempty.clone(),
+            file_selection: self.file_selection.clone(),
+            last_selection: self.last_selection.clone(),
+            attract_index: self.attract_index.clone(),
+            attract_flag: self.attract_flag.clone(),
+            attract_demo_running: self.attract_demo_running.clone(),
+            attract_demo_frame: self.attract_demo_frame.clone(),
+            attract_demo_level: self.attract_demo_level.clone(),
+            world_view_init: self.world_view_init.clone(),
+            player_exists: self.player_exists.clone(),
+            save_it: self.save_it.clone(),
+            stats_mode: self.stats_mode.clone(),
+            promotion_pending: self.promotion_pending.clone(),
+            promotion_timer: self.promotion_timer.clone(),
+            promotion_frame: self.promotion_frame.clone(),
+            return_state: self.return_state.clone(),
+            backdrop_arg: self.backdrop_arg.clone(),
+            level_load_requested: self.level_load_requested.clone(),
+            name_buffer: self.name_buffer.clone(),
+            last_sfx: self.last_sfx.clone(),
+            pak_last_result: self.pak_last_result.clone(),
+            pak_sfx_played: self.pak_sfx_played.clone(),
+            menu_flag_802154b0: self.menu_flag_802154b0.clone(),
+        }
+    }
+}
+impl core::fmt::Debug for FrontEnd {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("FrontEnd")
+            .field("current", &self.current)
+            .field("next", &self.next)
+            .field("pending_next", &self.pending_next)
+            .field("previous", &self.previous)
+            .field("frame_count", &self.frame_count)
+            .field("global_frame", &self.global_frame)
+            .field("player_number", &self.player_number)
+            .field("player_number_at_start", &self.player_number_at_start)
+            .field("player_at_start_saved", &self.player_at_start_saved)
+            .field("current_level", &self.current_level)
+            .field("vehicle", &self.vehicle)
+            .field("yoshi", &self.yoshi)
+            .field("fade", &self.fade)
+            .field("intro", &self.intro)
+            .field("title", &self.title)
+            .field("vehicle_select", &self.vehicle_select)
+            .field("world_view", &self.world_view)
+            .field("pak", &self.pak)
+            .field("music_track", &self.music_track)
+            .field("music_force_replay", &self.music_force_replay)
+            .field("music_fading_out", &self.music_fading_out)
+            .field("eeprom_mode", &self.eeprom_mode)
+            .field("no_eeprom", &self.no_eeprom)
+            .field("eeprom_present", &self.eeprom_present)
+            .field("pak_ok", &self.pak_ok)
+            .field("file_list_nonempty", &self.file_list_nonempty)
+            .field("file_selection", &self.file_selection)
+            .field("last_selection", &self.last_selection)
+            .field("attract_index", &self.attract_index)
+            .field("attract_flag", &self.attract_flag)
+            .field("attract_demo_running", &self.attract_demo_running)
+            .field("attract_demo_frame", &self.attract_demo_frame)
+            .field("attract_demo_level", &self.attract_demo_level)
+            .field("world_view_init", &self.world_view_init)
+            .field("player_exists", &self.player_exists)
+            .field("save_it", &self.save_it)
+            .field("stats_mode", &self.stats_mode)
+            .field("promotion_pending", &self.promotion_pending)
+            .field("promotion_timer", &self.promotion_timer)
+            .field("promotion_frame", &self.promotion_frame)
+            .field("return_state", &self.return_state)
+            .field("backdrop_arg", &self.backdrop_arg)
+            .field("level_load_requested", &self.level_load_requested)
+            .field("name_buffer", &self.name_buffer)
+            .field("last_sfx", &self.last_sfx)
+            .field("pak_last_result", &self.pak_last_result)
+            .field("pak_sfx_played", &self.pak_sfx_played)
+            .field("menu_flag_802154b0", &self.menu_flag_802154b0)
+            .finish()
+    }
 }
 
 impl FrontEnd {

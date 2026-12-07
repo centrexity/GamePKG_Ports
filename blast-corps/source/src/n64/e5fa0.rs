@@ -38,12 +38,39 @@
 
 /// One remaining E5FA0 function: its VRAM address, its signature
 /// as the callers declare it, and where it is called from.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct E5fa0Function {
     pub address: u32,
     pub signature: &'static str,
     pub callers: &'static str,
 }
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for E5fa0Function {
+    fn clone(&self) -> Self {
+        Self {
+            address: self.address.clone(),
+            signature: self.signature,
+            callers: self.callers,
+        }
+    }
+}
+impl Copy for E5fa0Function {}
+impl core::fmt::Debug for E5fa0Function {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("E5fa0Function")
+            .field("address", &self.address)
+            .field("signature", &self.signature)
+            .field("callers", &self.callers)
+            .finish()
+    }
+}
+impl PartialEq for E5fa0Function {
+    fn eq(&self, other: &Self) -> bool {
+        self.address == other.address && self.signature == other.signature && self.callers == other.callers
+    }
+}
+impl Eq for E5fa0Function {}
 
 /// The six functions, in address order.
 pub const E5FA0_FUNCTIONS: [E5fa0Function; 6] = [

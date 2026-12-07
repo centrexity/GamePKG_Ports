@@ -70,12 +70,39 @@ pub fn vehicle_name(vehicle: u32) -> &'static str {
 /// The port's game-state holder, synced from the front-end state
 /// machine each tick (`PortState` in `lib.rs`). Starts at the
 /// Nintendo intro, exactly like the retail boot path.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GameState {
     pub bits: u64,
     pub level: u32,
     pub vehicle: u32,
 }
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for GameState {
+    fn clone(&self) -> Self {
+        Self {
+            bits: self.bits.clone(),
+            level: self.level.clone(),
+            vehicle: self.vehicle.clone(),
+        }
+    }
+}
+impl Copy for GameState {}
+impl core::fmt::Debug for GameState {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("GameState")
+            .field("bits", &self.bits)
+            .field("level", &self.level)
+            .field("vehicle", &self.vehicle)
+            .finish()
+    }
+}
+impl PartialEq for GameState {
+    fn eq(&self, other: &Self) -> bool {
+        self.bits == other.bits && self.level == other.level && self.vehicle == other.vehicle
+    }
+}
+impl Eq for GameState {}
 
 impl GameState {
     pub fn new() -> GameState {

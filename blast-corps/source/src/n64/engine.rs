@@ -94,7 +94,6 @@ pub const COUNTDOWN_FRAMES: u32 = 240;
 
 /// The in-game engine: a loaded level, the player vehicle,
 /// and the F3D interpreter that renders them.
-#[derive(Debug)]
 pub struct Engine {
     pub level_id: u8,
     pub vehicle_id: u8,
@@ -124,6 +123,36 @@ pub struct Engine {
     pub countdown_frame: u32,
     /// Last countdown second that raised its SFX (-1: none yet).
     pub countdown_second: i32,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl core::fmt::Debug for Engine {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Engine")
+            .field("level_id", &self.level_id)
+            .field("vehicle_id", &self.vehicle_id)
+            .field("level", &self.level)
+            .field("terrain", &self.terrain)
+            .field("vehicle", &self.vehicle)
+            .field("gameplay", &self.gameplay)
+            .field("vehicle_model", &self.vehicle_model)
+            .field("vehicle_dl", &self.vehicle_dl)
+            .field("level_dl_seg", &self.level_dl_seg)
+            .field("level_display_seg", &self.level_display_seg)
+            .field("level_mtx_seg", &self.level_mtx_seg)
+            .field("vehicle_dl_seg", &self.vehicle_dl_seg)
+            .field("vehicle_model_seg", &self.vehicle_model_seg)
+            .field("vehicle_mtx_seg", &self.vehicle_mtx_seg)
+            .field("master_dl", &self.master_dl)
+            .field("master_dl_2", &self.master_dl_2)
+            .field("master_dl_3", &self.master_dl_3)
+            .field("f3d", &self.f3d)
+            .field("frame", &self.frame)
+            .field("countdown_frame", &self.countdown_frame)
+            .field("countdown_second", &self.countdown_second)
+            .finish()
+    }
 }
 
 fn identity_matrices(count: usize) -> Vec<u8> {

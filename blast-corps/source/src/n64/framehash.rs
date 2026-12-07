@@ -61,9 +61,32 @@ pub fn frame_hash(pixels: &[u32], audio_samples: &[i16]) -> u64 {
 }
 
 /// A log of per-frame hashes for one run.
-#[derive(Clone, Debug, Default)]
 pub struct FrameHashLog {
     pub hashes: Vec<u64>,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for FrameHashLog {
+    fn clone(&self) -> Self {
+        Self {
+            hashes: self.hashes.clone(),
+        }
+    }
+}
+impl core::fmt::Debug for FrameHashLog {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("FrameHashLog")
+            .field("hashes", &self.hashes)
+            .finish()
+    }
+}
+impl Default for FrameHashLog {
+    fn default() -> Self {
+        Self {
+            hashes: Default::default(),
+        }
+    }
 }
 
 impl FrameHashLog {

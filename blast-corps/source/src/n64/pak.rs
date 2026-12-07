@@ -236,10 +236,32 @@ pub fn name_encode(chars: &[u8], out: &mut [u8]) -> usize {
 /// `hd.h:56`), as a byte array with field accessors. Offsets are
 /// from the struct definition; the name lives in bytes 0..8
 /// (the pak file stores the ASCII name where RAM holds a pointer).
-#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlayerInfo {
     pub data: [u8; PAK_PLAYER_INFO_SIZE],
 }
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for PlayerInfo {
+    fn clone(&self) -> Self {
+        Self {
+            data: self.data.clone(),
+        }
+    }
+}
+impl core::fmt::Debug for PlayerInfo {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("PlayerInfo")
+            .field("data", &self.data)
+            .finish()
+    }
+}
+impl PartialEq for PlayerInfo {
+    fn eq(&self, other: &Self) -> bool {
+        self.data == other.data
+    }
+}
+impl Eq for PlayerInfo {}
 
 impl PlayerInfo {
     /// Fresh player from the default template (`8020BEE0`).
@@ -346,10 +368,32 @@ impl PlayerInfo {
 
 /// One pak note file image (0xE00 bytes), the in-RAM mirror of a
 /// player's note (`8039B698.data` plus the file's own bytes).
-#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PakNote {
     pub data: [u8; PAK_NOTE_SIZE],
 }
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for PakNote {
+    fn clone(&self) -> Self {
+        Self {
+            data: self.data.clone(),
+        }
+    }
+}
+impl core::fmt::Debug for PakNote {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("PakNote")
+            .field("data", &self.data)
+            .finish()
+    }
+}
+impl PartialEq for PakNote {
+    fn eq(&self, other: &Self) -> bool {
+        self.data == other.data
+    }
+}
+impl Eq for PakNote {}
 
 impl PakNote {
     pub fn new() -> PakNote {
@@ -422,7 +466,6 @@ impl PakNote {
 }
 
 /// One entry of a pak file listing (`801F6F18`).
-#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PakFileEntry {
     /// Decoded game name (16 chars + NUL in the original).
     pub game_name: [u8; 17],
@@ -431,6 +474,33 @@ pub struct PakFileEntry {
     /// Pages (file_size >> 8).
     pub pages: u32,
 }
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for PakFileEntry {
+    fn clone(&self) -> Self {
+        Self {
+            game_name: self.game_name.clone(),
+            ext_name: self.ext_name.clone(),
+            pages: self.pages.clone(),
+        }
+    }
+}
+impl core::fmt::Debug for PakFileEntry {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("PakFileEntry")
+            .field("game_name", &self.game_name)
+            .field("ext_name", &self.ext_name)
+            .field("pages", &self.pages)
+            .finish()
+    }
+}
+impl PartialEq for PakFileEntry {
+    fn eq(&self, other: &Self) -> bool {
+        self.game_name == other.game_name && self.ext_name == other.ext_name && self.pages == other.pages
+    }
+}
+impl Eq for PakFileEntry {}
 
 impl PakFileEntry {
     /// Format exactly like `801F6F18`: `"%16s%c%-4s (%d)"`,
@@ -521,7 +591,6 @@ pub trait SaveBackend {
 
 /// In-memory save backend: the default for tests and the dev
 /// launcher. Notes live in RAM; nothing is persisted.
-#[derive(Clone, Debug)]
 pub struct MemSave {
     pub pak_present: bool,
     pub eeprom_present: bool,
@@ -530,6 +599,33 @@ pub struct MemSave {
     pub eeprom_blocks: [[u8; 8]; 64],
     /// Free bytes reported by `free_bytes` (default: a full pak).
     pub free_bytes_value: u32,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for MemSave {
+    fn clone(&self) -> Self {
+        Self {
+            pak_present: self.pak_present.clone(),
+            eeprom_present: self.eeprom_present.clone(),
+            notes: self.notes.clone(),
+            eeprom_player_info: self.eeprom_player_info.clone(),
+            eeprom_blocks: self.eeprom_blocks.clone(),
+            free_bytes_value: self.free_bytes_value.clone(),
+        }
+    }
+}
+impl core::fmt::Debug for MemSave {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("MemSave")
+            .field("pak_present", &self.pak_present)
+            .field("eeprom_present", &self.eeprom_present)
+            .field("notes", &self.notes)
+            .field("eeprom_player_info", &self.eeprom_player_info)
+            .field("eeprom_blocks", &self.eeprom_blocks)
+            .field("free_bytes_value", &self.free_bytes_value)
+            .finish()
+    }
 }
 
 impl MemSave {
@@ -632,7 +728,6 @@ impl SaveBackend for MemSave {
 /// `eeprom_mode` is `D_802E8BF8` (EEPROM instead of pak);
 /// `pak_screen` is the pak-message screen id the thread would
 /// show via `801EE398` (0x5C/0x5D), if any; `busy` is `g_pakBusy`.
-#[derive(Clone, Debug)]
 pub struct PakState<B: SaveBackend> {
     pub backend: B,
     pub players: [PlayerInfo; 4],
@@ -645,6 +740,37 @@ pub struct PakState<B: SaveBackend> {
     pub min_player: u8,
     /// In-RAM mirror of the whole note image (`8039B698.data`).
     pub mirror: [u8; PAK_NOTE_SIZE],
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl<B: SaveBackend + Clone> Clone for PakState<B> {
+    fn clone(&self) -> Self {
+        Self {
+            backend: self.backend.clone(),
+            players: self.players.clone(),
+            notes: self.notes.clone(),
+            eeprom_mode: self.eeprom_mode.clone(),
+            pak_screen: self.pak_screen.clone(),
+            busy: self.busy.clone(),
+            min_player: self.min_player.clone(),
+            mirror: self.mirror.clone(),
+        }
+    }
+}
+impl<B: SaveBackend + core::fmt::Debug> core::fmt::Debug for PakState<B> {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("PakState")
+            .field("backend", &self.backend)
+            .field("players", &self.players)
+            .field("notes", &self.notes)
+            .field("eeprom_mode", &self.eeprom_mode)
+            .field("pak_screen", &self.pak_screen)
+            .field("busy", &self.busy)
+            .field("min_player", &self.min_player)
+            .field("mirror", &self.mirror)
+            .finish()
+    }
 }
 
 impl<B: SaveBackend> PakState<B> {

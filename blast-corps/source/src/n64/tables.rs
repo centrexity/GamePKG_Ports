@@ -33,7 +33,6 @@ pub const YOSHI_PALETTE: [[u8; 8]; 23] = [
 ];
 
 /// One yoshi menu screen (yoshi.c S_802F8BDC, 28 bytes).
-#[derive(Clone, Copy, Debug)]
 pub struct YoshiScreen {
     pub w: u16,
     pub h: u16,
@@ -49,6 +48,50 @@ pub struct YoshiScreen {
     pub selection: u16,
     pub unk1a: u8,
     pub unk1b: u8,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for YoshiScreen {
+    fn clone(&self) -> Self {
+        Self {
+            w: self.w.clone(),
+            h: self.h.clone(),
+            cx: self.cx.clone(),
+            cy: self.cy.clone(),
+            flags: self.flags.clone(),
+            unk_c: self.unk_c.clone(),
+            first_item: self.first_item.clone(),
+            item_count: self.item_count.clone(),
+            sfx: self.sfx.clone(),
+            unk14: self.unk14.clone(),
+            unk16: self.unk16.clone(),
+            selection: self.selection.clone(),
+            unk1a: self.unk1a.clone(),
+            unk1b: self.unk1b.clone(),
+        }
+    }
+}
+impl Copy for YoshiScreen {}
+impl core::fmt::Debug for YoshiScreen {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("YoshiScreen")
+            .field("w", &self.w)
+            .field("h", &self.h)
+            .field("cx", &self.cx)
+            .field("cy", &self.cy)
+            .field("flags", &self.flags)
+            .field("unk_c", &self.unk_c)
+            .field("first_item", &self.first_item)
+            .field("item_count", &self.item_count)
+            .field("sfx", &self.sfx)
+            .field("unk14", &self.unk14)
+            .field("unk16", &self.unk16)
+            .field("selection", &self.selection)
+            .field("unk1a", &self.unk1a)
+            .field("unk1b", &self.unk1b)
+            .finish()
+    }
 }
 
 /// Yoshi screen table (yoshi.c D_hd_code_802F8BDC[108]).
@@ -167,7 +210,6 @@ pub const YOSHI_SCREENS: [YoshiScreen; 108] = [
 /// text: static label, or None when the decomp has NULL or a dynamic
 /// D_hd_code_* pointer (filled at runtime by the front end).
 /// font: raw address of the font table (0 for NULL).
-#[derive(Clone, Copy, Debug)]
 pub struct MenuItem {
     pub flags: u16,
     pub x: i16,
@@ -184,6 +226,52 @@ pub struct MenuItem {
     pub colour1: u8,
     pub unk1a: u8,
     pub unk1b: u8,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for MenuItem {
+    fn clone(&self) -> Self {
+        Self {
+            flags: self.flags.clone(),
+            x: self.x.clone(),
+            y: self.y.clone(),
+            w: self.w.clone(),
+            h: self.h.clone(),
+            unk6: self.unk6.clone(),
+            text: self.text.clone(),
+            font: self.font.clone(),
+            unk14: self.unk14.clone(),
+            unk15: self.unk15.clone(),
+            unk16: self.unk16.clone(),
+            colour0: self.colour0.clone(),
+            colour1: self.colour1.clone(),
+            unk1a: self.unk1a.clone(),
+            unk1b: self.unk1b.clone(),
+        }
+    }
+}
+impl Copy for MenuItem {}
+impl core::fmt::Debug for MenuItem {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("MenuItem")
+            .field("flags", &self.flags)
+            .field("x", &self.x)
+            .field("y", &self.y)
+            .field("w", &self.w)
+            .field("h", &self.h)
+            .field("unk6", &self.unk6)
+            .field("text", &self.text)
+            .field("font", &self.font)
+            .field("unk14", &self.unk14)
+            .field("unk15", &self.unk15)
+            .field("unk16", &self.unk16)
+            .field("colour0", &self.colour0)
+            .field("colour1", &self.colour1)
+            .field("unk1a", &self.unk1a)
+            .field("unk1b", &self.unk1b)
+            .finish()
+    }
 }
 
 /// Menu item table (DB6F0_texts.c D_hd_front_end_8020C070[0xD7]).

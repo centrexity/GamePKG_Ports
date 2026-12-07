@@ -39,13 +39,42 @@ pub const NTSC_HZ: u64 = 60;
 /// (`launch_settings`); the dev launcher parses the same options
 /// from the command line. Render scale 1-4 in a package, 1-8 in the
 /// dev launcher.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LaunchOptions {
     pub resolution_scale: u8,
     pub fullscreen: bool,
     pub stats: bool,
     pub frames: u64,
 }
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for LaunchOptions {
+    fn clone(&self) -> Self {
+        Self {
+            resolution_scale: self.resolution_scale.clone(),
+            fullscreen: self.fullscreen.clone(),
+            stats: self.stats.clone(),
+            frames: self.frames.clone(),
+        }
+    }
+}
+impl Copy for LaunchOptions {}
+impl core::fmt::Debug for LaunchOptions {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("LaunchOptions")
+            .field("resolution_scale", &self.resolution_scale)
+            .field("fullscreen", &self.fullscreen)
+            .field("stats", &self.stats)
+            .field("frames", &self.frames)
+            .finish()
+    }
+}
+impl PartialEq for LaunchOptions {
+    fn eq(&self, other: &Self) -> bool {
+        self.resolution_scale == other.resolution_scale && self.fullscreen == other.fullscreen && self.stats == other.stats && self.frames == other.frames
+    }
+}
+impl Eq for LaunchOptions {}
 
 impl LaunchOptions {
     pub fn new() -> LaunchOptions {
@@ -89,7 +118,6 @@ impl Default for LaunchOptions {
 /// `Copy`: the front-end state machine (yoshi engine, pak
 /// thread state, four 256-byte player records, the 0xE00-byte
 /// pak note) and the decoded front-end images live here.
-#[derive(Debug)]
 pub struct PortState {
     pub frame: u64,
     pub state: GameState,
@@ -129,6 +157,30 @@ pub struct PortState {
     pub completion_jingle_frame: Option<u64>,
     /// Last low-time beep value played (seconds remaining).
     pub last_low_time_secs: u32,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl core::fmt::Debug for PortState {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("PortState")
+            .field("frame", &self.frame)
+            .field("state", &self.state)
+            .field("stats_visible", &self.stats_visible)
+            .field("boot", &self.boot)
+            .field("frontend", &self.frontend)
+            .field("assets", &self.assets)
+            .field("rom", &self.rom)
+            .field("engine", &self.engine)
+            .field("audio", &self.audio)
+            .field("audio_stream", &self.audio_stream)
+            .field("last_music_track", &self.last_music_track)
+            .field("last_music_fading", &self.last_music_fading)
+            .field("last_frontend_state", &self.last_frontend_state)
+            .field("completion_jingle_frame", &self.completion_jingle_frame)
+            .field("last_low_time_secs", &self.last_low_time_secs)
+            .finish()
+    }
 }
 
 impl PortState {

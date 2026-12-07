@@ -73,7 +73,6 @@ pub fn next_state_after_select(level: u8, finished: bool, level_type: u8) -> u64
 }
 
 /// The world view's runtime state.
-#[derive(Clone, Debug)]
 pub struct WorldViewState {
     /// Current level (`8021A905`).
     pub level: u8,
@@ -121,6 +120,61 @@ pub struct WorldViewState {
     /// defaults are a fresh level of the modelled type 2.
     pub level_finished: bool,
     pub level_type: u8,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for WorldViewState {
+    fn clone(&self) -> Self {
+        Self {
+            level: self.level.clone(),
+            prev_level: self.prev_level.clone(),
+            display_level: self.display_level.clone(),
+            next_level: self.next_level.clone(),
+            phase: self.phase.clone(),
+            distance: self.distance.clone(),
+            angle_counter: self.angle_counter.clone(),
+            focus: self.focus.clone(),
+            focus_t: self.focus_t.clone(),
+            focus_duration: self.focus_duration.clone(),
+            cooldown: self.cooldown.clone(),
+            rearmed: self.rearmed.clone(),
+            deferred: self.deferred.clone(),
+            banner_fade: self.banner_fade.clone(),
+            phase1_frame: self.phase1_frame.clone(),
+            frame: self.frame.clone(),
+            fade_to: self.fade_to.clone(),
+            last_sfx: self.last_sfx.clone(),
+            level_finished: self.level_finished.clone(),
+            level_type: self.level_type.clone(),
+        }
+    }
+}
+impl core::fmt::Debug for WorldViewState {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("WorldViewState")
+            .field("level", &self.level)
+            .field("prev_level", &self.prev_level)
+            .field("display_level", &self.display_level)
+            .field("next_level", &self.next_level)
+            .field("phase", &self.phase)
+            .field("distance", &self.distance)
+            .field("angle_counter", &self.angle_counter)
+            .field("focus", &self.focus)
+            .field("focus_t", &self.focus_t)
+            .field("focus_duration", &self.focus_duration)
+            .field("cooldown", &self.cooldown)
+            .field("rearmed", &self.rearmed)
+            .field("deferred", &self.deferred)
+            .field("banner_fade", &self.banner_fade)
+            .field("phase1_frame", &self.phase1_frame)
+            .field("frame", &self.frame)
+            .field("fade_to", &self.fade_to)
+            .field("last_sfx", &self.last_sfx)
+            .field("level_finished", &self.level_finished)
+            .field("level_type", &self.level_type)
+            .finish()
+    }
 }
 
 impl WorldViewState {

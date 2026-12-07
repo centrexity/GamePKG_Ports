@@ -41,7 +41,6 @@ pub const INTRO_SFX_RARE_2: u8 = 0xB8;
 pub const INTRO_FILL_RGBA: u32 = 0xFFFC_FFFC;
 
 /// The intro's runtime state.
-#[derive(Clone, Copy, Debug)]
 pub struct IntroState {
     pub mode: u8,
     pub frame: u32,
@@ -55,6 +54,34 @@ pub struct IntroState {
     pub rotation_speed: f32,
     /// Last SFX id the intro asked for (audio is Phase 3).
     pub last_sfx: u8,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for IntroState {
+    fn clone(&self) -> Self {
+        Self {
+            mode: self.mode.clone(),
+            frame: self.frame.clone(),
+            rotation: self.rotation.clone(),
+            zoom: self.zoom.clone(),
+            rotation_speed: self.rotation_speed.clone(),
+            last_sfx: self.last_sfx.clone(),
+        }
+    }
+}
+impl Copy for IntroState {}
+impl core::fmt::Debug for IntroState {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("IntroState")
+            .field("mode", &self.mode)
+            .field("frame", &self.frame)
+            .field("rotation", &self.rotation)
+            .field("zoom", &self.zoom)
+            .field("rotation_speed", &self.rotation_speed)
+            .field("last_sfx", &self.last_sfx)
+            .finish()
+    }
 }
 
 impl IntroState {
@@ -179,7 +206,6 @@ pub const TITLE_LOGO_STRIP: i32 = 31;
 /// The title screen's runtime state (`80366A00` logo y,
 /// `80366A02` picture y, `80366A12` phase, `80366A14` logo alpha,
 /// `80366A16` picture alpha).
-#[derive(Clone, Copy, Debug)]
 pub struct TitleState {
     pub phase: u8,
     pub picture_alpha: u8,
@@ -187,6 +213,34 @@ pub struct TitleState {
     pub logo_alpha: u8,
     pub picture_y: i16,
     pub frame: u32,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for TitleState {
+    fn clone(&self) -> Self {
+        Self {
+            phase: self.phase.clone(),
+            picture_alpha: self.picture_alpha.clone(),
+            logo_y: self.logo_y.clone(),
+            logo_alpha: self.logo_alpha.clone(),
+            picture_y: self.picture_y.clone(),
+            frame: self.frame.clone(),
+        }
+    }
+}
+impl Copy for TitleState {}
+impl core::fmt::Debug for TitleState {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("TitleState")
+            .field("phase", &self.phase)
+            .field("picture_alpha", &self.picture_alpha)
+            .field("logo_y", &self.logo_y)
+            .field("logo_alpha", &self.logo_alpha)
+            .field("picture_y", &self.picture_y)
+            .field("frame", &self.frame)
+            .finish()
+    }
 }
 
 impl TitleState {

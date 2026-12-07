@@ -42,12 +42,51 @@ pub const STICK_DEADZONE: i16 = 8000;
 
 /// One frame of pad state, with edge detection matching the decomp's
 /// `g_*ButtonPressed` globals.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct PadState {
     pub held: u32,
     pub pressed: u32,
     pub stick_x: i16,
     pub stick_y: i16,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for PadState {
+    fn clone(&self) -> Self {
+        Self {
+            held: self.held.clone(),
+            pressed: self.pressed.clone(),
+            stick_x: self.stick_x.clone(),
+            stick_y: self.stick_y.clone(),
+        }
+    }
+}
+impl Copy for PadState {}
+impl core::fmt::Debug for PadState {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("PadState")
+            .field("held", &self.held)
+            .field("pressed", &self.pressed)
+            .field("stick_x", &self.stick_x)
+            .field("stick_y", &self.stick_y)
+            .finish()
+    }
+}
+impl PartialEq for PadState {
+    fn eq(&self, other: &Self) -> bool {
+        self.held == other.held && self.pressed == other.pressed && self.stick_x == other.stick_x && self.stick_y == other.stick_y
+    }
+}
+impl Eq for PadState {}
+impl Default for PadState {
+    fn default() -> Self {
+        Self {
+            held: Default::default(),
+            pressed: Default::default(),
+            stick_x: Default::default(),
+            stick_y: Default::default(),
+        }
+    }
 }
 
 impl PadState {
@@ -104,7 +143,6 @@ pub fn deadzone(value: i16) -> i16 {
 /// Arrows or WASD drive, Enter is Start, Space is A (accelerate /
 /// action), Shift is B (brake / reverse), Q/E are L/R, Escape is
 /// Select, backtick toggles the stats overlay.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Key {
     Up,
     Down,
@@ -118,6 +156,63 @@ pub enum Key {
     Select,
     Stats,
 }
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for Key {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Up => Self::Up,
+            Self::Down => Self::Down,
+            Self::Left => Self::Left,
+            Self::Right => Self::Right,
+            Self::A => Self::A,
+            Self::B => Self::B,
+            Self::L => Self::L,
+            Self::R => Self::R,
+            Self::Start => Self::Start,
+            Self::Select => Self::Select,
+            Self::Stats => Self::Stats,
+        }
+    }
+}
+impl Copy for Key {}
+impl core::fmt::Debug for Key {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::Up => f.write_str("Up"),
+            Self::Down => f.write_str("Down"),
+            Self::Left => f.write_str("Left"),
+            Self::Right => f.write_str("Right"),
+            Self::A => f.write_str("A"),
+            Self::B => f.write_str("B"),
+            Self::L => f.write_str("L"),
+            Self::R => f.write_str("R"),
+            Self::Start => f.write_str("Start"),
+            Self::Select => f.write_str("Select"),
+            Self::Stats => f.write_str("Stats"),
+        }
+    }
+}
+impl PartialEq for Key {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Up, Self::Up) => true,
+            (Self::Down, Self::Down) => true,
+            (Self::Left, Self::Left) => true,
+            (Self::Right, Self::Right) => true,
+            (Self::A, Self::A) => true,
+            (Self::B, Self::B) => true,
+            (Self::L, Self::L) => true,
+            (Self::R, Self::R) => true,
+            (Self::Start, Self::Start) => true,
+            (Self::Select, Self::Select) => true,
+            (Self::Stats, Self::Stats) => true,
+            _ => false,
+        }
+    }
+}
+impl Eq for Key {}
 
 pub fn key_button(key: Key) -> u32 {
     if key == Key::Up {

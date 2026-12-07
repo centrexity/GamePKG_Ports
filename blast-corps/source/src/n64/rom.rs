@@ -35,7 +35,6 @@ pub const OFFSETS_TABLE_ENTRIES: usize = 4096;
 pub const ROM_MAGIC: u32 = 0x8037_1240;
 
 /// Parsed ROM header (first 0x40 bytes).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RomHeader {
     pub magic: u32,
     pub clock_rate: u32,
@@ -44,6 +43,40 @@ pub struct RomHeader {
     pub cartridge_code: [u8; 4],
     pub version: u8,
 }
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for RomHeader {
+    fn clone(&self) -> Self {
+        Self {
+            magic: self.magic.clone(),
+            clock_rate: self.clock_rate.clone(),
+            boot_address: self.boot_address.clone(),
+            name: self.name.clone(),
+            cartridge_code: self.cartridge_code.clone(),
+            version: self.version.clone(),
+        }
+    }
+}
+impl Copy for RomHeader {}
+impl core::fmt::Debug for RomHeader {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("RomHeader")
+            .field("magic", &self.magic)
+            .field("clock_rate", &self.clock_rate)
+            .field("boot_address", &self.boot_address)
+            .field("name", &self.name)
+            .field("cartridge_code", &self.cartridge_code)
+            .field("version", &self.version)
+            .finish()
+    }
+}
+impl PartialEq for RomHeader {
+    fn eq(&self, other: &Self) -> bool {
+        self.magic == other.magic && self.clock_rate == other.clock_rate && self.boot_address == other.boot_address && self.name == other.name && self.cartridge_code == other.cartridge_code && self.version == other.version
+    }
+}
+impl Eq for RomHeader {}
 
 impl RomHeader {
     /// Parse the 64-byte header. Fails on a short slice or a bad
@@ -89,12 +122,39 @@ impl RomHeader {
 /// ROM file offset for the top-level table and a decompressed-blob
 /// offset for the game-blob table. `compressed` is true for `rzip`
 /// (gzip) entries in the game-blob table.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Segment {
     pub name: &'static str,
     pub start: u32,
     pub compressed: bool,
 }
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for Segment {
+    fn clone(&self) -> Self {
+        Self {
+            name: self.name,
+            start: self.start.clone(),
+            compressed: self.compressed.clone(),
+        }
+    }
+}
+impl Copy for Segment {}
+impl core::fmt::Debug for Segment {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Segment")
+            .field("name", &self.name)
+            .field("start", &self.start)
+            .field("compressed", &self.compressed)
+            .finish()
+    }
+}
+impl PartialEq for Segment {
+    fn eq(&self, other: &Self) -> bool {
+        self.name == other.name && self.start == other.start && self.compressed == other.compressed
+    }
+}
+impl Eq for Segment {}
 
 pub const SEGMENTS: [Segment; 4] = [
     Segment {
@@ -205,12 +265,39 @@ pub fn game_blob_segment<'a>(blob: &'a [u8], name: &str) -> Result<&'a [u8], &'s
 /// segments loaded by address, not table entries. The first
 /// entry (start 0x8000, size 256, type 0) is the 256-byte LUT
 /// at ROM 0xCCE0.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OffsetsEntry {
     pub offset: u32,
     pub size: u32,
     pub tag: u32,
 }
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for OffsetsEntry {
+    fn clone(&self) -> Self {
+        Self {
+            offset: self.offset.clone(),
+            size: self.size.clone(),
+            tag: self.tag.clone(),
+        }
+    }
+}
+impl Copy for OffsetsEntry {}
+impl core::fmt::Debug for OffsetsEntry {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("OffsetsEntry")
+            .field("offset", &self.offset)
+            .field("size", &self.size)
+            .field("tag", &self.tag)
+            .finish()
+    }
+}
+impl PartialEq for OffsetsEntry {
+    fn eq(&self, other: &Self) -> bool {
+        self.offset == other.offset && self.size == other.size && self.tag == other.tag
+    }
+}
+impl Eq for OffsetsEntry {}
 
 /// Parse the offsets table out of a ROM image.
 pub fn offsets_table(rom: &[u8]) -> Result<Vec<OffsetsEntry>, &'static str> {

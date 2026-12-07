@@ -57,7 +57,6 @@ use crate::n64::level::{TerrainTri, VehicleSpawn, TERRAIN_DIRT, TERRAIN_GRASS, T
 use core::f32::consts::PI;
 
 /// One vehicle type: id, display name, model/DL ROM spans.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct VehicleInfo {
     pub id: u8,
     pub name: &'static str,
@@ -66,6 +65,40 @@ pub struct VehicleInfo {
     pub dl_rom_start: usize,
     pub dl_rom_end: usize,
 }
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for VehicleInfo {
+    fn clone(&self) -> Self {
+        Self {
+            id: self.id.clone(),
+            name: self.name,
+            model_rom_start: self.model_rom_start.clone(),
+            model_rom_end: self.model_rom_end.clone(),
+            dl_rom_start: self.dl_rom_start.clone(),
+            dl_rom_end: self.dl_rom_end.clone(),
+        }
+    }
+}
+impl Copy for VehicleInfo {}
+impl core::fmt::Debug for VehicleInfo {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("VehicleInfo")
+            .field("id", &self.id)
+            .field("name", &self.name)
+            .field("model_rom_start", &self.model_rom_start)
+            .field("model_rom_end", &self.model_rom_end)
+            .field("dl_rom_start", &self.dl_rom_start)
+            .field("dl_rom_end", &self.dl_rom_end)
+            .finish()
+    }
+}
+impl PartialEq for VehicleInfo {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id && self.name == other.name && self.model_rom_start == other.model_rom_start && self.model_rom_end == other.model_rom_end && self.dl_rom_start == other.dl_rom_start && self.dl_rom_end == other.dl_rom_end
+    }
+}
+impl Eq for VehicleInfo {}
 
 /// The 20 vehicle ids, in switch order.
 pub const VEHICLES: [VehicleInfo; 20] = [
@@ -184,14 +217,40 @@ pub const JB_PASS_ABOVE_PORT: f32 = 0x6A5 as f32 / 32.0;
 
 /// One gear row: [lo, hi] speed range (stored units/game frame) and the
 /// accel applied while the speed is inside it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GearRow {
     pub lo: i32,
     pub hi: i32,
     pub accel: i32,
 }
 
-#[derive(Clone, Copy, Debug)]
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for GearRow {
+    fn clone(&self) -> Self {
+        Self {
+            lo: self.lo.clone(),
+            hi: self.hi.clone(),
+            accel: self.accel.clone(),
+        }
+    }
+}
+impl Copy for GearRow {}
+impl core::fmt::Debug for GearRow {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("GearRow")
+            .field("lo", &self.lo)
+            .field("hi", &self.hi)
+            .field("accel", &self.accel)
+            .finish()
+    }
+}
+impl PartialEq for GearRow {
+    fn eq(&self, other: &Self) -> bool {
+        self.lo == other.lo && self.hi == other.hi && self.accel == other.accel
+    }
+}
+impl Eq for GearRow {}
+
 pub struct VehicleParams {
     /// Vehicle id (matches VEHICLES table: 0 Driver, 1 Sideswipe, ...).
     pub id: u8,
@@ -242,7 +301,64 @@ pub struct VehicleParams {
     pub span_across: i32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for VehicleParams {
+    fn clone(&self) -> Self {
+        Self {
+            id: self.id.clone(),
+            gears: self.gears.clone(),
+            brake: self.brake.clone(),
+            turn_rate: self.turn_rate.clone(),
+            slope_div: self.slope_div.clone(),
+            slope_limit: self.slope_limit.clone(),
+            gravity: self.gravity.clone(),
+            bounce_min: self.bounce_min.clone(),
+            bounce_div: self.bounce_div.clone(),
+            wheels: self.wheels.clone(),
+            drive_mode: self.drive_mode.clone(),
+            steer_div: self.steer_div.clone(),
+            steer_div_air: self.steer_div_air.clone(),
+            steer_fixed: self.steer_fixed.clone(),
+            steer_fixed_air: self.steer_fixed_air.clone(),
+            bounce: self.bounce.clone(),
+            hit_frames: self.hit_frames.clone(),
+            hit_min: self.hit_min.clone(),
+            roll_heavy: self.roll_heavy.clone(),
+            span_along: self.span_along.clone(),
+            span_across: self.span_across.clone(),
+        }
+    }
+}
+impl Copy for VehicleParams {}
+impl core::fmt::Debug for VehicleParams {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("VehicleParams")
+            .field("id", &self.id)
+            .field("gears", &self.gears)
+            .field("brake", &self.brake)
+            .field("turn_rate", &self.turn_rate)
+            .field("slope_div", &self.slope_div)
+            .field("slope_limit", &self.slope_limit)
+            .field("gravity", &self.gravity)
+            .field("bounce_min", &self.bounce_min)
+            .field("bounce_div", &self.bounce_div)
+            .field("wheels", &self.wheels)
+            .field("drive_mode", &self.drive_mode)
+            .field("steer_div", &self.steer_div)
+            .field("steer_div_air", &self.steer_div_air)
+            .field("steer_fixed", &self.steer_fixed)
+            .field("steer_fixed_air", &self.steer_fixed_air)
+            .field("bounce", &self.bounce)
+            .field("hit_frames", &self.hit_frames)
+            .field("hit_min", &self.hit_min)
+            .field("roll_heavy", &self.roll_heavy)
+            .field("span_along", &self.span_along)
+            .field("span_across", &self.span_across)
+            .finish()
+    }
+}
+
 pub enum BounceKind {
     /// No bounce fn in the module frame (Sideswipe: wall flag only).
     None,
@@ -257,6 +373,48 @@ pub enum BounceKind {
     /// Magoo/Suit: roll-crash instead (speed >>= 1, state CRASH).
     RollCrash,
 }
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for BounceKind {
+    fn clone(&self) -> Self {
+        match self {
+            Self::None => Self::None,
+            Self::ReverseHalve => Self::ReverseHalve,
+            Self::BoundedNoHalve => Self::BoundedNoHalve,
+            Self::Ramdozer => Self::Ramdozer,
+            Self::Barge => Self::Barge,
+            Self::RollCrash => Self::RollCrash,
+        }
+    }
+}
+impl Copy for BounceKind {}
+impl core::fmt::Debug for BounceKind {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::None => f.write_str("None"),
+            Self::ReverseHalve => f.write_str("ReverseHalve"),
+            Self::BoundedNoHalve => f.write_str("BoundedNoHalve"),
+            Self::Ramdozer => f.write_str("Ramdozer"),
+            Self::Barge => f.write_str("Barge"),
+            Self::RollCrash => f.write_str("RollCrash"),
+        }
+    }
+}
+impl PartialEq for BounceKind {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::None, Self::None) => true,
+            (Self::ReverseHalve, Self::ReverseHalve) => true,
+            (Self::BoundedNoHalve, Self::BoundedNoHalve) => true,
+            (Self::Ramdozer, Self::Ramdozer) => true,
+            (Self::Barge, Self::Barge) => true,
+            (Self::RollCrash, Self::RollCrash) => true,
+            _ => false,
+        }
+    }
+}
+impl Eq for BounceKind {}
 
 const fn gear(lo: i32, hi: i32, accel: i32) -> GearRow {
     GearRow { lo, hi, accel }
@@ -1017,15 +1175,60 @@ pub fn doubled_gears(gears: [GearRow; 5]) -> [GearRow; 5] {
 // (level 19 values — the only level the JB flies on; Engine overrides
 // from the level entry when available); sky_fuel = 100.0; jb_mode = Walk.
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum JbMode {
-    #[default]
     Walk,
     Fly,
     Fall,
     Drop,
     Slam,
     Landed,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for JbMode {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Walk => Self::Walk,
+            Self::Fly => Self::Fly,
+            Self::Fall => Self::Fall,
+            Self::Drop => Self::Drop,
+            Self::Slam => Self::Slam,
+            Self::Landed => Self::Landed,
+        }
+    }
+}
+impl Copy for JbMode {}
+impl core::fmt::Debug for JbMode {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::Walk => f.write_str("Walk"),
+            Self::Fly => f.write_str("Fly"),
+            Self::Fall => f.write_str("Fall"),
+            Self::Drop => f.write_str("Drop"),
+            Self::Slam => f.write_str("Slam"),
+            Self::Landed => f.write_str("Landed"),
+        }
+    }
+}
+impl PartialEq for JbMode {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Walk, Self::Walk) => true,
+            (Self::Fly, Self::Fly) => true,
+            (Self::Fall, Self::Fall) => true,
+            (Self::Drop, Self::Drop) => true,
+            (Self::Slam, Self::Slam) => true,
+            (Self::Landed, Self::Landed) => true,
+            _ => false,
+        }
+    }
+}
+impl Eq for JbMode {}
+impl Default for JbMode {
+    fn default() -> Self {
+        Self::Walk
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1118,7 +1321,6 @@ pub const STEER_DEADBAND_DIVISOR: i32 = 720;
 pub const STEER_CAM_RATE_LIMIT: i16 = 0x28;
 
 /// Mutable steering state (the `46F60.c` globals).
-#[derive(Clone, Copy, Debug, Default)]
 pub struct SteerState {
     /// Camera heading reference (`80370C70`, u16 angle units).
     pub cam_heading_units: u16,
@@ -1138,13 +1340,84 @@ pub struct SteerState {
     pub speed_factor: i16,
 }
 
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for SteerState {
+    fn clone(&self) -> Self {
+        Self {
+            cam_heading_units: self.cam_heading_units.clone(),
+            turn_lock: self.turn_lock.clone(),
+            lock_angle: self.lock_angle.clone(),
+            flip: self.flip.clone(),
+            turn_sign: self.turn_sign.clone(),
+            aligned: self.aligned.clone(),
+            aligned_angle: self.aligned_angle.clone(),
+            speed_factor: self.speed_factor.clone(),
+        }
+    }
+}
+impl Copy for SteerState {}
+impl core::fmt::Debug for SteerState {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("SteerState")
+            .field("cam_heading_units", &self.cam_heading_units)
+            .field("turn_lock", &self.turn_lock)
+            .field("lock_angle", &self.lock_angle)
+            .field("flip", &self.flip)
+            .field("turn_sign", &self.turn_sign)
+            .field("aligned", &self.aligned)
+            .field("aligned_angle", &self.aligned_angle)
+            .field("speed_factor", &self.speed_factor)
+            .finish()
+    }
+}
+impl Default for SteerState {
+    fn default() -> Self {
+        Self {
+            cam_heading_units: Default::default(),
+            turn_lock: Default::default(),
+            lock_angle: Default::default(),
+            flip: Default::default(),
+            turn_sign: Default::default(),
+            aligned: Default::default(),
+            aligned_angle: Default::default(),
+            speed_factor: Default::default(),
+        }
+    }
+}
+
 /// Output of one `stick_steer` call: steer in {-80, 0, 80} and
 /// the stick magnitude (throttle), as the C writes them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StickOutput {
     pub steer_x: i8,
     pub throttle_mag: i8,
 }
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for StickOutput {
+    fn clone(&self) -> Self {
+        Self {
+            steer_x: self.steer_x.clone(),
+            throttle_mag: self.throttle_mag.clone(),
+        }
+    }
+}
+impl Copy for StickOutput {}
+impl core::fmt::Debug for StickOutput {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("StickOutput")
+            .field("steer_x", &self.steer_x)
+            .field("throttle_mag", &self.throttle_mag)
+            .finish()
+    }
+}
+impl PartialEq for StickOutput {
+    fn eq(&self, other: &Self) -> bool {
+        self.steer_x == other.steer_x && self.throttle_mag == other.throttle_mag
+    }
+}
+impl Eq for StickOutput {}
 
 /// Compass bearing of a 2D offset, in degrees: `8028BBF4`
 /// (0 = +Y, 90 = +X, 180 = -Y, 270 = -X, clockwise).
@@ -1890,7 +2163,6 @@ pub fn carrier_engine_pitch(speed_port: f32) -> f32 {
 /// real-player path passes the scaled gamepad stick), the Z brake,
 /// the L/R boost (Skyfall boost / J-Bomb jets), and the 46F60
 /// turn-lock state (which forces the steer rate to 200).
-#[derive(Clone, Copy, Debug, Default)]
 pub struct VehicleInput {
     pub stick_x: i8,
     pub stick_y: i8,
@@ -1899,8 +2171,44 @@ pub struct VehicleInput {
     pub turn_lock: bool,
 }
 
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for VehicleInput {
+    fn clone(&self) -> Self {
+        Self {
+            stick_x: self.stick_x.clone(),
+            stick_y: self.stick_y.clone(),
+            brake: self.brake.clone(),
+            boost: self.boost.clone(),
+            turn_lock: self.turn_lock.clone(),
+        }
+    }
+}
+impl Copy for VehicleInput {}
+impl core::fmt::Debug for VehicleInput {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("VehicleInput")
+            .field("stick_x", &self.stick_x)
+            .field("stick_y", &self.stick_y)
+            .field("brake", &self.brake)
+            .field("boost", &self.boost)
+            .field("turn_lock", &self.turn_lock)
+            .finish()
+    }
+}
+impl Default for VehicleInput {
+    fn default() -> Self {
+        Self {
+            stick_x: Default::default(),
+            stick_y: Default::default(),
+            brake: Default::default(),
+            boost: Default::default(),
+            turn_lock: Default::default(),
+        }
+    }
+}
+
 /// Live vehicle state (positions in file units).
-#[derive(Clone, Copy, Debug, Default)]
 pub struct VehicleState {
     pub vehicle_type: u8,
     pub pos: [f32; 3],
@@ -1963,6 +2271,145 @@ pub struct VehicleState {
     /// Port frames since the level (re)started (rate override).
     pub frames_since_start: u32,
     pub level_id: u8,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for VehicleState {
+    fn clone(&self) -> Self {
+        Self {
+            vehicle_type: self.vehicle_type.clone(),
+            pos: self.pos.clone(),
+            vel: self.vel.clone(),
+            heading: self.heading.clone(),
+            heading_turn: self.heading_turn.clone(),
+            heading_move: self.heading_move.clone(),
+            turning: self.turning.clone(),
+            speed: self.speed.clone(),
+            on_ground: self.on_ground.clone(),
+            terrain_type: self.terrain_type.clone(),
+            top_material: self.top_material.clone(),
+            gravity: self.gravity.clone(),
+            grip: self.grip.clone(),
+            slope_ratio: self.slope_ratio.clone(),
+            wheel_h: self.wheel_h.clone(),
+            wheel_air: self.wheel_air.clone(),
+            wheel_fall_rise: self.wheel_fall_rise.clone(),
+            wheel_fall_ground: self.wheel_fall_ground.clone(),
+            wheel_fall_frames: self.wheel_fall_frames.clone(),
+            wheel_last_h: self.wheel_last_h.clone(),
+            wheels_init: self.wheels_init.clone(),
+            saved_pos: self.saved_pos.clone(),
+            saved_speed: self.saved_speed.clone(),
+            hit_frames_left: self.hit_frames_left.clone(),
+            gear_doubled: self.gear_doubled.clone(),
+            sky_fuel: self.sky_fuel.clone(),
+            jb_mode: self.jb_mode.clone(),
+            jb_low: self.jb_low.clone(),
+            jb_high: self.jb_high.clone(),
+            jb_climb_frames: self.jb_climb_frames.clone(),
+            jb_air_frames: self.jb_air_frames.clone(),
+            jb_slam_frames: self.jb_slam_frames.clone(),
+            jb_land_frames: self.jb_land_frames.clone(),
+            jb_air_steer: self.jb_air_steer.clone(),
+            jb_was_airborne: self.jb_was_airborne.clone(),
+            jb_slam_count: self.jb_slam_count.clone(),
+            friction_phase: self.friction_phase.clone(),
+            frames_since_start: self.frames_since_start.clone(),
+            level_id: self.level_id.clone(),
+        }
+    }
+}
+impl Copy for VehicleState {}
+impl core::fmt::Debug for VehicleState {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("VehicleState")
+            .field("vehicle_type", &self.vehicle_type)
+            .field("pos", &self.pos)
+            .field("vel", &self.vel)
+            .field("heading", &self.heading)
+            .field("heading_turn", &self.heading_turn)
+            .field("heading_move", &self.heading_move)
+            .field("turning", &self.turning)
+            .field("speed", &self.speed)
+            .field("on_ground", &self.on_ground)
+            .field("terrain_type", &self.terrain_type)
+            .field("top_material", &self.top_material)
+            .field("gravity", &self.gravity)
+            .field("grip", &self.grip)
+            .field("slope_ratio", &self.slope_ratio)
+            .field("wheel_h", &self.wheel_h)
+            .field("wheel_air", &self.wheel_air)
+            .field("wheel_fall_rise", &self.wheel_fall_rise)
+            .field("wheel_fall_ground", &self.wheel_fall_ground)
+            .field("wheel_fall_frames", &self.wheel_fall_frames)
+            .field("wheel_last_h", &self.wheel_last_h)
+            .field("wheels_init", &self.wheels_init)
+            .field("saved_pos", &self.saved_pos)
+            .field("saved_speed", &self.saved_speed)
+            .field("hit_frames_left", &self.hit_frames_left)
+            .field("gear_doubled", &self.gear_doubled)
+            .field("sky_fuel", &self.sky_fuel)
+            .field("jb_mode", &self.jb_mode)
+            .field("jb_low", &self.jb_low)
+            .field("jb_high", &self.jb_high)
+            .field("jb_climb_frames", &self.jb_climb_frames)
+            .field("jb_air_frames", &self.jb_air_frames)
+            .field("jb_slam_frames", &self.jb_slam_frames)
+            .field("jb_land_frames", &self.jb_land_frames)
+            .field("jb_air_steer", &self.jb_air_steer)
+            .field("jb_was_airborne", &self.jb_was_airborne)
+            .field("jb_slam_count", &self.jb_slam_count)
+            .field("friction_phase", &self.friction_phase)
+            .field("frames_since_start", &self.frames_since_start)
+            .field("level_id", &self.level_id)
+            .finish()
+    }
+}
+impl Default for VehicleState {
+    fn default() -> Self {
+        Self {
+            vehicle_type: Default::default(),
+            pos: Default::default(),
+            vel: Default::default(),
+            heading: Default::default(),
+            heading_turn: Default::default(),
+            heading_move: Default::default(),
+            turning: Default::default(),
+            speed: Default::default(),
+            on_ground: Default::default(),
+            terrain_type: Default::default(),
+            top_material: Default::default(),
+            gravity: Default::default(),
+            grip: Default::default(),
+            slope_ratio: Default::default(),
+            wheel_h: Default::default(),
+            wheel_air: Default::default(),
+            wheel_fall_rise: Default::default(),
+            wheel_fall_ground: Default::default(),
+            wheel_fall_frames: Default::default(),
+            wheel_last_h: Default::default(),
+            wheels_init: Default::default(),
+            saved_pos: Default::default(),
+            saved_speed: Default::default(),
+            hit_frames_left: Default::default(),
+            gear_doubled: Default::default(),
+            sky_fuel: Default::default(),
+            jb_mode: Default::default(),
+            jb_low: Default::default(),
+            jb_high: Default::default(),
+            jb_climb_frames: Default::default(),
+            jb_air_frames: Default::default(),
+            jb_slam_frames: Default::default(),
+            jb_land_frames: Default::default(),
+            jb_air_steer: Default::default(),
+            jb_was_airborne: Default::default(),
+            jb_slam_count: Default::default(),
+            friction_phase: Default::default(),
+            frames_since_start: Default::default(),
+            level_id: Default::default(),
+        }
+    }
 }
 
 /// J-Bomb gear set by mode (func_802C5120 / 802C7F28): FLY/FALL use the

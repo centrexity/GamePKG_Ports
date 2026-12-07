@@ -57,7 +57,6 @@ pub const VEHICLE_TITLE_Y: i32 = 0x18;
 pub const VEHICLE_TITLE_SIZE: i32 = 0x15;
 
 /// The vehicle select screen's runtime state.
-#[derive(Clone, Debug)]
 pub struct VehicleSelectState {
     /// Available vehicle ids, in list order (`802153C0`).
     pub available: [u8; 19],
@@ -96,6 +95,59 @@ pub struct VehicleSelectState {
     pub fade_to: Option<u64>,
     /// Last SFX id asked for (audio is Phase 3).
     pub last_sfx: u8,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for VehicleSelectState {
+    fn clone(&self) -> Self {
+        Self {
+            available: self.available.clone(),
+            count: self.count.clone(),
+            index: self.index.clone(),
+            vehicle: self.vehicle.clone(),
+            entry_vehicle: self.entry_vehicle.clone(),
+            cam_x: self.cam_x.clone(),
+            cam_target_x: self.cam_target_x.clone(),
+            cam_zoom: self.cam_zoom.clone(),
+            cam_target_zoom: self.cam_target_zoom.clone(),
+            spin_angle: self.spin_angle.clone(),
+            accum_left: self.accum_left.clone(),
+            accum_right: self.accum_right.clone(),
+            prev_stick_x: self.prev_stick_x.clone(),
+            frame: self.frame.clone(),
+            shadow: self.shadow.clone(),
+            shadow_dir: self.shadow_dir.clone(),
+            from_state: self.from_state.clone(),
+            fade_to: self.fade_to.clone(),
+            last_sfx: self.last_sfx.clone(),
+        }
+    }
+}
+impl core::fmt::Debug for VehicleSelectState {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("VehicleSelectState")
+            .field("available", &self.available)
+            .field("count", &self.count)
+            .field("index", &self.index)
+            .field("vehicle", &self.vehicle)
+            .field("entry_vehicle", &self.entry_vehicle)
+            .field("cam_x", &self.cam_x)
+            .field("cam_target_x", &self.cam_target_x)
+            .field("cam_zoom", &self.cam_zoom)
+            .field("cam_target_zoom", &self.cam_target_zoom)
+            .field("spin_angle", &self.spin_angle)
+            .field("accum_left", &self.accum_left)
+            .field("accum_right", &self.accum_right)
+            .field("prev_stick_x", &self.prev_stick_x)
+            .field("frame", &self.frame)
+            .field("shadow", &self.shadow)
+            .field("shadow_dir", &self.shadow_dir)
+            .field("from_state", &self.from_state)
+            .field("fade_to", &self.fade_to)
+            .field("last_sfx", &self.last_sfx)
+            .finish()
+    }
 }
 
 impl VehicleSelectState {

@@ -47,7 +47,6 @@ pub const FRONT_END_DMA_LENGTH: u32 = LAYOUT_END - HD_FRONT_END_ROM_START;
 /// One compressed overlay (code member + data member), from
 /// `tools/rzip.config.json` (us.v11). Sizes are decompressed sizes;
 /// compressed sizes are derived from the ROM addresses.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Overlay {
     pub name: &'static str,
     pub code_rom: u32,
@@ -55,6 +54,38 @@ pub struct Overlay {
     pub data_rom: u32,
     pub data_decompressed_size: usize,
 }
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for Overlay {
+    fn clone(&self) -> Self {
+        Self {
+            name: self.name,
+            code_rom: self.code_rom.clone(),
+            code_decompressed_size: self.code_decompressed_size.clone(),
+            data_rom: self.data_rom.clone(),
+            data_decompressed_size: self.data_decompressed_size.clone(),
+        }
+    }
+}
+impl Copy for Overlay {}
+impl core::fmt::Debug for Overlay {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Overlay")
+            .field("name", &self.name)
+            .field("code_rom", &self.code_rom)
+            .field("code_decompressed_size", &self.code_decompressed_size)
+            .field("data_rom", &self.data_rom)
+            .field("data_decompressed_size", &self.data_decompressed_size)
+            .finish()
+    }
+}
+impl PartialEq for Overlay {
+    fn eq(&self, other: &Self) -> bool {
+        self.name == other.name && self.code_rom == other.code_rom && self.code_decompressed_size == other.code_decompressed_size && self.data_rom == other.data_rom && self.data_decompressed_size == other.data_decompressed_size
+    }
+}
+impl Eq for Overlay {}
 
 impl Overlay {
     /// Compressed size of the code member (gap to the data member).

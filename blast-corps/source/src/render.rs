@@ -31,9 +31,18 @@ pub const FB_PIXELS: usize = FB_WIDTH * FB_HEIGHT;
 /// One internal framebuffer, RGBA8 per pixel in the skeleton. The
 /// engine's RDP path targets RGBA16 like the N64 (`rdp.rs`); this
 /// buffer is the presentable form the host `present()` call takes.
-#[derive(Debug)]
 pub struct FrameBuffer {
     pub pixels: [u32; FB_PIXELS],
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl core::fmt::Debug for FrameBuffer {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("FrameBuffer")
+            .field("pixels", &self.pixels)
+            .finish()
+    }
 }
 
 impl FrameBuffer {
@@ -120,11 +129,32 @@ pub fn fit_size(window_w: u32, window_h: u32) -> (f32, u32, u32, u32, u32) {
 }
 
 /// Rolling frame-time statistics for the stats overlay.
-#[derive(Clone, Copy, Debug)]
 pub struct Stats {
     pub frames: u64,
     pub worst_frame_ns: u64,
     pub total_frame_ns: u64,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for Stats {
+    fn clone(&self) -> Self {
+        Self {
+            frames: self.frames.clone(),
+            worst_frame_ns: self.worst_frame_ns.clone(),
+            total_frame_ns: self.total_frame_ns.clone(),
+        }
+    }
+}
+impl Copy for Stats {}
+impl core::fmt::Debug for Stats {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Stats")
+            .field("frames", &self.frames)
+            .field("worst_frame_ns", &self.worst_frame_ns)
+            .field("total_frame_ns", &self.total_frame_ns)
+            .finish()
+    }
 }
 
 impl Stats {

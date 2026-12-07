@@ -107,21 +107,58 @@ pub const RDU_COLLECT_RADIUS: f32 = 40.0;
 pub const MONEY_PER_BUILDING: u32 = 10_000;
 
 /// One building and whether it is destroyed.
-#[derive(Clone, Copy, Debug)]
 pub struct BuildingState {
     pub building: Building,
     pub destroyed: bool,
 }
 
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for BuildingState {
+    fn clone(&self) -> Self {
+        Self {
+            building: self.building.clone(),
+            destroyed: self.destroyed.clone(),
+        }
+    }
+}
+impl Copy for BuildingState {}
+impl core::fmt::Debug for BuildingState {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("BuildingState")
+            .field("building", &self.building)
+            .field("destroyed", &self.destroyed)
+            .finish()
+    }
+}
+
 /// One RDU and whether it is collected.
-#[derive(Clone, Copy, Debug)]
 pub struct RduState {
     pub rdu: Rdu,
     pub collected: bool,
 }
 
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for RduState {
+    fn clone(&self) -> Self {
+        Self {
+            rdu: self.rdu.clone(),
+            collected: self.collected.clone(),
+        }
+    }
+}
+impl Copy for RduState {}
+impl core::fmt::Debug for RduState {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("RduState")
+            .field("rdu", &self.rdu)
+            .field("collected", &self.collected)
+            .finish()
+    }
+}
+
 /// The missile carrier: position, heading, speed, route length.
-#[derive(Clone, Copy, Debug)]
 pub struct CarrierState {
     pub pos: [f32; 3],
     pub heading: f32,
@@ -132,12 +169,74 @@ pub struct CarrierState {
     pub active: bool,
 }
 
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for CarrierState {
+    fn clone(&self) -> Self {
+        Self {
+            pos: self.pos.clone(),
+            heading: self.heading.clone(),
+            speed: self.speed.clone(),
+            distance: self.distance.clone(),
+            travelled: self.travelled.clone(),
+            arrived: self.arrived.clone(),
+            active: self.active.clone(),
+        }
+    }
+}
+impl Copy for CarrierState {}
+impl core::fmt::Debug for CarrierState {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("CarrierState")
+            .field("pos", &self.pos)
+            .field("heading", &self.heading)
+            .field("speed", &self.speed)
+            .field("distance", &self.distance)
+            .field("travelled", &self.travelled)
+            .field("arrived", &self.arrived)
+            .field("active", &self.active)
+            .finish()
+    }
+}
+
 /// How a level ended.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LevelOutcome {
     Completed { medal: u8, time_tenths: u16 },
     FailedTimeout,
 }
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for LevelOutcome {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Completed { medal, time_tenths } => Self::Completed { medal: medal.clone(), time_tenths: time_tenths.clone() },
+            Self::FailedTimeout => Self::FailedTimeout,
+        }
+    }
+}
+impl Copy for LevelOutcome {}
+impl core::fmt::Debug for LevelOutcome {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::Completed { medal, time_tenths } => f.debug_struct("Completed")
+                .field("medal", medal)
+                .field("time_tenths", time_tenths)
+                .finish(),
+            Self::FailedTimeout => f.write_str("FailedTimeout"),
+        }
+    }
+}
+impl PartialEq for LevelOutcome {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Completed { medal: a_medal, time_tenths: a_time_tenths }, Self::Completed { medal: b_medal, time_tenths: b_time_tenths }) => a_medal == b_medal && a_time_tenths == b_time_tenths,
+            (Self::FailedTimeout, Self::FailedTimeout) => true,
+            _ => false,
+        }
+    }
+}
+impl Eq for LevelOutcome {}
 
 /// Grounded lap tracker: `func_hd_code_802633E0` (`1D990.c`).
 /// `lap` is the lap count (`80367B54`): 0 = not started,
@@ -148,7 +247,6 @@ pub enum LevelOutcome {
 /// `lap_times` (`80367B58`) holds the completed lap times.
 /// `lap_start_frame` (`80367BBC`) is the elapsed frame the
 /// current lap started at.
-#[derive(Clone, Debug)]
 pub struct LapTracker {
     pub lap: u32,
     pub step: u8,
@@ -156,6 +254,33 @@ pub struct LapTracker {
     pub best_lap_tenths: u16,
     pub lap_times: Vec<u16>,
     pub lap_start_frame: u32,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for LapTracker {
+    fn clone(&self) -> Self {
+        Self {
+            lap: self.lap.clone(),
+            step: self.step.clone(),
+            prev_box: self.prev_box.clone(),
+            best_lap_tenths: self.best_lap_tenths.clone(),
+            lap_times: self.lap_times.clone(),
+            lap_start_frame: self.lap_start_frame.clone(),
+        }
+    }
+}
+impl core::fmt::Debug for LapTracker {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("LapTracker")
+            .field("lap", &self.lap)
+            .field("step", &self.step)
+            .field("prev_box", &self.prev_box)
+            .field("best_lap_tenths", &self.best_lap_tenths)
+            .field("lap_times", &self.lap_times)
+            .field("lap_start_frame", &self.lap_start_frame)
+            .finish()
+    }
 }
 
 impl LapTracker {
@@ -213,7 +338,6 @@ impl LapTracker {
 }
 
 /// Live gameplay state for one level attempt.
-#[derive(Debug)]
 pub struct Gameplay {
     pub level: u8,
     pub objective: Objective,
@@ -246,6 +370,32 @@ pub struct Gameplay {
     /// engine during the pre-level countdown, since
     /// `Gameplay::step` does not run until the countdown ends).
     pub pending_sfx: u32,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl core::fmt::Debug for Gameplay {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Gameplay")
+            .field("level", &self.level)
+            .field("objective", &self.objective)
+            .field("world_progress", &self.world_progress)
+            .field("elapsed_frames", &self.elapsed_frames)
+            .field("time_limit_frames", &self.time_limit_frames)
+            .field("carrier", &self.carrier)
+            .field("buildings", &self.buildings)
+            .field("rdus", &self.rdus)
+            .field("buildings_destroyed", &self.buildings_destroyed)
+            .field("buildings_counted_total", &self.buildings_counted_total)
+            .field("rdus_found", &self.rdus_found)
+            .field("money", &self.money)
+            .field("model_values", &self.model_values)
+            .field("laps", &self.laps)
+            .field("outcome", &self.outcome)
+            .field("lap", &self.lap)
+            .field("pending_sfx", &self.pending_sfx)
+            .finish()
+    }
 }
 
 /// SFX bit: a building was demolished this tick.

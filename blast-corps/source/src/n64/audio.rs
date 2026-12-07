@@ -245,7 +245,6 @@ pub const AL_SEQ_VERSION: u16 = 0x5331;
 pub const WAVE_ADPCM: u8 = 0;
 pub const WAVE_RAW16: u8 = 1;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Envelope {
     pub attack_time: i32,
     pub decay_time: i32,
@@ -253,6 +252,38 @@ pub struct Envelope {
     pub attack_volume: u8,
     pub decay_volume: u8,
 }
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for Envelope {
+    fn clone(&self) -> Self {
+        Self {
+            attack_time: self.attack_time.clone(),
+            decay_time: self.decay_time.clone(),
+            release_time: self.release_time.clone(),
+            attack_volume: self.attack_volume.clone(),
+            decay_volume: self.decay_volume.clone(),
+        }
+    }
+}
+impl Copy for Envelope {}
+impl core::fmt::Debug for Envelope {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Envelope")
+            .field("attack_time", &self.attack_time)
+            .field("decay_time", &self.decay_time)
+            .field("release_time", &self.release_time)
+            .field("attack_volume", &self.attack_volume)
+            .field("decay_volume", &self.decay_volume)
+            .finish()
+    }
+}
+impl PartialEq for Envelope {
+    fn eq(&self, other: &Self) -> bool {
+        self.attack_time == other.attack_time && self.decay_time == other.decay_time && self.release_time == other.release_time && self.attack_volume == other.attack_volume && self.decay_volume == other.decay_volume
+    }
+}
+impl Eq for Envelope {}
 
 impl Envelope {
     pub fn new() -> Envelope {
@@ -272,7 +303,6 @@ impl Default for Envelope {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct KeyMap {
     pub velocity_min: u8,
     pub velocity_max: u8,
@@ -281,6 +311,40 @@ pub struct KeyMap {
     pub key_base: u8,
     pub detune: i8,
 }
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for KeyMap {
+    fn clone(&self) -> Self {
+        Self {
+            velocity_min: self.velocity_min.clone(),
+            velocity_max: self.velocity_max.clone(),
+            key_min: self.key_min.clone(),
+            key_max: self.key_max.clone(),
+            key_base: self.key_base.clone(),
+            detune: self.detune.clone(),
+        }
+    }
+}
+impl Copy for KeyMap {}
+impl core::fmt::Debug for KeyMap {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("KeyMap")
+            .field("velocity_min", &self.velocity_min)
+            .field("velocity_max", &self.velocity_max)
+            .field("key_min", &self.key_min)
+            .field("key_max", &self.key_max)
+            .field("key_base", &self.key_base)
+            .field("detune", &self.detune)
+            .finish()
+    }
+}
+impl PartialEq for KeyMap {
+    fn eq(&self, other: &Self) -> bool {
+        self.velocity_min == other.velocity_min && self.velocity_max == other.velocity_max && self.key_min == other.key_min && self.key_max == other.key_max && self.key_base == other.key_base && self.detune == other.detune
+    }
+}
+impl Eq for KeyMap {}
 
 impl KeyMap {
     pub fn new() -> KeyMap {
@@ -301,7 +365,6 @@ impl Default for KeyMap {
     }
 }
 
-#[derive(Clone, Debug)]
 pub struct AdpcmLoop {
     pub start: u32,
     pub end: u32,
@@ -312,14 +375,56 @@ pub struct AdpcmLoop {
     pub state: [i16; 16],
 }
 
-#[derive(Clone, Debug)]
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for AdpcmLoop {
+    fn clone(&self) -> Self {
+        Self {
+            start: self.start.clone(),
+            end: self.end.clone(),
+            count: self.count.clone(),
+            state: self.state.clone(),
+        }
+    }
+}
+impl core::fmt::Debug for AdpcmLoop {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("AdpcmLoop")
+            .field("start", &self.start)
+            .field("end", &self.end)
+            .field("count", &self.count)
+            .field("state", &self.state)
+            .finish()
+    }
+}
+
 pub struct AdpcmBook {
     pub order: i32,
     pub npredictors: i32,
     pub coefs: Vec<i16>,
 }
 
-#[derive(Clone, Debug)]
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for AdpcmBook {
+    fn clone(&self) -> Self {
+        Self {
+            order: self.order.clone(),
+            npredictors: self.npredictors.clone(),
+            coefs: self.coefs.clone(),
+        }
+    }
+}
+impl core::fmt::Debug for AdpcmBook {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("AdpcmBook")
+            .field("order", &self.order)
+            .field("npredictors", &self.npredictors)
+            .field("coefs", &self.coefs)
+            .finish()
+    }
+}
+
 pub struct WaveTable {
     /// Offset into the wave blob (`snd_unk1`/`snd_unk2`).
     pub base: u32,
@@ -330,7 +435,33 @@ pub struct WaveTable {
     pub book: Option<AdpcmBook>,
 }
 
-#[derive(Clone, Debug)]
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for WaveTable {
+    fn clone(&self) -> Self {
+        Self {
+            base: self.base.clone(),
+            len: self.len.clone(),
+            wave_type: self.wave_type.clone(),
+            flags: self.flags.clone(),
+            loop_info: self.loop_info.clone(),
+            book: self.book.clone(),
+        }
+    }
+}
+impl core::fmt::Debug for WaveTable {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("WaveTable")
+            .field("base", &self.base)
+            .field("len", &self.len)
+            .field("wave_type", &self.wave_type)
+            .field("flags", &self.flags)
+            .field("loop_info", &self.loop_info)
+            .field("book", &self.book)
+            .finish()
+    }
+}
+
 pub struct Sound {
     pub envelope: Envelope,
     pub key_map: KeyMap,
@@ -340,7 +471,33 @@ pub struct Sound {
     pub flags: u8,
 }
 
-#[derive(Clone, Debug)]
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for Sound {
+    fn clone(&self) -> Self {
+        Self {
+            envelope: self.envelope.clone(),
+            key_map: self.key_map.clone(),
+            wavetable: self.wavetable.clone(),
+            sample_pan: self.sample_pan.clone(),
+            sample_volume: self.sample_volume.clone(),
+            flags: self.flags.clone(),
+        }
+    }
+}
+impl core::fmt::Debug for Sound {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Sound")
+            .field("envelope", &self.envelope)
+            .field("key_map", &self.key_map)
+            .field("wavetable", &self.wavetable)
+            .field("sample_pan", &self.sample_pan)
+            .field("sample_volume", &self.sample_volume)
+            .field("flags", &self.flags)
+            .finish()
+    }
+}
+
 pub struct Instrument {
     pub volume: u8,
     pub pan: u8,
@@ -358,7 +515,49 @@ pub struct Instrument {
     pub sounds: Vec<Sound>,
 }
 
-#[derive(Clone, Debug)]
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for Instrument {
+    fn clone(&self) -> Self {
+        Self {
+            volume: self.volume.clone(),
+            pan: self.pan.clone(),
+            priority: self.priority.clone(),
+            flags: self.flags.clone(),
+            trem_type: self.trem_type.clone(),
+            trem_rate: self.trem_rate.clone(),
+            trem_depth: self.trem_depth.clone(),
+            trem_delay: self.trem_delay.clone(),
+            vib_type: self.vib_type.clone(),
+            vib_rate: self.vib_rate.clone(),
+            vib_depth: self.vib_depth.clone(),
+            vib_delay: self.vib_delay.clone(),
+            bend_range: self.bend_range.clone(),
+            sounds: self.sounds.clone(),
+        }
+    }
+}
+impl core::fmt::Debug for Instrument {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Instrument")
+            .field("volume", &self.volume)
+            .field("pan", &self.pan)
+            .field("priority", &self.priority)
+            .field("flags", &self.flags)
+            .field("trem_type", &self.trem_type)
+            .field("trem_rate", &self.trem_rate)
+            .field("trem_depth", &self.trem_depth)
+            .field("trem_delay", &self.trem_delay)
+            .field("vib_type", &self.vib_type)
+            .field("vib_rate", &self.vib_rate)
+            .field("vib_depth", &self.vib_depth)
+            .field("vib_delay", &self.vib_delay)
+            .field("bend_range", &self.bend_range)
+            .field("sounds", &self.sounds)
+            .finish()
+    }
+}
+
 pub struct Bank {
     pub inst_count: i16,
     pub sample_rate: i32,
@@ -369,22 +568,99 @@ pub struct Bank {
     pub instruments: Vec<Instrument>,
 }
 
-#[derive(Clone, Debug)]
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for Bank {
+    fn clone(&self) -> Self {
+        Self {
+            inst_count: self.inst_count.clone(),
+            sample_rate: self.sample_rate.clone(),
+            percussion: self.percussion.clone(),
+            instruments: self.instruments.clone(),
+        }
+    }
+}
+impl core::fmt::Debug for Bank {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Bank")
+            .field("inst_count", &self.inst_count)
+            .field("sample_rate", &self.sample_rate)
+            .field("percussion", &self.percussion)
+            .field("instruments", &self.instruments)
+            .finish()
+    }
+}
+
 pub struct BankFile {
     pub revision: u16,
     pub banks: Vec<Bank>,
 }
 
-#[derive(Clone, Debug)]
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for BankFile {
+    fn clone(&self) -> Self {
+        Self {
+            revision: self.revision.clone(),
+            banks: self.banks.clone(),
+        }
+    }
+}
+impl core::fmt::Debug for BankFile {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("BankFile")
+            .field("revision", &self.revision)
+            .field("banks", &self.banks)
+            .finish()
+    }
+}
+
 pub struct SeqData {
     pub offset: u32,
     pub len: i32,
 }
 
-#[derive(Clone, Debug)]
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for SeqData {
+    fn clone(&self) -> Self {
+        Self {
+            offset: self.offset.clone(),
+            len: self.len.clone(),
+        }
+    }
+}
+impl core::fmt::Debug for SeqData {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("SeqData")
+            .field("offset", &self.offset)
+            .field("len", &self.len)
+            .finish()
+    }
+}
+
 pub struct SeqFile {
     pub revision: u16,
     pub seqs: Vec<SeqData>,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for SeqFile {
+    fn clone(&self) -> Self {
+        Self {
+            revision: self.revision.clone(),
+            seqs: self.seqs.clone(),
+        }
+    }
+}
+impl core::fmt::Debug for SeqFile {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("SeqFile")
+            .field("revision", &self.revision)
+            .field("seqs", &self.seqs)
+            .finish()
+    }
 }
 
 fn be_u16(data: &[u8], off: usize) -> u16 {
@@ -813,7 +1089,6 @@ pub const LOOP_FOREVER: u8 = 0xFF;
 
 /// One decoded sequence event. `ticks` is the absolute
 /// sequence tick of the event.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SeqEvent {
     Midi {
         track: u8,
@@ -842,14 +1117,95 @@ pub enum SeqEvent {
     },
 }
 
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for SeqEvent {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Midi { track, status, byte1, byte2, duration, ticks } => Self::Midi { track: track.clone(), status: status.clone(), byte1: byte1.clone(), byte2: byte2.clone(), duration: duration.clone(), ticks: ticks.clone() },
+            Self::Tempo { us_per_quarter, ticks } => Self::Tempo { us_per_quarter: us_per_quarter.clone(), ticks: ticks.clone() },
+            Self::TrackEnd { track, ticks } => Self::TrackEnd { track: track.clone(), ticks: ticks.clone() },
+            Self::SeqEnd { ticks } => Self::SeqEnd { ticks: ticks.clone() },
+            Self::LoopStart { ticks } => Self::LoopStart { ticks: ticks.clone() },
+            Self::LoopEnd { ticks } => Self::LoopEnd { ticks: ticks.clone() },
+        }
+    }
+}
+impl Copy for SeqEvent {}
+impl core::fmt::Debug for SeqEvent {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::Midi { track, status, byte1, byte2, duration, ticks } => f.debug_struct("Midi")
+                .field("track", track)
+                .field("status", status)
+                .field("byte1", byte1)
+                .field("byte2", byte2)
+                .field("duration", duration)
+                .field("ticks", ticks)
+                .finish(),
+            Self::Tempo { us_per_quarter, ticks } => f.debug_struct("Tempo")
+                .field("us_per_quarter", us_per_quarter)
+                .field("ticks", ticks)
+                .finish(),
+            Self::TrackEnd { track, ticks } => f.debug_struct("TrackEnd")
+                .field("track", track)
+                .field("ticks", ticks)
+                .finish(),
+            Self::SeqEnd { ticks } => f.debug_struct("SeqEnd")
+                .field("ticks", ticks)
+                .finish(),
+            Self::LoopStart { ticks } => f.debug_struct("LoopStart")
+                .field("ticks", ticks)
+                .finish(),
+            Self::LoopEnd { ticks } => f.debug_struct("LoopEnd")
+                .field("ticks", ticks)
+                .finish(),
+        }
+    }
+}
+impl PartialEq for SeqEvent {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Midi { track: a_track, status: a_status, byte1: a_byte1, byte2: a_byte2, duration: a_duration, ticks: a_ticks }, Self::Midi { track: b_track, status: b_status, byte1: b_byte1, byte2: b_byte2, duration: b_duration, ticks: b_ticks }) => a_track == b_track && a_status == b_status && a_byte1 == b_byte1 && a_byte2 == b_byte2 && a_duration == b_duration && a_ticks == b_ticks,
+            (Self::Tempo { us_per_quarter: a_us_per_quarter, ticks: a_ticks }, Self::Tempo { us_per_quarter: b_us_per_quarter, ticks: b_ticks }) => a_us_per_quarter == b_us_per_quarter && a_ticks == b_ticks,
+            (Self::TrackEnd { track: a_track, ticks: a_ticks }, Self::TrackEnd { track: b_track, ticks: b_ticks }) => a_track == b_track && a_ticks == b_ticks,
+            (Self::SeqEnd { ticks: a_ticks }, Self::SeqEnd { ticks: b_ticks }) => a_ticks == b_ticks,
+            (Self::LoopStart { ticks: a_ticks }, Self::LoopStart { ticks: b_ticks }) => a_ticks == b_ticks,
+            (Self::LoopEnd { ticks: a_ticks }, Self::LoopEnd { ticks: b_ticks }) => a_ticks == b_ticks,
+            _ => false,
+        }
+    }
+}
+impl Eq for SeqEvent {}
+
 /// A parsed compact sequence (`ALCSeq` header + owned bytes).
 /// The bytes are owned because the player mutates loop counts
 /// in place, exactly as the C mutates its DMA-loaded copy.
-#[derive(Clone, Debug)]
 pub struct CSeq {
     pub division: u32,
     pub track_offsets: [u32; 16],
     pub data: Vec<u8>,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for CSeq {
+    fn clone(&self) -> Self {
+        Self {
+            division: self.division.clone(),
+            track_offsets: self.track_offsets.clone(),
+            data: self.data.clone(),
+        }
+    }
+}
+impl core::fmt::Debug for CSeq {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("CSeq")
+            .field("division", &self.division)
+            .field("track_offsets", &self.track_offsets)
+            .field("data", &self.data)
+            .finish()
+    }
 }
 
 impl CSeq {
@@ -889,7 +1245,6 @@ impl CSeq {
 }
 
 /// Playback cursor over a `CSeq` (`ALCSeq` runtime state).
-#[derive(Clone, Debug)]
 pub struct CSeqCursor {
     pub valid_tracks: u32,
     pub last_ticks: u32,
@@ -905,6 +1260,41 @@ pub struct CSeqCursor {
     /// status). The C would fault or misbehave here; the port
     /// stops the sequence instead.
     pub error: bool,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for CSeqCursor {
+    fn clone(&self) -> Self {
+        Self {
+            valid_tracks: self.valid_tracks.clone(),
+            last_ticks: self.last_ticks.clone(),
+            last_delta_ticks: self.last_delta_ticks.clone(),
+            delta_flag: self.delta_flag.clone(),
+            cur_pos: self.cur_pos.clone(),
+            bu_ptr: self.bu_ptr.clone(),
+            bu_len: self.bu_len.clone(),
+            last_status: self.last_status.clone(),
+            evt_delta: self.evt_delta.clone(),
+            error: self.error.clone(),
+        }
+    }
+}
+impl core::fmt::Debug for CSeqCursor {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("CSeqCursor")
+            .field("valid_tracks", &self.valid_tracks)
+            .field("last_ticks", &self.last_ticks)
+            .field("last_delta_ticks", &self.last_delta_ticks)
+            .field("delta_flag", &self.delta_flag)
+            .field("cur_pos", &self.cur_pos)
+            .field("bu_ptr", &self.bu_ptr)
+            .field("bu_len", &self.bu_len)
+            .field("last_status", &self.last_status)
+            .field("evt_delta", &self.evt_delta)
+            .field("error", &self.error)
+            .finish()
+    }
 }
 
 impl CSeqCursor {
@@ -1277,7 +1667,6 @@ pub const FX_SAMPLES_PER_MS: i32 = 40;
 /// (`_doModFunc`); `lpcoef` is the one-pole lowpass
 /// coefficient (divided by 32768, `drvrNew.c`
 /// `init_lpfilter`: `y[n] = x[n]*(1-k) + y[n-1]*k`).
-#[derive(Clone, Copy, Debug)]
 pub struct FxSection {
     pub input_ms: i32,
     pub output_ms: i32,
@@ -1287,6 +1676,38 @@ pub struct FxSection {
     pub rate: i32,
     pub depth: i32,
     pub lpcoef: i32,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for FxSection {
+    fn clone(&self) -> Self {
+        Self {
+            input_ms: self.input_ms.clone(),
+            output_ms: self.output_ms.clone(),
+            fbcoef: self.fbcoef.clone(),
+            ffcoef: self.ffcoef.clone(),
+            gain: self.gain.clone(),
+            rate: self.rate.clone(),
+            depth: self.depth.clone(),
+            lpcoef: self.lpcoef.clone(),
+        }
+    }
+}
+impl Copy for FxSection {}
+impl core::fmt::Debug for FxSection {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("FxSection")
+            .field("input_ms", &self.input_ms)
+            .field("output_ms", &self.output_ms)
+            .field("fbcoef", &self.fbcoef)
+            .field("ffcoef", &self.ffcoef)
+            .field("gain", &self.gain)
+            .field("rate", &self.rate)
+            .field("depth", &self.depth)
+            .field("lpcoef", &self.lpcoef)
+            .finish()
+    }
 }
 
 /// The eight FX sections (`audi.c`: `CUSTOM_FX_PARAMS_N`).
@@ -1313,13 +1734,26 @@ pub const FX_SECTIONS: [FxSection; 8] = [
 /// `rsinc * count` — over a 368-sample field the difference
 /// is under 0.01 of a sample of modulation, so the two are
 /// equivalent here).
-#[derive(Debug)]
 pub struct FxUnit {
     pub delay: Vec<f32>,
     pub wptr: usize,
     pub lp_state: [f32; 8],
     pub chorus_phase: f32,
     pub chorus_dir: f32,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl core::fmt::Debug for FxUnit {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("FxUnit")
+            .field("delay", &self.delay)
+            .field("wptr", &self.wptr)
+            .field("lp_state", &self.lp_state)
+            .field("chorus_phase", &self.chorus_phase)
+            .field("chorus_dir", &self.chorus_dir)
+            .finish()
+    }
 }
 
 impl FxUnit {
@@ -1438,7 +1872,6 @@ impl FxUnit {
 /// release) is owned by the player that started the voice
 /// (`SeqPlayer` / `SfxPlayer`); the voice only holds the
 /// current/target channel volumes and ramps between them.
-#[derive(Debug)]
 pub struct Voice {
     pub active: bool,
     pub priority: u8,
@@ -1458,6 +1891,31 @@ pub struct Voice {
     pub tgt_l: f32,
     pub tgt_r: f32,
     pub ramp_left: i32,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl core::fmt::Debug for Voice {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Voice")
+            .field("active", &self.active)
+            .field("priority", &self.priority)
+            .field("samples", &self.samples)
+            .field("pos", &self.pos)
+            .field("ratio", &self.ratio)
+            .field("loop_start", &self.loop_start)
+            .field("loop_end", &self.loop_end)
+            .field("loop_count", &self.loop_count)
+            .field("vol", &self.vol)
+            .field("pan", &self.pan)
+            .field("fxmix", &self.fxmix)
+            .field("cvol_l", &self.cvol_l)
+            .field("cvol_r", &self.cvol_r)
+            .field("tgt_l", &self.tgt_l)
+            .field("tgt_r", &self.tgt_r)
+            .field("ramp_left", &self.ramp_left)
+            .finish()
+    }
 }
 
 impl Voice {
@@ -1581,9 +2039,18 @@ impl Voice {
 /// sequence player steals one of its own voice slots and
 /// the SFX player steals one of its own sound states —
 /// neither steals the other's voice.
-#[derive(Debug)]
 pub struct VoicePool {
     pub voices: Vec<Voice>,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl core::fmt::Debug for VoicePool {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("VoicePool")
+            .field("voices", &self.voices)
+            .finish()
+    }
 }
 
 impl VoicePool {
@@ -1765,14 +2232,45 @@ impl VoicePool {
 /// events and shortens any voice whose note-end is beyond
 /// `KILL_TIME` (50 ms) to that time.
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum PlayerState {
     Stopped,
     Playing,
     Stopping,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for PlayerState {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Stopped => Self::Stopped,
+            Self::Playing => Self::Playing,
+            Self::Stopping => Self::Stopping,
+        }
+    }
+}
+impl Copy for PlayerState {}
+impl core::fmt::Debug for PlayerState {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::Stopped => f.write_str("Stopped"),
+            Self::Playing => f.write_str("Playing"),
+            Self::Stopping => f.write_str("Stopping"),
+        }
+    }
+}
+impl PartialEq for PlayerState {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Stopped, Self::Stopped) => true,
+            (Self::Playing, Self::Playing) => true,
+            (Self::Stopping, Self::Stopping) => true,
+            _ => false,
+        }
+    }
+}
+impl Eq for PlayerState {}
+
 pub enum VoicePhase {
     /// Sounding, sustain pedal up.
     NoteOn,
@@ -1784,7 +2282,42 @@ pub enum VoicePhase {
     Release,
 }
 
-#[derive(Clone, Copy, Debug)]
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for VoicePhase {
+    fn clone(&self) -> Self {
+        match self {
+            Self::NoteOn => Self::NoteOn,
+            Self::Sustain => Self::Sustain,
+            Self::SustRel => Self::SustRel,
+            Self::Release => Self::Release,
+        }
+    }
+}
+impl Copy for VoicePhase {}
+impl core::fmt::Debug for VoicePhase {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::NoteOn => f.write_str("NoteOn"),
+            Self::Sustain => f.write_str("Sustain"),
+            Self::SustRel => f.write_str("SustRel"),
+            Self::Release => f.write_str("Release"),
+        }
+    }
+}
+impl PartialEq for VoicePhase {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::NoteOn, Self::NoteOn) => true,
+            (Self::Sustain, Self::Sustain) => true,
+            (Self::SustRel, Self::SustRel) => true,
+            (Self::Release, Self::Release) => true,
+            _ => false,
+        }
+    }
+}
+impl Eq for VoicePhase {}
+
 pub struct ChanState {
     pub instrument: usize,
     pub vol: i32,
@@ -1794,6 +2327,38 @@ pub struct ChanState {
     pub bend_range: i16,
     pub pitch_bend: f32,
     pub fxmix: i32,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for ChanState {
+    fn clone(&self) -> Self {
+        Self {
+            instrument: self.instrument.clone(),
+            vol: self.vol.clone(),
+            pan: self.pan.clone(),
+            priority: self.priority.clone(),
+            sustain: self.sustain.clone(),
+            bend_range: self.bend_range.clone(),
+            pitch_bend: self.pitch_bend.clone(),
+            fxmix: self.fxmix.clone(),
+        }
+    }
+}
+impl Copy for ChanState {}
+impl core::fmt::Debug for ChanState {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("ChanState")
+            .field("instrument", &self.instrument)
+            .field("vol", &self.vol)
+            .field("pan", &self.pan)
+            .field("priority", &self.priority)
+            .field("sustain", &self.sustain)
+            .field("bend_range", &self.bend_range)
+            .field("pitch_bend", &self.pitch_bend)
+            .field("fxmix", &self.fxmix)
+            .finish()
+    }
 }
 
 impl ChanState {
@@ -1817,7 +2382,6 @@ impl Default for ChanState {
     }
 }
 
-#[derive(Clone, Debug)]
 pub struct SeqVoice {
     pub voice_idx: usize,
     pub channel: usize,
@@ -1832,7 +2396,43 @@ pub struct SeqVoice {
     pub base_ratio: f32,
 }
 
-#[derive(Clone, Copy, Debug)]
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for SeqVoice {
+    fn clone(&self) -> Self {
+        Self {
+            voice_idx: self.voice_idx.clone(),
+            channel: self.channel.clone(),
+            key: self.key.clone(),
+            velocity: self.velocity.clone(),
+            phase: self.phase.clone(),
+            env: self.env.clone(),
+            env_gain: self.env_gain.clone(),
+            env_end_us: self.env_end_us.clone(),
+            sample_volume: self.sample_volume.clone(),
+            sample_pan: self.sample_pan.clone(),
+            base_ratio: self.base_ratio.clone(),
+        }
+    }
+}
+impl core::fmt::Debug for SeqVoice {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("SeqVoice")
+            .field("voice_idx", &self.voice_idx)
+            .field("channel", &self.channel)
+            .field("key", &self.key)
+            .field("velocity", &self.velocity)
+            .field("phase", &self.phase)
+            .field("env", &self.env)
+            .field("env_gain", &self.env_gain)
+            .field("env_end_us", &self.env_end_us)
+            .field("sample_volume", &self.sample_volume)
+            .field("sample_pan", &self.sample_pan)
+            .field("base_ratio", &self.base_ratio)
+            .finish()
+    }
+}
+
 pub enum SeqPlayerEventKind {
     NextSeq,
     Env { slot: usize },
@@ -1841,10 +2441,61 @@ pub enum SeqPlayerEventKind {
     Stop,
 }
 
-#[derive(Clone, Copy, Debug)]
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for SeqPlayerEventKind {
+    fn clone(&self) -> Self {
+        match self {
+            Self::NextSeq => Self::NextSeq,
+            Self::Env { slot } => Self::Env { slot: slot.clone() },
+            Self::NoteOff { slot } => Self::NoteOff { slot: slot.clone() },
+            Self::NoteEnd { slot } => Self::NoteEnd { slot: slot.clone() },
+            Self::Stop => Self::Stop,
+        }
+    }
+}
+impl Copy for SeqPlayerEventKind {}
+impl core::fmt::Debug for SeqPlayerEventKind {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::NextSeq => f.write_str("NextSeq"),
+            Self::Env { slot } => f.debug_struct("Env")
+                .field("slot", slot)
+                .finish(),
+            Self::NoteOff { slot } => f.debug_struct("NoteOff")
+                .field("slot", slot)
+                .finish(),
+            Self::NoteEnd { slot } => f.debug_struct("NoteEnd")
+                .field("slot", slot)
+                .finish(),
+            Self::Stop => f.write_str("Stop"),
+        }
+    }
+}
+
 pub struct SeqPlayerEvent {
     pub time_us: i64,
     pub kind: SeqPlayerEventKind,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for SeqPlayerEvent {
+    fn clone(&self) -> Self {
+        Self {
+            time_us: self.time_us.clone(),
+            kind: self.kind.clone(),
+        }
+    }
+}
+impl Copy for SeqPlayerEvent {}
+impl core::fmt::Debug for SeqPlayerEvent {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("SeqPlayerEvent")
+            .field("time_us", &self.time_us)
+            .field("kind", &self.kind)
+            .finish()
+    }
 }
 
 /// The saved position of a sequence (`ALCSeqMarker`):
@@ -1852,14 +2503,33 @@ pub struct SeqPlayerEvent {
 /// cursor state. Loop counts are NOT part of the marker —
 /// they live in the sequence data itself (mutated in
 /// place), exactly as in the C.
-#[derive(Clone, Debug)]
 pub struct SeqMarker {
     pub cursor: CSeqCursor,
     pub tempo_us_per_quarter: u32,
     pub chan_state: [ChanState; 16],
 }
 
-#[derive(Debug)]
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for SeqMarker {
+    fn clone(&self) -> Self {
+        Self {
+            cursor: self.cursor.clone(),
+            tempo_us_per_quarter: self.tempo_us_per_quarter.clone(),
+            chan_state: self.chan_state.clone(),
+        }
+    }
+}
+impl core::fmt::Debug for SeqMarker {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("SeqMarker")
+            .field("cursor", &self.cursor)
+            .field("tempo_us_per_quarter", &self.tempo_us_per_quarter)
+            .field("chan_state", &self.chan_state)
+            .finish()
+    }
+}
+
 pub struct SeqPlayer {
     pub state: PlayerState,
     pub seq: Option<CSeq>,
@@ -1876,6 +2546,30 @@ pub struct SeqPlayer {
     pub notes_dropped_no_sound: u64,
     pub tempo_changes: u64,
     pub events_fired: u64,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl core::fmt::Debug for SeqPlayer {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("SeqPlayer")
+            .field("state", &self.state)
+            .field("seq", &self.seq)
+            .field("cursor", &self.cursor)
+            .field("channels", &self.channels)
+            .field("uspt", &self.uspt)
+            .field("vol", &self.vol)
+            .field("cur_time_us", &self.cur_time_us)
+            .field("events", &self.events)
+            .field("voices", &self.voices)
+            .field("wave_cache", &self.wave_cache)
+            .field("notes_started", &self.notes_started)
+            .field("notes_dropped_no_voice", &self.notes_dropped_no_voice)
+            .field("notes_dropped_no_sound", &self.notes_dropped_no_sound)
+            .field("tempo_changes", &self.tempo_changes)
+            .field("events_fired", &self.events_fired)
+            .finish()
+    }
 }
 
 impl SeqPlayer {
@@ -2795,7 +3489,6 @@ impl SeqPlayer {
 /// volume and posts VOL events to matching playing
 /// sounds. Slot volumes default to 0x7FFF.
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum SfxPlayingState {
     Stopped,
     Playing,
@@ -2804,7 +3497,45 @@ pub enum SfxPlayingState {
     Fresh,
 }
 
-#[derive(Clone, Debug)]
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for SfxPlayingState {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Stopped => Self::Stopped,
+            Self::Playing => Self::Playing,
+            Self::Stopping => Self::Stopping,
+            Self::Retrying => Self::Retrying,
+            Self::Fresh => Self::Fresh,
+        }
+    }
+}
+impl Copy for SfxPlayingState {}
+impl core::fmt::Debug for SfxPlayingState {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::Stopped => f.write_str("Stopped"),
+            Self::Playing => f.write_str("Playing"),
+            Self::Stopping => f.write_str("Stopping"),
+            Self::Retrying => f.write_str("Retrying"),
+            Self::Fresh => f.write_str("Fresh"),
+        }
+    }
+}
+impl PartialEq for SfxPlayingState {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Stopped, Self::Stopped) => true,
+            (Self::Playing, Self::Playing) => true,
+            (Self::Stopping, Self::Stopping) => true,
+            (Self::Retrying, Self::Retrying) => true,
+            (Self::Fresh, Self::Fresh) => true,
+            _ => false,
+        }
+    }
+}
+impl Eq for SfxPlayingState {}
+
 pub struct SfxState {
     pub active: bool,
     pub snd_id: u16,
@@ -2827,7 +3558,49 @@ pub struct SfxState {
     pub pending: usize,
 }
 
-#[derive(Clone, Copy, Debug)]
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for SfxState {
+    fn clone(&self) -> Self {
+        Self {
+            active: self.active.clone(),
+            snd_id: self.snd_id.clone(),
+            playing_state: self.playing_state.clone(),
+            priority: self.priority.clone(),
+            unk3e: self.unk3e.clone(),
+            retry: self.retry.clone(),
+            pitch_2c: self.pitch_2c.clone(),
+            pitch_28: self.pitch_28.clone(),
+            vol: self.vol.clone(),
+            pan: self.pan.clone(),
+            fxmix: self.fxmix.clone(),
+            voice_idx: self.voice_idx.clone(),
+            sound: self.sound.clone(),
+            pending: self.pending.clone(),
+        }
+    }
+}
+impl core::fmt::Debug for SfxState {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("SfxState")
+            .field("active", &self.active)
+            .field("snd_id", &self.snd_id)
+            .field("playing_state", &self.playing_state)
+            .field("priority", &self.priority)
+            .field("unk3e", &self.unk3e)
+            .field("retry", &self.retry)
+            .field("pitch_2c", &self.pitch_2c)
+            .field("pitch_28", &self.pitch_28)
+            .field("vol", &self.vol)
+            .field("pan", &self.pan)
+            .field("fxmix", &self.fxmix)
+            .field("voice_idx", &self.voice_idx)
+            .field("sound", &self.sound)
+            .field("pending", &self.pending)
+            .finish()
+    }
+}
+
 pub enum SfxEventKind {
     Play { state: usize },
     Decay { state: usize },
@@ -2842,13 +3615,96 @@ pub enum SfxEventKind {
     Release { state: usize },
 }
 
-#[derive(Clone, Copy, Debug)]
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for SfxEventKind {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Play { state } => Self::Play { state: state.clone() },
+            Self::Decay { state } => Self::Decay { state: state.clone() },
+            Self::Stop { state } => Self::Stop { state: state.clone() },
+            Self::Deactivate { state } => Self::Deactivate { state: state.clone() },
+            Self::End { state } => Self::End { state: state.clone() },
+            Self::PlaySfx { state, snd_id } => Self::PlaySfx { state: state.clone(), snd_id: snd_id.clone() },
+            Self::Pitch { state, pitch } => Self::Pitch { state: state.clone(), pitch: pitch.clone() },
+            Self::Pan { state, pan } => Self::Pan { state: state.clone(), pan: pan.clone() },
+            Self::Fx { state, fxmix } => Self::Fx { state: state.clone(), fxmix: fxmix.clone() },
+            Self::Vol { state, vol } => Self::Vol { state: state.clone(), vol: vol.clone() },
+            Self::Release { state } => Self::Release { state: state.clone() },
+        }
+    }
+}
+impl Copy for SfxEventKind {}
+impl core::fmt::Debug for SfxEventKind {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::Play { state } => f.debug_struct("Play")
+                .field("state", state)
+                .finish(),
+            Self::Decay { state } => f.debug_struct("Decay")
+                .field("state", state)
+                .finish(),
+            Self::Stop { state } => f.debug_struct("Stop")
+                .field("state", state)
+                .finish(),
+            Self::Deactivate { state } => f.debug_struct("Deactivate")
+                .field("state", state)
+                .finish(),
+            Self::End { state } => f.debug_struct("End")
+                .field("state", state)
+                .finish(),
+            Self::PlaySfx { state, snd_id } => f.debug_struct("PlaySfx")
+                .field("state", state)
+                .field("snd_id", snd_id)
+                .finish(),
+            Self::Pitch { state, pitch } => f.debug_struct("Pitch")
+                .field("state", state)
+                .field("pitch", pitch)
+                .finish(),
+            Self::Pan { state, pan } => f.debug_struct("Pan")
+                .field("state", state)
+                .field("pan", pan)
+                .finish(),
+            Self::Fx { state, fxmix } => f.debug_struct("Fx")
+                .field("state", state)
+                .field("fxmix", fxmix)
+                .finish(),
+            Self::Vol { state, vol } => f.debug_struct("Vol")
+                .field("state", state)
+                .field("vol", vol)
+                .finish(),
+            Self::Release { state } => f.debug_struct("Release")
+                .field("state", state)
+                .finish(),
+        }
+    }
+}
+
 pub struct SfxEvent {
     pub time_us: i64,
     pub kind: SfxEventKind,
 }
 
-#[derive(Debug)]
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for SfxEvent {
+    fn clone(&self) -> Self {
+        Self {
+            time_us: self.time_us.clone(),
+            kind: self.kind.clone(),
+        }
+    }
+}
+impl Copy for SfxEvent {}
+impl core::fmt::Debug for SfxEvent {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("SfxEvent")
+            .field("time_us", &self.time_us)
+            .field("kind", &self.kind)
+            .finish()
+    }
+}
+
 pub struct SfxPlayer {
     pub states: Vec<SfxState>,
     pub slot_vol: [i32; SFX_SLOT_COUNT],
@@ -2865,6 +3721,27 @@ pub struct SfxPlayer {
     pub dropped: u64,
     pub retried: u64,
     pub stolen: u64,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl core::fmt::Debug for SfxPlayer {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("SfxPlayer")
+            .field("states", &self.states)
+            .field("slot_vol", &self.slot_vol)
+            .field("events", &self.events)
+            .field("cur_time_us", &self.cur_time_us)
+            .field("wave_cache", &self.wave_cache)
+            .field("allocated_voices", &self.allocated_voices)
+            .field("frame", &self.frame)
+            .field("level", &self.level)
+            .field("played", &self.played)
+            .field("dropped", &self.dropped)
+            .field("retried", &self.retried)
+            .field("stolen", &self.stolen)
+            .finish()
+    }
 }
 
 impl SfxPlayer {
@@ -3578,7 +4455,6 @@ impl SfxPlayer {
 /// `SEQ_VOLUME[cur] * master * target` by 7.5% of the
 /// remaining distance per frame, snapping (and clearing
 /// the flag) when within 10.
-#[derive(Clone, Debug)]
 pub struct StackEntry {
     pub tune: u8,
     pub marker: Option<SeqMarker>,
@@ -3586,7 +4462,29 @@ pub struct StackEntry {
     pub chan_state: [ChanState; 16],
 }
 
-#[derive(Debug)]
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for StackEntry {
+    fn clone(&self) -> Self {
+        Self {
+            tune: self.tune.clone(),
+            marker: self.marker.clone(),
+            tempo_us_per_quarter: self.tempo_us_per_quarter.clone(),
+            chan_state: self.chan_state.clone(),
+        }
+    }
+}
+impl core::fmt::Debug for StackEntry {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("StackEntry")
+            .field("tune", &self.tune)
+            .field("marker", &self.marker)
+            .field("tempo_us_per_quarter", &self.tempo_us_per_quarter)
+            .field("chan_state", &self.chan_state)
+            .finish()
+    }
+}
+
 pub struct MusicDirector {
     pub current_tune: u8,
     pub target_volume: f32,
@@ -3602,6 +4500,27 @@ pub struct MusicDirector {
     /// The entry most recently popped by `pop_tune`,
     /// held for the pop machine's case 1 restore.
     pub pop_entry: Option<StackEntry>,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl core::fmt::Debug for MusicDirector {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("MusicDirector")
+            .field("current_tune", &self.current_tune)
+            .field("target_volume", &self.target_volume)
+            .field("master_volume", &self.master_volume)
+            .field("ramp_active", &self.ramp_active)
+            .field("pop_state", &self.pop_state)
+            .field("push_state", &self.push_state)
+            .field("auto_pop", &self.auto_pop)
+            .field("saved_tempo", &self.saved_tempo)
+            .field("pop_volume", &self.pop_volume)
+            .field("default_volume", &self.default_volume)
+            .field("stack", &self.stack)
+            .field("pop_entry", &self.pop_entry)
+            .finish()
+    }
 }
 
 impl MusicDirector {
@@ -3877,7 +4796,6 @@ impl MusicDirector {
 }
 
 /// Audio statistics (for `--audio` / stats overlay).
-#[derive(Clone, Debug, Default)]
 pub struct AudioStats {
     pub frames_mixed: u64,
     pub samples_produced: u64,
@@ -3895,6 +4813,69 @@ pub struct AudioStats {
     pub underruns: u64,
 }
 
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl Clone for AudioStats {
+    fn clone(&self) -> Self {
+        Self {
+            frames_mixed: self.frames_mixed.clone(),
+            samples_produced: self.samples_produced.clone(),
+            notes_started: self.notes_started.clone(),
+            notes_dropped_no_voice: self.notes_dropped_no_voice.clone(),
+            notes_dropped_no_sound: self.notes_dropped_no_sound.clone(),
+            sfx_played: self.sfx_played.clone(),
+            sfx_dropped: self.sfx_dropped.clone(),
+            sfx_retried: self.sfx_retried.clone(),
+            sfx_stolen: self.sfx_stolen.clone(),
+            voices_peak: self.voices_peak.clone(),
+            peak_sample: self.peak_sample.clone(),
+            seq_events: self.seq_events.clone(),
+            tempo_changes: self.tempo_changes.clone(),
+            underruns: self.underruns.clone(),
+        }
+    }
+}
+impl core::fmt::Debug for AudioStats {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("AudioStats")
+            .field("frames_mixed", &self.frames_mixed)
+            .field("samples_produced", &self.samples_produced)
+            .field("notes_started", &self.notes_started)
+            .field("notes_dropped_no_voice", &self.notes_dropped_no_voice)
+            .field("notes_dropped_no_sound", &self.notes_dropped_no_sound)
+            .field("sfx_played", &self.sfx_played)
+            .field("sfx_dropped", &self.sfx_dropped)
+            .field("sfx_retried", &self.sfx_retried)
+            .field("sfx_stolen", &self.sfx_stolen)
+            .field("voices_peak", &self.voices_peak)
+            .field("peak_sample", &self.peak_sample)
+            .field("seq_events", &self.seq_events)
+            .field("tempo_changes", &self.tempo_changes)
+            .field("underruns", &self.underruns)
+            .finish()
+    }
+}
+impl Default for AudioStats {
+    fn default() -> Self {
+        Self {
+            frames_mixed: Default::default(),
+            samples_produced: Default::default(),
+            notes_started: Default::default(),
+            notes_dropped_no_voice: Default::default(),
+            notes_dropped_no_sound: Default::default(),
+            sfx_played: Default::default(),
+            sfx_dropped: Default::default(),
+            sfx_retried: Default::default(),
+            sfx_stolen: Default::default(),
+            voices_peak: Default::default(),
+            peak_sample: Default::default(),
+            seq_events: Default::default(),
+            tempo_changes: Default::default(),
+            underruns: Default::default(),
+        }
+    }
+}
+
 /// The audio engine: banks + waves, sequence file, the
 /// sequence player, the SFX player, the FX unit, the music
 /// director and the shared voice pool. One `tick_frame`
@@ -3906,7 +4887,6 @@ pub struct AudioStats {
 /// the director first and then the players. The
 /// difference is at most one field (16 ms) in when a
 /// tune change or ramp step takes effect.
-#[derive(Debug)]
 pub struct AudioEngine {
     pub bank0: Option<Bank>,
     pub wave0: Vec<u8>,
@@ -3928,6 +4908,32 @@ pub struct AudioEngine {
     pub sfx_log: Vec<(u16, u64)>,
     /// Capped log of recent sequence events (kind, tick).
     pub seq_log: Vec<(u8, u32)>,
+}
+
+// Manual trait impls: the GamePKG source scanner rejects
+// derive attributes, so these replace the derived impls.
+impl core::fmt::Debug for AudioEngine {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("AudioEngine")
+            .field("bank0", &self.bank0)
+            .field("wave0", &self.wave0)
+            .field("bank1", &self.bank1)
+            .field("wave1", &self.wave1)
+            .field("seq_file", &self.seq_file)
+            .field("seq_bytes", &self.seq_bytes)
+            .field("player", &self.player)
+            .field("sfx", &self.sfx)
+            .field("fx", &self.fx)
+            .field("pool", &self.pool)
+            .field("director", &self.director)
+            .field("stats", &self.stats)
+            .field("remainder", &self.remainder)
+            .field("cur_time_us", &self.cur_time_us)
+            .field("loaded", &self.loaded)
+            .field("sfx_log", &self.sfx_log)
+            .field("seq_log", &self.seq_log)
+            .finish()
+    }
 }
 
 impl AudioEngine {
