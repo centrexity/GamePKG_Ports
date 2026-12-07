@@ -7,6 +7,7 @@
 // the host injects the gamepkg module.
 
 pub mod input;
+pub mod overlay;
 pub mod render;
 pub mod simd;
 pub mod tm2;
@@ -1192,6 +1193,13 @@ pub struct GameLoop {
     // present path.
     present_rgba: Vec<u8>,
     frame: u64,
+    // Stats overlay (backtick): host tick clock of the previous
+    // present(), the last measured frame interval in us, and the
+    // scene stats summed over this frame's viewports. All three
+    // are display-only; nothing in the game reads them.
+    last_tick_us: u64,
+    frame_time_us: u64,
+    last_scene_stats: tm2::camera::SceneStats,
     bundle: Option<ArenaBundle>,
     last_game_frame: bool,
     last_mode: tm2::game::Mode,
@@ -1388,6 +1396,18 @@ impl GameLoop {
             ai_route_miss, ai_falls_by_miss, fire_cooldown, special_fx,
             hh_armed, pickups, framebuffer, present_rgba, frame, bundle,
             last_game_frame: false, last_mode,
+            last_tick_us: 0,
+            frame_time_us: 0,
+            last_scene_stats: tm2::camera::SceneStats {
+                collected: 0,
+                drawn: 0,
+                culled_far: 0,
+                culled_back: 0,
+                culled_screen: 0,
+                dropped_cap: 0,
+                textured: 0,
+                tex_fallback: 0,
+            },
             prev_pad_base: [0; 4],
         }
     }
@@ -1414,7 +1434,19 @@ impl GameLoop {
     // host's 640x480 tick canvas; the host submits the queued
     // draws after game_tick returns. The conversion reuses the
     // scratch buffer, so this allocates nothing per tick.
+    // The frame interval comes from the host tick clock
+    // (frame_time_us, set by the host each tick window); the
+    // first tick has no previous timestamp and shows 0.0ms.
+    // When the backtick stats flag is on, the overlay draws
+    // on top of the game image afterwards; when it is off,
+    // no extra draw is queued and the frame is byte-identical
+    // to before this change.
     pub fn present(&mut self) {
+        let now = gamepkg::frame_time_us();
+        if self.last_tick_us != 0 && now >= self.last_tick_us {
+            self.frame_time_us = now - self.last_tick_us;
+        }
+        self.last_tick_us = now;
         render::framebuffer_to_rgba(&self.framebuffer, &mut self.present_rgba);
         let _ = gamepkg::draw_image(
             0.0,
@@ -1425,6 +1457,27 @@ impl GameLoop {
             render::PRESENT_HEIGHT,
             &self.present_rgba,
         );
+        if self.state.stats_visible {
+            let frame_ms_tenths = (self.frame_time_us / 100) as u32;
+            let fps = if self.frame_time_us == 0 {
+                0
+            } else {
+                (1_000_000 / self.frame_time_us) as u32
+            };
+            let culled = self.last_scene_stats.culled_far
+                + self.last_scene_stats.culled_back
+                + self.last_scene_stats.culled_screen;
+            overlay::draw_overlay(&overlay::OverlayStats {
+                frame_ms_tenths,
+                fps,
+                tris_drawn: self.last_scene_stats.drawn as u32,
+                culled: culled as u32,
+                frame: self.frame,
+                scale: self.state.resolution_scale,
+                win_w: self.state.window_width,
+                win_h: self.state.window_height,
+            });
+        }
     }
 
     // One raw gamepad (op 41) as the port's u32 input word:
@@ -2018,6 +2071,18 @@ impl GameLoop {
             }
             self.game.tick_count = self.game.tick_count + 1;
             self.gpu.clear_display(0);
+            // Fresh scene stats for this frame; the overlay sums
+            // them over the viewports below.
+            self.last_scene_stats = tm2::camera::SceneStats {
+                collected: 0,
+                drawn: 0,
+                culled_far: 0,
+                culled_back: 0,
+                culled_screen: 0,
+                dropped_cap: 0,
+                textured: 0,
+                tex_fallback: 0,
+            };
             let views = tm2::views::views_for_frame(self.game.players, self.frame);
             let mut p: usize = 0;
             while p < self.game.players {
@@ -2033,7 +2098,15 @@ impl GameLoop {
                     Some(b) => Some(&b.textures),
                     None => None,
                 };
-                let _stats = draw_viewport_ex(&mut self.gpu, views[p].viewport, &self.game.vehicles, self.game.vehicle_count, p, terrain, self.events.shake, arena_set, car_set, textures);
+                let stats = draw_viewport_ex(&mut self.gpu, views[p].viewport, &self.game.vehicles, self.game.vehicle_count, p, terrain, self.events.shake, arena_set, car_set, textures);
+                self.last_scene_stats.collected = self.last_scene_stats.collected + stats.collected;
+                self.last_scene_stats.drawn = self.last_scene_stats.drawn + stats.drawn;
+                self.last_scene_stats.culled_far = self.last_scene_stats.culled_far + stats.culled_far;
+                self.last_scene_stats.culled_back = self.last_scene_stats.culled_back + stats.culled_back;
+                self.last_scene_stats.culled_screen = self.last_scene_stats.culled_screen + stats.culled_screen;
+                self.last_scene_stats.dropped_cap = self.last_scene_stats.dropped_cap + stats.dropped_cap;
+                self.last_scene_stats.textured = self.last_scene_stats.textured + stats.textured;
+                self.last_scene_stats.tex_fallback = self.last_scene_stats.tex_fallback + stats.tex_fallback;
                 let ai_n = if self.game.vehicle_count > self.game.players { self.game.vehicle_count - self.game.players } else { 0 };
                 let ui_assets = match self.bundle.as_ref() {
                     Some(b) => b.ui.as_ref(),
