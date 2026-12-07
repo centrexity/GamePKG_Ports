@@ -1,0 +1,8 @@
+[package]
+name = "sms_gamepkg"
+version = "0.2.431"
+edition = "2021"
+build = false
+
+[lib]
+path = "src/lib.rs"

@@ -1,0 +1,6 @@
+Super Mario Sunshine — GamePKG port (bootstrap)
+
+This package contains original Rust source only. It does not contain a ROM,
+disc image, Nintendo assets, or upstream sms-pc-port source code.
+Reference decompilation: https://github.com/chasem-dev/sms-pc-port (MIT)
+Runtime: https://github.com/centrexity/GamePKG (Apache-2.0)

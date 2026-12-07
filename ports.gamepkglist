@@ -62,3 +62,11 @@ title = "Pokemon Yellow — requires your clean UE ROM"
 version = "0.1.19"
 requires_rom = true
 download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.7/pokemon-yellow.gamepkg"
+
+[[games]]
+id = "com.gamepkg.sms-port"
+description = "Native Rust Super Mario Sunshine direct-port foundation. Select your own supported GMSE01 disc image; no Nintendo code or assets are included. Uses GamePKG native services; exact retail fidelity is not claimed."
+title = "Super Mario Sunshine — requires your GMSE01 disc"
+version = "0.2.431"
+requires_rom = true
+download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.8/sms-port.gamepkg"

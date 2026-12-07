@@ -1,0 +1,39 @@
+format_version = 1
+engine_version = ">=0.1.24, <0.2.143"
+save_schema = 1
+id = "com.gamepkg.sms-port"
+title = "Super Mario Sunshine — GamePKG native Rust port"
+description = "Native Rust Super Mario Sunshine direct-port foundation on the GamePKG shared service layer. This signed build loads a player-supplied GMSE01 disc (including pure-Rust RVZ), resolves stage/scenario archives from /data/stageArc.bin, parses FST/Yaz0/RARC/BTI/BMG/scene/COL/BMD data, uses real scene.bin IdxGroup transforms plus retail Telesa tail data for Mario spawn, coins, Shine event IDs, and retail enemy/NPC actors, reads stage-local and global telesa.prm so retail Telesa health, damage, visibility, fly and search parameters replace synthetic tuning, streams real AFC music, decodes AAF/BARC/BMS/IBNK/WSYS/AW audio for stage music and disc-backed sound effects, renders decoded BMD geometry with per-corner VTX1 TEX0/CLR0 material sampling and disc-decoded BTI textures with retail mip chains bound through the host-reviewed textured-v1 graphics profile, and loads unique actor BMD models for retail scene objects. Each bound TEX1 texture now supplies retail min/mag/mip filters, min/max LOD bounds, and wrap modes to bounded host sampler descriptors created through the sampler service and submitted per draw through the state pass, while raw LOD bias is retained for validation only. The host launch render-scale option now selects the internal scene target (1x through 4x, including --render-scale 2) and the resulting frame is stretched to the independently resized window; backquote toggles a runtime stats overlay, Alt+Enter toggles fullscreen, and Alt+F4 closes the game. Retail actor metadata and stage PRM tuning drive LoopTelesa, BoxTelesa, Modoki, and Monte behavior. Title and play HUD render real /common/2d/stagename.bmg and scenarioname.bmg strings through retail shine-ID indexing. Completion writes retail shine flags through setShineFlag semantics and resolves next stage/scenario through decideNextStage/decideNextScenario, with defeated enemies persisting in a backward-compatible 64-bit save mask. Sound effects now use retail event IDs for AP switch, generic objective clear, stomp and hip-attack cues, and the IBNK percussion reader accepts banks with fewer than 256 note pointers so the retail FLUDD rocket clip resolves from disc-backed AW data. Native BMD frames render into a retained target and are promoted through bounded async readback into an image base layer, so real BMG/HUD/menu text is composited over decoded scene geometry instead of suppressing the UI. Visible scene coins use retail kind, event, scale, position, and 70/100 pickup radii, persist gold/red/blue/record progress in a backward-compatible extended SMS3 save, grant health and 1-up tones, and activate the parsed 100-coin Shine event exactly once. Hidden WaterHitHideObj coins are parsed from scene.bin, stay invisible until water spray reveal, use the retail 50-unit lift and parsed appear speed, vertical speed, and frame timer, suppress already-collected blue coins, and share the same coin counters and save mask. MAT3 cull, depth, alpha-compare, and blend indices are parsed per material and submitted as bounded host-prepared state variants through GamePKG's state-pass service, with material state runs split into matching draw batches. Hidden-coin spray hits now use the retail water attack volume against the scaled WaterHitHideObj damage volume rather than a Mario-centred radius. Pending MAT3 state variants are submitted through the state pass so the host can report Busy instead of rendering those triangles with the default pipeline; preparation failures and non-busy state-pass failures block the pass explicitly. WSYS C-DF records now map virtual wave IDs through the control-record index instead of the group-routing high half, so disc-backed coin, spray, nozzle, and other sound effects select their retail AW samples with the correct key and sample rate. Mission Shines are selected by their retail scene tail event ID rather than first-scene order, with the event-ID -1 to 120 remap, while preserving the 100-coin Shine event and a first-Shine fallback. No Nintendo code or assets are bundled."
+author = "GamePKG port work"
+version = "0.2.431"
+native_services = true
+native_graphics = "textured-v1"
+runtime_profile = "core-v1"
+lockfile_sha256 = "f470b1f8a164df72f34cf0829a565940d22ea920c4a1f86171b6399d722d2a6e"
+shader_profile = "slang"
+requires_rom = true
+
+[[shaders]]
+source = "shaders/textured_v1.slang"
+entry = "vertexMain"
+stage = "vertex"
+
+[[shaders]]
+source = "shaders/textured_v1.slang"
+entry = "fragmentMain"
+stage = "fragment"
+
+[limits]
+hard_memory_bytes = 4294967296
+hard_save_bytes = 16777216
+recommended_memory_bytes = 2147483648
+
+[permissions]
+input = true
+audio = true
+save = true
+network = false
+
+[[roms]]
+id = "disc"
+title = "Super Mario Sunshine (USA) GMSE01 disc image (.iso/.gcm/.ciso/.rvz)"
