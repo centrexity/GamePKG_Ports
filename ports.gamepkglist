@@ -70,3 +70,11 @@ title = "Super Mario Sunshine — requires your GMSE01 disc"
 version = "0.2.431"
 requires_rom = true
 download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.8/sms-port.gamepkg"
+
+[[games]]
+id = "com.sirdorksalot.blastcorps"
+description = "100% accurate, 100% Rust native port of Blast Corps (USA) (Rev 1) to GamePKG. Demolish buildings, clear routes and rescue survivors across 60 levels with 20 vehicles. Your ROM stays on your drive; no original game data is included in this package."
+title = "Blast Corps"
+version = "0.1.0"
+requires_rom = true
+download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.8/blastcorps.gamepkg"
