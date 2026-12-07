@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "production_ready": false,
+  "source_kit_sha256": "6b37d24c0984c686c7ed6fd73cd3a5b252b5631ceefa2798e5b7a6e0adff8dc4",
+  "member": "toolkit/src/kernel/xbox_memory_layout.c",
+  "source_sha256": "c83cb0a4586ef3298911f4639e79ec1f904b4133b8469676ff0fa461b63f82f4",
+  "section_loop_start": 140843,
+  "section_loop_end": 144748,
+  "section_loop_sha256": "5d0a84a16deb2a242a41ef24a59542f87678a49fbb22f24aa6622d5d6f00a05a",
+  "contract": "Exact original section loop in maintainer-only inert C oracle; byte copies/BSS/order/bounds bookkeeping; never linked to admitted game/runtime objects",
+  "minimum_app_commit": "7f6b19cdbf38b594a244326951abd309da595471",
+  "native_sdk": "f9b87d0fde634662",
+  "reused_sources": {
+    "../service-disc/disc.rs": "93b65b72d9070682f1a148b8efa1b12fde3a912e4ccc1cf7d90fde5201a1a7a2",
+    "../service-native/memory.rs": "2fda1a297961d532614099e05b71987529edfd60bdd5088b28f042c28e9e88eb",
+    "../service-native/call_state.rs": "7a925e401949870413751e32dc7bc20d903f0ca4c4279165844d05d41d4f1df3"
+  }
+}
