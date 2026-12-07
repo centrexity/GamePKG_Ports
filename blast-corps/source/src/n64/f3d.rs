@@ -82,7 +82,7 @@
 use crate::n64::gu::{identity, mtx_cat, mtx_l2f, transform_point};
 use crate::n64::raster::{Combiner, DeferredDraw, DeferredTri, Rasterizer, ScreenVert, Texture, FMT_CI};
 use crate::render::{FB_HEIGHT, FB_WIDTH};
-use std::rc::Rc;
+use std::sync::Arc;
 
 pub const GEO_ZBUFFER: u32 = 0x00000001;
 pub const GEO_TEXTURE_ENABLE: u32 = 0x00000002;
@@ -198,7 +198,7 @@ pub struct F3dStats {
 /// The F3D interpreter.
 #[derive(Debug)]
 pub struct F3dInterpreter {
-    pub segments: [Option<Rc<[u8]>>; 16],
+    pub segments: [Option<Arc<[u8]>>; 16],
     pub registry: Vec<TextureEntry>,
     pub rast: Rasterizer,
     pub proj: [[f32; 4]; 4],
@@ -308,7 +308,7 @@ impl F3dInterpreter {
         }
     }
 
-    pub fn set_segment(&mut self, seg: usize, data: Rc<[u8]>) {
+    pub fn set_segment(&mut self, seg: usize, data: Arc<[u8]>) {
         if seg < 16 {
             self.segments[seg] = Some(data);
         }

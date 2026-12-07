@@ -70,6 +70,36 @@ impl Default for FrameBuffer {
     }
 }
 
+/// Present constants: the internal 320x240 framebuffer is
+/// presented as one tick2d draw_image over the host's 640x480
+/// tick canvas (see lib.rs game_tick), mirroring the TM2
+/// recipe's present path.
+pub const PRESENT_WIDTH: u32 = INTERNAL_WIDTH;
+pub const PRESENT_HEIGHT: u32 = INTERNAL_HEIGHT;
+pub const PRESENT_RGBA_LEN: usize = FB_PIXELS * 4;
+
+/// Convert the framebuffer's 320x240 u32 pixels (0xRRGGBBAA)
+/// into RGBA bytes for draw_image. Writes nothing when the
+/// framebuffer or the output is short.
+pub fn framebuffer_to_rgba(framebuffer: &[u32], out: &mut [u8]) {
+    if framebuffer.len() < FB_PIXELS {
+        return;
+    }
+    if out.len() < PRESENT_RGBA_LEN {
+        return;
+    }
+    let mut i: usize = 0;
+    while i < FB_PIXELS {
+        let px = framebuffer[i];
+        let o = i * 4;
+        out[o] = (px >> 24) as u8;
+        out[o + 1] = (px >> 16) as u8;
+        out[o + 2] = (px >> 8) as u8;
+        out[o + 3] = px as u8;
+        i = i + 1;
+    }
+}
+
 /// Fit the internal render into a window of (`window_w`,
 /// `window_h`), preserving the 320:240 aspect. Returns
 /// (scale, draw_w, draw_h, offset_x, offset_y): the uniform scale

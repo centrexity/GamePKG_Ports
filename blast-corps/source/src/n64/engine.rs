@@ -37,7 +37,7 @@ use crate::n64::gu::{
 use crate::n64::level::{LevelData, TerrainTri};
 use crate::n64::vehicles::{heading_forward, vehicle_info, VehicleInput, VehicleState};
 use crate::render::{draw_text_5x7, fill_rect, FrameBuffer, FB_HEIGHT, FB_WIDTH};
-use std::rc::Rc;
+use std::sync::Arc;
 
 /// Vehicle model file layout (grounded from the sideswipe
 /// model + DL, 2026-11-30): the decompressed `.raw` file has
@@ -105,15 +105,15 @@ pub struct Engine {
     pub vehicle_model: Vec<u8>,
     pub vehicle_dl: Vec<u8>,
     /// Shared segment bytes for the per-frame render passes
-    /// (built once at load; the passes re-assign cheap Rc
+    /// (built once at load; the passes re-assign cheap Arc
     /// clones instead of re-copying the DL / display data /
     /// matrices every frame).
-    pub level_dl_seg: Rc<[u8]>,
-    pub level_display_seg: Rc<[u8]>,
-    pub level_mtx_seg: Rc<[u8]>,
-    pub vehicle_dl_seg: Rc<[u8]>,
-    pub vehicle_model_seg: Rc<[u8]>,
-    pub vehicle_mtx_seg: Rc<[u8]>,
+    pub level_dl_seg: Arc<[u8]>,
+    pub level_display_seg: Arc<[u8]>,
+    pub level_mtx_seg: Arc<[u8]>,
+    pub vehicle_dl_seg: Arc<[u8]>,
+    pub vehicle_model_seg: Arc<[u8]>,
+    pub vehicle_mtx_seg: Arc<[u8]>,
     pub master_dl: usize,
     pub master_dl_2: usize,
     pub master_dl_3: usize,
@@ -202,15 +202,15 @@ impl Engine {
             .dl_file_offset(MASTER_DL_INDEX_3, level.raw.len())
             .ok_or("level has no third master display list")?;
         let mut f3d = F3dInterpreter::new();
-        // Segment bytes are shared (Rc) across frames: the
-        // per-frame render passes re-assign cheap Rc clones
+        // Segment bytes are shared (Arc) across frames: the
+        // per-frame render passes re-assign cheap Arc clones
         // instead of re-copying the DL / display data / matrices.
-        let level_dl_seg: Rc<[u8]> = Rc::from(level.dl.as_slice());
-        let level_display_seg: Rc<[u8]> = Rc::from(level.display_data());
-        let level_mtx_seg: Rc<[u8]> = Rc::from(identity_matrices(24));
-        let vehicle_dl_seg: Rc<[u8]> = Rc::from(vehicle_dl.as_slice());
-        let vehicle_model_seg: Rc<[u8]> = Rc::from(&vehicle_model[VEHICLE_VTX_BASE..]);
-        let vehicle_mtx_seg: Rc<[u8]> = Rc::from(identity_matrices(32));
+        let level_dl_seg: Arc<[u8]> = Arc::from(level.dl.as_slice());
+        let level_display_seg: Arc<[u8]> = Arc::from(level.display_data());
+        let level_mtx_seg: Arc<[u8]> = Arc::from(identity_matrices(24));
+        let vehicle_dl_seg: Arc<[u8]> = Arc::from(vehicle_dl.as_slice());
+        let vehicle_model_seg: Arc<[u8]> = Arc::from(&vehicle_model[VEHICLE_VTX_BASE..]);
+        let vehicle_mtx_seg: Arc<[u8]> = Arc::from(identity_matrices(32));
         f3d.set_segment(LEVEL_DL_SEG, level_dl_seg.clone());
         f3d.set_segment(LEVEL_DISPLAY_SEG, level_display_seg.clone());
         f3d.set_segment(LEVEL_MTX_SEG, level_mtx_seg.clone());

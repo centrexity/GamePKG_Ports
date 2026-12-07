@@ -82,12 +82,13 @@ impl Default for LaunchOptions {
     }
 }
 
-/// Per-tick mutable port state. The host passes it back and forth as
-/// the opaque `u64` state word of `game_tick`; the dev launcher
-/// keeps it in a local. Not `Copy`: the front-end state machine
-/// (yoshi engine, pak thread state, four 256-byte player records,
-/// the 0xE00-byte pak note) and the decoded front-end images live
-/// here.
+/// Per-tick mutable port state. In a real package it lives in
+/// the host-injected `gamepkg::GameState` cell (see `game_tick`
+/// below); the host's opaque `u64` state word carries only the
+/// frame counter. The dev launcher keeps it in a local. Not
+/// `Copy`: the front-end state machine (yoshi engine, pak
+/// thread state, four 256-byte player records, the 0xE00-byte
+/// pak note) and the decoded front-end images live here.
 #[derive(Debug)]
 pub struct PortState {
     pub frame: u64,
@@ -453,36 +454,97 @@ pub fn tick(port: &mut PortState, pad: &PadState, fb: &mut FrameBuffer, stats: &
 
 /// Host ROM-grant seam (op 19 `file_rom_view`): ask the host how
 /// many bytes of the ROM view are available at `start` for
-/// `length`. In the dev shim there is no host grant, so this
-/// returns 0; in a real package the host injects the real
-/// binding and this is how the guest sizes its ROM reads. Only
-/// called through the `game_tick` seam in this
-/// file, never from packaged game modules.
+/// `length`. The host returns `Result<u64, i32>`; an error means
+/// no bytes are available (0), matching the dev shim, where
+/// there is no host grant. Only called through the `game_tick`
+/// seam in this file, never from packaged game modules.
 pub fn host_rom_view_len(grant: u64, start: u64, length: u64) -> u64 {
-    gamepkg::file_rom_view(grant, start, length)
+    gamepkg::file_rom_view(grant, start, length).unwrap_or(0)
+}
+
+/// Per-tick state held across host ticks in the
+/// `gamepkg::GameState` cell: the port state, the framebuffer,
+/// the stats, and the reused RGBA scratch for present().
+pub struct TickState {
+    pub port: PortState,
+    pub fb: FrameBuffer,
+    pub stats: Stats,
+    pub present_rgba: Vec<u8>,
+}
+
+impl TickState {
+    pub fn new(first_frame: u64) -> TickState {
+        let mut port = PortState::new();
+        port.frame = first_frame;
+        let mut present_rgba = Vec::new();
+        present_rgba.resize(render::PRESENT_RGBA_LEN, 0);
+        TickState {
+            port,
+            fb: FrameBuffer::new(),
+            stats: Stats::new(),
+            present_rgba,
+        }
+    }
+
+    /// Present the current framebuffer to the host (package
+    /// path only; the dev launcher is headless and never calls
+    /// this). One draw_image of the 320x240 image over the
+    /// host's 640x480 logical canvas, nearest-neighbour; the
+    /// host submits the queued draws after game_tick returns.
+    /// The conversion reuses the scratch buffer, so this
+    /// allocates nothing per tick. (TM2 recipe's 51d16e0
+    /// draw_image pattern.)
+    pub fn present(&mut self) {
+        render::framebuffer_to_rgba(&self.fb.pixels, &mut self.present_rgba);
+        let _ = gamepkg::draw_image(
+            0.0,
+            0.0,
+            640.0,
+            480.0,
+            render::PRESENT_WIDTH,
+            render::PRESENT_HEIGHT,
+            &self.present_rgba,
+        );
+    }
 }
 
 /// Host entry (GamePKG native-service contract). `input` is the
 /// host action-button mask; `state` is the opaque port state word
-/// the host hands back each tick. Returns the updated state word.
+/// the host hands back each tick. Returns the updated state word
+/// (the frame counter).
 ///
-/// The dev shim encodes the frame counter in the state word so the
-/// dev binary can round-trip it; the real engine keeps full state
-/// in host memory and uses this word only as a generation counter.
-/// NOTE: the front-end state machine (`PortState::frontend`,
-/// including the pak note and player records) is far too large
-/// for the state word — in a real package the host must keep the
-/// `PortState` alive across ticks and hand it back, exactly as
-/// the dev launcher keeps it in a local. The stateless shim here
-/// restarts the front end on every call; it only proves the
-/// frame counter advances.
+/// The per-tick state lives in the host-injected game_state.rs
+/// cell (gamepkg::GameState), created on the first tick and
+/// seeded with the incoming state word as the frame counter:
+/// the front-end state machine, the framebuffer and the stats
+/// persist across ticks, and the framebuffer is presented to the
+/// host each tick via one tick2d draw_image. The dev launcher
+/// never calls this; it keeps its own PortState in a local. If
+/// the cell is already borrowed (re-entrant tick, which the host
+/// never does), the tick is skipped and the state word is
+/// returned unchanged.
+///
+/// (Earlier this was a stateless shim that rebuilt PortState,
+/// the framebuffer and the stats on every call, restarted the
+/// front end each tick, and dropped the framebuffer — a real
+/// package presented only black.)
+static TICK_STATE: gamepkg::GameState<Option<TickState>> = gamepkg::GameState::new(None);
+
 pub fn game_tick(input: u32, state: u64) -> u64 {
-    let mut port = PortState::new();
-    port.frame = state;
-    let mut fb = FrameBuffer::new();
-    let mut stats = Stats::new();
+    let mut guard = match TICK_STATE.try_lock() {
+        Some(g) => g,
+        None => return state,
+    };
+    if guard.is_none() {
+        *guard = Some(TickState::new(state));
+    }
+    let ts = match guard.as_mut() {
+        Some(t) => t,
+        None => return state,
+    };
     let pad = PadState::from_host_mask(input);
-    tick(&mut port, &pad, &mut fb, &mut stats);
-    port.frame
+    tick(&mut ts.port, &pad, &mut ts.fb, &mut ts.stats);
+    ts.present();
+    ts.port.frame
 }
 

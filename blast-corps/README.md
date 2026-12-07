@@ -10,6 +10,33 @@ native services.
 - 243 tests passing in the port repository.
 - Framehash unchanged from the verified baseline.
 - Zero reproducible frames over 10 ms in any vehicle, including J-Bomb.
+- Present path (recipe copy, 2026-12-07): `game_tick` keeps a
+  persistent `TickState` (port state + framebuffer + stats) in the
+  host-injected `gamepkg::GameState` cell and presents the 320×240
+  framebuffer each tick via one tick2d `draw_image` over the host's
+  640×480 logical canvas (the TM2 recipe's `51d16e0` pattern).
+  Before this, the recipe's `game_tick` was a stateless shim that
+  rebuilt everything on every call, restarted the front end each
+  tick, and dropped the framebuffer — a real package presented
+  only black.
+
+## Known items (not blockers for the catalog entry)
+
+- **ROM grant not yet wired in the package path:** `port.rom` is
+  `None` in a package — nothing populates it from the host ROM
+  grant (`host_rom_view_len` exists but is never called to fill
+  it) — so the engine cannot load levels and the package renders
+  the front end / modelled fallback and the skeleton gradient
+  in-game until the grant is wired (port change, Phase 4).
+- **Source scan:** the real `gamepkg pack` source scan rejects all
+  `#[derive]` attributes; this recipe's source still carries
+  derives in packaged code. Derive removal is follow-up work.
+  `gamepkg pack` also hard-requires a `LICENSE` file, and this
+  recipe has none (license undecided).
+- **No LICENSE** — same as the Twisted Metal 2 recipe.
+- **Recipe copies are the working space:** fixes land in the recipe
+  copies in this repo first, so a recipe copy may diverge from
+  SirDorksAlot/blast.
 
 ## Layout
 
