@@ -105,9 +105,10 @@ pub struct PortState {
     /// startup (`None` without a ROM: modelled fallback rendering).
     pub assets: Option<FrontEndAssets>,
     /// The ROM image, kept by the dev launcher so the in-game
-    /// engine can load levels and vehicles on level entry
-    /// (`None` in a package until the host ROM grant is wired
-    /// to the engine — Phase 4).
+    /// engine can load levels and vehicles on level entry. In a
+    /// package it is read from the host ROM grant on the first
+    /// tick (`read_rom_from_grant`); `None` without a ROM (or
+    /// before the grant read succeeds).
     pub rom: Option<Vec<u8>>,
     /// The in-game engine, loaded once on level entry from the
     /// ROM (`None` in the front end, or without a ROM).
@@ -462,6 +463,65 @@ pub fn host_rom_view_len(grant: u64, start: u64, length: u64) -> u64 {
     gamepkg::file_rom_view(grant, start, length).unwrap_or(0)
 }
 
+/// Host ROM grant kind, from the `grants()` list (client.rs:
+/// assets=1, saves=2, ROM=3, disposable cache=4, previous
+/// save=5, game data=6).
+const GRANT_KIND_ROM: u32 = 3;
+
+/// Largest ROM the package will read from a grant (64 MiB).
+/// The real ROM is 8 MiB; the cap only bounds the allocation
+/// against a bogus host length.
+const ROM_MAX_BYTES: u64 = 64 * 1024 * 1024;
+
+/// Bytes per host read. The host caps one message at 16 MiB
+/// (protocol.rs `MAX_MESSAGE`); 1 MiB chunks stay well under it.
+const ROM_READ_CHUNK: u64 = 1024 * 1024;
+
+/// Read the granted ROM (manifest `[[roms]]` id
+/// `blastcorps_usa`) into memory through the host grant API —
+/// the package equivalent of the dev launcher reading the ROM
+/// file:
+///
+/// * `grants()` lists the session grants; the ROM grant is the
+///   kind-3 entry. The manifest declares exactly one ROM, so
+///   the first kind-3 grant is it.
+/// * `file_size(grant)` is the ROM length — the host answers a
+///   grant id directly for size (filesystem.rs `size` falls
+///   through to the granted ROM file).
+/// * `file_rom_view(grant, 0, len)` opens a read-only view over
+///   the whole ROM; `scoped_file_read` (the game_tick rename of
+///   `file_read`) reads it in chunks and `scoped_file_close`
+///   releases the view.
+///
+/// Returns `None` when no ROM grant is present or any host call
+/// fails, leaving `port.rom` unset: the package keeps its
+/// no-ROM behaviour (modelled front end, skeleton gradient
+/// in-game) instead of failing the tick. Called from
+/// `game_tick` while `port.rom` is `None`, so a grant that
+/// arrives late is picked up on a later tick.
+pub fn read_rom_from_grant() -> Option<Vec<u8>> {
+    let grants = gamepkg::grants().ok()?;
+    let grant = grants.iter().find(|g| g.kind == GRANT_KIND_ROM)?;
+    let len = gamepkg::file_size(grant.id).ok()?;
+    if len == 0 || len > ROM_MAX_BYTES {
+        return None;
+    }
+    let view = gamepkg::file_rom_view(grant.id, 0, len).ok()?;
+    let mut rom = vec![0u8; len as usize];
+    let mut offset = 0u64;
+    while offset < len {
+        let end = (offset + ROM_READ_CHUNK).min(len) as usize;
+        let n = gamepkg::scoped_file_read(view, offset, &mut rom[offset as usize..end]).ok()?;
+        if n == 0 {
+            let _ = gamepkg::scoped_file_close(view);
+            return None;
+        }
+        offset += n as u64;
+    }
+    let _ = gamepkg::scoped_file_close(view);
+    Some(rom)
+}
+
 /// Per-tick state held across host ticks in the
 /// `gamepkg::GameState` cell: the port state, the framebuffer,
 /// the stats, and the reused RGBA scratch for present().
@@ -542,6 +602,14 @@ pub fn game_tick(input: u32, state: u64) -> u64 {
         Some(t) => t,
         None => return state,
     };
+    // First tick (and any later tick until it succeeds): pull the
+    // ROM in through the host grant so levels can load — the same
+    // bytes the dev launcher reads from disk. No grant, or a
+    // failed read, leaves `port.rom` unset and the tick runs
+    // exactly as before.
+    if ts.port.rom.is_none() {
+        ts.port.rom = read_rom_from_grant();
+    }
     let pad = PadState::from_host_mask(input);
     tick(&mut ts.port, &pad, &mut ts.fb, &mut ts.stats);
     ts.present();
