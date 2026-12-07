@@ -51,5 +51,19 @@
     "author": "GamePKG contributors",
     "license": "Zlib",
     "thumbnail_sha256": "89fa2cb3cd2adb453cf37698b48abfb7cba998878e3b6b46ef7d52f10b9e5bb4"
+  },
+  {
+    "game": "blast-corps",
+    "source": "Original geometric illustration generated for the SirDorksAlot Blast Corps port recipe (2026); no original game media or logo.",
+    "author": "SirDorksAlot",
+    "license": "Apache-2.0",
+    "thumbnail_sha256": "a3098c41b5933876a67243d9f7482c25a52c2baaff1acfeba27b1de474696a5e"
+  },
+  {
+    "game": "twisted-metal-2",
+    "source": "Original geometric illustration generated for the SirDorksAlot Twisted Metal 2 port recipe (2026); no original game media or logo.",
+    "author": "SirDorksAlot",
+    "license": "Apache-2.0",
+    "thumbnail_sha256": "7bf5226b7e9d0d5cd52efd1f2e363f75bba8276acd4ab1f68799c5966acb5a0c"
   }
 ]
