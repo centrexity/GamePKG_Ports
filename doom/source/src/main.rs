@@ -57,6 +57,18 @@
 //   audio_submit_stereo drops samples in real runs; the
 //   dev sink in gamepkg.rs records them instead.
 //
+//   doom-dev --wad /path/DOOM.WAD --frametimes <scenario>
+//       Phase 6 frame-time measurement: run one scenario
+//       and time every doom.tick() (the guest tick+render
+//       work game_tick does in a real package) in wall-clock
+//       microseconds, printing one line per tic plus a
+//       summary (count, mean, p50/p95/p99, worst frame with
+//       tic + leveltime, count over 10 ms). Scenarios:
+//       title, demo1/2/3, attract, play, idle-e1m1,
+//       idle-e1m5, heavy. Headless, no vsync, no host
+//       overhead: guest times only, the same proxy the
+//       other ports' dev-harness measurements use.
+//
 // The hash is FNV-1a over the 320x200 paletted framebuffer plus
 // the frame counter, printed as 8 hex digits. Deterministic:
 // the same run twice prints the same hashes. The demo-state
@@ -426,6 +438,117 @@ fn pagename(doom: &Doom) -> String {
     s
 }
 
+// ---- Phase 6 frame-time measurement (main.rs only) ----
+//
+// FrameTimes times one doom.tick() per tic — the guest
+// tick+render work game_tick does in a real package — in
+// wall-clock microseconds, printing one line per tic plus a
+// summary (count, mean, p50/p95/p99, worst frame with its
+// tic number and leveltime, count of frames over 10 ms).
+// The dev harness is headless with no vsync and no host
+// overhead, so these are guest tick+render times, not
+// real-package frame times — the best available proxy, and
+// the same method the other ports' dev-harness measurements
+// use.
+//
+// The ports' standard is zero frames over 10 ms,
+// reproducible, not host noise: a frame over budget in both
+// runs at the same tic is systematic; a one-off spike is
+// host noise. The first tic of a level run loads the level
+// (P_SetupLevel) and is reported separately
+// (max_us_excl_first / over10ms_excl_first) so the
+// steady-state picture is visible next to the honest
+// totals, which always include it.
+struct FrameTimes {
+    label: String,
+    us: Vec<u64>,
+    leveltime: Vec<i32>,
+}
+
+impl FrameTimes {
+    fn new(label: &str) -> FrameTimes {
+        FrameTimes {
+            label: label.to_string(),
+            us: Vec::new(),
+            leveltime: Vec::new(),
+        }
+    }
+
+    // Time one guest tick and print its per-tic line.
+    fn tick(&mut self, doom: &mut Doom) {
+        let t0 = std::time::Instant::now();
+        doom.tick();
+        let dt = t0.elapsed().as_micros() as u64;
+        let lt = doom.level.leveltime;
+        let n = self.us.len();
+        self.us.push(dt);
+        self.leveltime.push(lt);
+        println!(
+            "ft {} tic={} leveltime={} us={}",
+            self.label, n, lt, dt
+        );
+    }
+
+    fn summary(&self) {
+        let n = self.us.len();
+        if n == 0 {
+            println!("frametimes {}: no tics", self.label);
+            return;
+        }
+        let mut sorted = self.us.clone();
+        sorted.sort_unstable();
+        let pct = |p: f64| -> u64 {
+            let idx = ((p / 100.0) * (n as f64)).ceil() as usize;
+            let idx = if idx == 0 { 0 } else { idx - 1 };
+            sorted[idx.min(n - 1)]
+        };
+        let sum: u64 = self.us.iter().sum();
+        let mean = sum as f64 / n as f64;
+        let mut worst = 0usize;
+        let mut over: u64 = 0;
+        let mut over_ex: u64 = 0;
+        let mut i = 0usize;
+        while i < n {
+            if self.us[i] > self.us[worst] {
+                worst = i;
+            }
+            if self.us[i] > 10_000 {
+                over = over + 1;
+                if i > 0 {
+                    over_ex = over_ex + 1;
+                }
+            }
+            i = i + 1;
+        }
+        // Worst frame excluding the first tic (level load /
+        // allocator warm-up on a fresh run).
+        let mut worst_ex: usize = 0;
+        let mut j = 1usize;
+        while j < n {
+            if self.us[j] > self.us[worst_ex + 1] {
+                worst_ex = j - 1;
+            }
+            j = j + 1;
+        }
+        println!(
+            "frametimes {}: n={} mean_us={:.1} p50={} p95={} p99={} max_us={} max_tic={} max_leveltime={} over10ms={} max_us_excl_first={} max_tic_excl_first={} over10ms_excl_first={}",
+            self.label,
+            n,
+            mean,
+            pct(50.0),
+            pct(95.0),
+            pct(99.0),
+            self.us[worst],
+            worst,
+            self.leveltime[worst],
+            over,
+            if n > 1 { self.us[worst_ex + 1] } else { 0 },
+            if n > 1 { worst_ex + 1 } else { 0 },
+            over_ex
+        );
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let mut wad_path: String = DEFAULT_WAD.to_string();
@@ -447,6 +570,7 @@ fn main() {
     let mut audio: Option<String> = None;
     let mut quit = false;
     let mut savetest = false;
+    let mut frametimes: Option<String> = None;
     let mut i: usize = 1;
     while i < args.len() {
         if args[i] == "--wad" && i + 1 < args.len() {
@@ -487,6 +611,9 @@ fn main() {
             quit = true;
         } else if args[i] == "--savetest" {
             savetest = true;
+        } else if args[i] == "--frametimes" && i + 1 < args.len() {
+            frametimes = Some(args[i + 1].clone());
+            i = i + 1;
         } else if args[i] == "--dump" && i + 1 < args.len() {
             dump = Some(args[i + 1].clone());
             i = i + 1;
@@ -525,8 +652,13 @@ fn main() {
     // The --demo, --play and --idle paths skip the title (vanilla
     // -playdemo: G_DeferedPlayDemo then D_DoomLoop, no
     // D_StartTitle); every other mode boots to the title
-    // screen.
-    let mut doom = if demo.is_some() || play_script.is_some() || idle.is_some() || savetest {
+    // screen. --frametimes title/attract boot to the title;
+    // the other frametimes scenarios skip it.
+    let ft_no_title = match &frametimes {
+        Some(s) => s != "title" && s != "attract",
+        None => false,
+    };
+    let mut doom = if demo.is_some() || play_script.is_some() || idle.is_some() || savetest || ft_no_title {
         match Doom::new_no_title(bytes) {
             Ok(d) => d,
             Err(_) => {
@@ -543,6 +675,174 @@ fn main() {
             }
         }
     };
+    if let Some(scenario) = &frametimes {
+        // Phase 6 frame-time measurement. Every tick is timed
+        // through FrameTimes::tick (doom.tick() only — the
+        // per-tic println runs outside the timed region).
+        // Scenarios: title (170 tics — the title screen
+        // before the attract demo starts at tic 172),
+        // demo1/2/3 (full playback to the end), attract
+        // (5000 tics), play (the pinned E1M1 scripted-play
+        // run, Medium), idle-e1m1 / idle-e1m5 (700 tics, no
+        // input, skill 3 Hard), heavy (idle E3M5, 1400
+        // tics, skill 3 — the largest demo map; the
+        // busiest combat scene measured is DEMO1's E1M5,
+        // covered by the demo1 scenario).
+        let label = scenario.clone();
+        let mut ft = FrameTimes::new(&label);
+        match scenario.as_str() {
+            "title" => {
+                let mut t: u64 = 0;
+                while t < 170 {
+                    ft.tick(&mut doom);
+                    t = t + 1;
+                }
+                ft.summary();
+                println!(
+                    "frametimes title final framehash: {:08x}",
+                    fnv1a(&doom.video.frame, 170)
+                );
+            }
+            "demo1" | "demo2" | "demo3" => {
+                doom.game.single_demo = true;
+                doom.defer_play_demo(scenario);
+                let mut f: u64 = 0;
+                while f < 4000 {
+                    ft.tick(&mut doom);
+                    f = f + 1;
+                    if doom.game.single_demo_done {
+                        break;
+                    }
+                }
+                ft.summary();
+                println!(
+                    "demo {} ran {} tics ({} demo tics), demo_hash={:08x}, sim_hash={:08x}, single_demo_done={}, state={}, final framehash: {:08x}",
+                    scenario,
+                    f,
+                    doom.game.demo_tics,
+                    doom.game.demo_hash,
+                    doom.sim_hash(),
+                    doom.game.single_demo_done,
+                    state_name(&doom),
+                    fnv1a(&doom.video.frame, f)
+                );
+                print_sim_state(&doom, "demo end");
+            }
+            "attract" => {
+                let mut f: u64 = 0;
+                while f < 5000 {
+                    ft.tick(&mut doom);
+                    f = f + 1;
+                }
+                ft.summary();
+                println!(
+                    "attract ran {} tics, final framehash: {:08x}",
+                    5000,
+                    fnv1a(&doom.video.frame, 5000)
+                );
+            }
+            "play" => {
+                // The pinned E1M1 scripted-play run (same
+                // script, skill and settle tics as --play,
+                // so the sim_hash baseline applies).
+                let script = "UP:130,LEFT:29,UP:12,RIGHT:29,DOWN:10,RIGHT:29,UP:40,LEFT:29,UP:60,RIGHT:29,UP:30,USE:2,UP:50,FIRE:60,UP:30,FIRE:60,FIRE:90";
+                doom.defer_init_new(skill, episode, map);
+                ft.tick(&mut doom);
+                let segments: Vec<&str> = script.split(',').collect();
+                let mut t: usize = 0;
+                while t < segments.len() {
+                    let seg = segments[t];
+                    let (keys_part, count_part) = match seg.split_once(':') {
+                        Some((k, c)) => (k, c),
+                        None => {
+                            eprintln!("doom-dev: bad play segment {}", seg);
+                            t = t + 1;
+                            continue;
+                        }
+                    };
+                    let count: u64 = count_part.parse::<u64>().unwrap_or(0);
+                    let mut held: Vec<u8> = Vec::new();
+                    let mut ok = true;
+                    for key in keys_part.split('+') {
+                        match play_keys(key) {
+                            Some(k) => held.push(k),
+                            None => {
+                                eprintln!("doom-dev: unknown play key {}", key);
+                                ok = false;
+                            }
+                        }
+                    }
+                    if ok {
+                        for k in &held {
+                            doom.keys.set(*k, true);
+                        }
+                        let mut c: u64 = 0;
+                        while c < count {
+                            ft.tick(&mut doom);
+                            c = c + 1;
+                        }
+                        for k in &held {
+                            doom.keys.set(*k, false);
+                        }
+                        // One idle tic so the key-up reaches
+                        // prev_keys before the next segment.
+                        ft.tick(&mut doom);
+                    }
+                    t = t + 1;
+                }
+                let mut s: u64 = 0;
+                while s < 5 {
+                    ft.tick(&mut doom);
+                    s = s + 1;
+                }
+                ft.summary();
+                print_sim_state(&doom, "play end");
+                println!(
+                    "play script {} final framehash: {:08x}",
+                    script,
+                    fnv1a(&doom.video.frame, doom.tic as u64)
+                );
+            }
+            "idle-e1m1" | "idle-e1m5" | "heavy" => {
+                let (ep, mp, n) = match scenario.as_str() {
+                    "idle-e1m1" => (1, 1, 700u64),
+                    "idle-e1m5" => (1, 5, 700u64),
+                    _ => (3, 5, 1400u64),
+                };
+                doom.defer_init_new(
+                    doom::d_iwad::Skill::from_raw(3),
+                    ep,
+                    mp,
+                );
+                let mut t: u64 = 0;
+                while t < n {
+                    ft.tick(&mut doom);
+                    t = t + 1;
+                }
+                ft.summary();
+                print_sim_state(&doom, "idle end");
+                println!(
+                    "idle {} tics final framehash: {:08x}",
+                    n,
+                    fnv1a(&doom.video.frame, doom.tic as u64)
+                );
+            }
+            _ => {
+                eprintln!(
+                    "doom-dev: unknown frametimes scenario {} (title, demo1/2/3, attract, play, idle-e1m1, idle-e1m5, heavy)",
+                    scenario
+                );
+                std::process::exit(2);
+            }
+        }
+        if let Some(path) = &dump {
+            write_dump(path, &doom.video.frame);
+        }
+        if let Some(path) = &audio {
+            write_audio(path, &doom);
+        }
+        return;
+    }
     if title {
         doom.render_title();
         println!("title framehash: {:08x}", fnv1a(&doom.video.frame, 0));
