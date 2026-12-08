@@ -9,7 +9,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: centrexity/GamePKG
-          # Pin the integrated host that validates both reviewed native engines.
+          # Pin the reviewed native host that carries the port policy and Halo tests.
           ref: 86bef264f58a97dc78517a96b7a69748c89b5d7e
           path: host
       - uses: actions/checkout@v4
@@ -18,11 +18,21 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: centrexity/GamePKG
+          # Pin the 2D compatibility host with the native-service test harness.
           ref: 14df78a7ad2ac0b5872539bcbcab4e0b9121eb4c
           path: host-2d
       - uses: actions/checkout@v4
         with:
           path: host-2d/ports
+      - uses: actions/checkout@v4
+        with:
+          repository: centrexity/GamePKG
+          # The current release validates native-service package manifests.
+          ref: e6398d99f2b6ac2e21ff5284b2de58e4e59eb5dd
+          path: host-current
+      - uses: actions/checkout@v4
+        with:
+          path: host-current/ports
       - uses: dtolnay/rust-toolchain@stable
       - name: Install original SDL reference test dependencies
         working-directory: host
@@ -30,9 +40,23 @@ jobs:
       - name: Check 2048 and Arkanoo against the native 2D compatibility app
         working-directory: host-2d
         run: cargo test --locked --test game_2048 --test game_arkanoo --test arkanoo_audio_settings --test arkanoo_music_controls --test arkanoo_save_io
-      - name: Check other port signing, policy, and lock hashes
+      - name: Check signing, policy, and the Halo scaffold
         working-directory: host
-        run: cargo test --locked --test zelda3_policy --test doom_policy --test cube2_policy --test examples
+        run: cargo test --locked --test zelda3_policy --test doom_policy --test cube2_policy --test halo_port_scaffold
+      - name: Check current host examples
+        working-directory: host-current
+        run: cargo test --locked --test examples
+      - name: Check native-service manifests and signatures with the current host
+        working-directory: host-current
+        run: |
+          set -euo pipefail
+          fixture=$(mktemp -d)
+          trap 'rm -rf "$fixture"' EXIT
+          cargo run --locked --bin gamepkg -- keygen -o "$fixture/creator.key"
+          for port in 2048 arkanoo; do
+            cargo run --locked --bin gamepkg -- pack "ports/$port" -o "$fixture/$port.gamepkg" --key "$fixture/creator.key"
+            cargo run --locked --bin gamepkg -- verify "$fixture/$port.gamepkg"
+          done
       - name: Check import catalog and release metadata
         working-directory: host/ports
         run: python3 tools/check_catalog.py
