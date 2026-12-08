@@ -307,6 +307,38 @@ impl Copy for ClipSeg {}
 // heights). The sprite definitions are filled by
 // r_things::init_sprites.
 
+// One flat/texture animation cycle (p_spec.c anim_t):
+// the frames basepic .. basepic+numpics-1 advance one
+// step every `speed` tics. Built once at startup by
+// p_spec::init_pic_anims (C: P_InitPicAnims, called from
+// P_Init); p_spec::update_specials cycles the
+// flattranslation / texturetranslation tables from it.
+pub struct Anim {
+    pub basepic: i32,
+    pub numpics: i32,
+    pub speed: i32,
+    pub istexture: bool,
+}
+
+impl Clone for Anim {
+    fn clone(&self) -> Anim {
+        *self
+    }
+}
+
+impl Copy for Anim {}
+
+impl Anim {
+    pub fn new(basepic: i32, numpics: i32, speed: i32, istexture: bool) -> Anim {
+        Anim {
+            basepic: basepic,
+            numpics: numpics,
+            speed: speed,
+            istexture: istexture,
+        }
+    }
+}
+
 pub struct RData {
     pub textures: Vec<Texture>,
     pub firstflat: i32,
@@ -323,6 +355,7 @@ pub struct RData {
     pub spritetopoffset: Vec<Fixed>,
     pub flattranslation: Vec<i32>,
     pub texturetranslation: Vec<i32>,
+    pub anims: Vec<Anim>,
     pub sprites: Vec<SpriteDef>,
     pub numsprites: i32,
 }
@@ -345,6 +378,7 @@ impl RData {
             spritetopoffset: Vec::new(),
             flattranslation: Vec::new(),
             texturetranslation: Vec::new(),
+            anims: Vec::new(),
             sprites: Vec::new(),
             numsprites: 0,
         }

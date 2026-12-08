@@ -50,7 +50,7 @@ use crate::p_mobj::{
     MF_SHOOTABLE, MF_SKULLFLY, MF_SOLID, ONFLOORZ,
 };
 use crate::p_user::MAXHEALTH;
-use crate::tables::{fine_cosine, fine_sine, slope_div, Angle, ANG90, ANG180, ANG270, TANTOANGLE};
+use crate::tables::{fine_cosine, fine_sine, ANG180};
 
 pub const MAXAMMO: [i32; 4] = [200, 50, 300, 50];
 pub const CLIPAMMO: [i32; 4] = [10, 4, 20, 1];
@@ -78,42 +78,21 @@ const MAX_SOULSPHERE: i32 = 200;
 const MEGASPHERE_HEALTH: i32 = 200;
 
 
-// R_PointToAngle2 (r_main.c), as transcribed in Phase 3:
-// NOTE this copy differs from the canonical renderer copy
-// (crate::r_bsp::point_to_angle2) on the cardinal
-// directions: due north is ANG90 (not ANG90-1), due west
-// is ANG180 (not ANG180-1), and the south-west octant is
-// ANG270 - tantoangle (not ANG270-1-tantoangle). The
-// Phase 4 integration swapped this call site onto the
-// canonical copy and the scripted-play / demo sim_hashes
-// moved (end x 1979 -> 1977), so the swap was reverted:
-// the sim pins this copy's values. Do not re-swap without
-// re-verifying the sim_hashes.
-fn point_to_angle2(x1: Fixed, y1: Fixed, x2: Fixed, y2: Fixed) -> Angle {
-    if x2 > x1 {
-        if y2 > y1 {
-            TANTOANGLE[slope_div((y2 - y1) as u32, (x2 - x1) as u32) as usize]
-        } else if y2 < y1 {
-            0u32.wrapping_sub(TANTOANGLE[slope_div((y1 - y2) as u32, (x2 - x1) as u32) as usize])
-        } else {
-            0
-        }
-    } else if x2 < x1 {
-        if y2 > y1 {
-            ANG90.wrapping_add(TANTOANGLE[slope_div((x1 - x2) as u32, (y2 - y1) as u32) as usize])
-        } else if y2 < y1 {
-            ANG270.wrapping_sub(TANTOANGLE[slope_div((x1 - x2) as u32, (y1 - y2) as u32) as usize])
-        } else {
-            ANG180
-        }
-    } else if y2 > y1 {
-        ANG90
-    } else if y2 < y1 {
-        ANG270
-    } else {
-        0
-    }
-}
+// The damage-thrust angle is the canonical
+// R_PointToAngle2 (crate::r_bsp::point_to_angle2) —
+// vanilla p_inter.c P_DamageMobj calls R_PointToAngle2
+// (r_main.c), whose octant table returns ANG90-1 /
+// ANG180-1 / ANG270-1 on the cardinals. A local copy
+// used here before (Phase 3 transcription) returned
+// ANG90 / ANG180 / ANG270 on the cardinals and
+// ANG270-tantoangle in the south-west octant — off by
+// one from C — and was kept only because swapping it in
+// Phase 4 moved the scripted-play hash while the sim
+// was otherwise pinned. The sim-remediation pass
+// re-verified it: the canonical copy is what C does,
+// and the swap moves the demo trajectory (see the
+// report), so the local copy is deleted and the call
+// site below uses the canonical function.
 
 // The sector special of the sector a mobj stands in, or -1
 // when the mobj has no valid subsector (hand-built level).
@@ -831,7 +810,7 @@ pub fn damage_mobj(
             let iy = doom.level.mobjs[inflictor_idx].y;
             let tx = doom.level.mobjs[target].x;
             let ty = doom.level.mobjs[target].y;
-            let mut ang = point_to_angle2(ix, iy, tx, ty);
+            let mut ang = crate::r_bsp::point_to_angle2(ix, iy, tx, ty);
             let target_type = doom.level.mobjs[target].mobj_type;
             let mass = MOBJINFO[target_type.as_usize()].mass;
             // i64 intermediate: damage * (FRACUNIT>>3) * 100 can

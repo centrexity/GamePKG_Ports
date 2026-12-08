@@ -55,8 +55,12 @@
 // - Texture numbers are the guest's resolved numbers
 //   (Side.*texture_num, -1 = none); the C 0-means-none
 //   convention does not apply (texture 0 is real). The
-//   texturetranslation table is the identity in the guest,
-//   so it is not applied here.
+//   drawn texture is the texturetranslation of the
+//   sidedef's number (store_wall_range /
+//   render_masked_seg_range translate it, as C does),
+//   so animated wall textures change frame; the peg
+//   heights still use the untranslated number, as C
+//   does (textureheight[sidedef->...]).
 // - Seg front/back sectors are seg-relative: front is
 //   sides[linedef.sidenum[side]].sector, back (when the
 //   line is two-sided) is the sector of sidenum[side^1].
@@ -113,7 +117,7 @@ use crate::fixed::{fixed_div, fixed_mul, Fixed, FRACBITS, FRACUNIT};
 use crate::p_mapdata::Level;
 use crate::r_data::{get_column, texture_height};
 use crate::r_defs::{
-    DrawSeg, LIGHTSCALESHIFT, MAXDRAWSEGS, MAXLIGHTSCALE, SIL_BOTTOM, SIL_BOTH, SIL_TOP,
+    DrawSeg, RData, LIGHTSCALESHIFT, MAXDRAWSEGS, MAXLIGHTSCALE, SIL_BOTTOM, SIL_BOTH, SIL_TOP,
 };
 use crate::r_draw::draw_column;
 use crate::r_main::Render;
@@ -128,6 +132,22 @@ pub const ML_TWOSIDED: i32 = 4;
 pub const ML_DONTPEGTOP: i32 = 8;
 pub const ML_DONTPEGBOTTOM: i32 = 16;
 pub const ML_MAPPED: i32 = 256;
+
+// The wall texture actually drawn (r_segs.c:
+// R_StoreWallRange and R_RenderMaskedSegRange read the
+// sidedef's texture through texturetranslation, so an
+// animated texture draws its current frame). -1 (no
+// texture) stays -1; an out-of-range number is returned
+// unchanged.
+fn translate_texture(rdata: &RData, num: i32) -> i32 {
+    if num < 0 {
+        return num;
+    }
+    match rdata.texturetranslation.get(num as usize) {
+        Some(t) => *t,
+        None => num,
+    }
+}
 
 // r_main.h: lightlevel -> light row shift.
 const LIGHTSEGSHIFT: i32 = 4;
@@ -334,6 +354,12 @@ pub fn store_wall_range(doom: &mut Doom, start: i32, stop: i32) {
         side.bottomtexture_num,
         side.midtexture_num,
     );
+    // The drawn textures, through texturetranslation
+    // (see translate_texture above). The peg heights
+    // below keep the untranslated numbers, as C does.
+    let top_tex = translate_texture(&doom.rdata, top_num);
+    let bottom_tex = translate_texture(&doom.rdata, bottom_num);
+    let mid_tex = translate_texture(&doom.rdata, mid_num);
     let front = &doom.level.sectors[geom.front];
     let (ffloor, fceil, ffloorpic, fceilpic, flight) = (
         front.floorheight,
@@ -427,7 +453,7 @@ pub fn store_wall_range(doom: &mut Doom, start: i32, stop: i32) {
         let vh = render.viewheight;
         if back.is_none() {
             // Single sided line.
-            render.midtexture = mid_num;
+            render.midtexture = mid_tex;
             // A single sided line is terminal, so it must
             // mark ends.
             render.markfloor = true;
@@ -505,7 +531,7 @@ pub fn store_wall_range(doom: &mut Doom, start: i32, stop: i32) {
             }
             if worldhigh < worldtop {
                 // Top texture.
-                render.toptexture = top_num;
+                render.toptexture = top_tex;
                 if line_flags & ML_DONTPEGTOP != 0 {
                     // Top of texture at top.
                     render.rw_toptexturemid = worldtop;
@@ -517,7 +543,7 @@ pub fn store_wall_range(doom: &mut Doom, start: i32, stop: i32) {
             }
             if worldlow > worldbottom {
                 // Bottom texture.
-                render.bottomtexture = bottom_num;
+                render.bottomtexture = bottom_tex;
                 if line_flags & ML_DONTPEGBOTTOM != 0 {
                     // Bottom of texture at bottom, top of
                     // texture at top.
@@ -933,7 +959,7 @@ pub fn render_masked_seg_range(doom: &mut Doom, ds: usize, x1: i32, x2: i32) {
         None => return,
     };
     let side = &doom.level.sides[geom.side];
-    let texnum = side.midtexture_num;
+    let texnum = translate_texture(&doom.rdata, side.midtexture_num);
     if texnum < 0 {
         return;
     }

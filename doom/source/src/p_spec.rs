@@ -21,12 +21,14 @@
 //   immediately and the timed revert cannot be stored; the
 //   revert needs a Level button list. update_specials therefore
 //   cannot run button timers. See the report.
-// - Flat/texture animation (P_UpdateSpecials): the translation
-//   tables are Phase 4 renderer state. update_specials advances
-//   only the scrolling-line offsets (special 48); the animation
-//   clock is leveltime itself. The scrolling-line list is not
-//   stored either (no Level field), so update_specials rescans
-//   the lines each tic — same observable effect.
+// - Flat/texture animation (P_UpdateSpecials): the
+//   translation tables live in rdata (Phase 4 renderer
+//   state) and the anim list in rdata.anims, built once
+//   at startup by init_pic_anims (C: P_InitPicAnims,
+//   from P_Init). update_specials cycles them from
+//   leveltime each tic. The scrolling-line list is not
+//   stored either (no Level field), so update_specials
+//   rescans the lines each tic — same observable effect.
 // - Level timer (-TIMER): no timelimit storage exists in Game
 //   or Level, so P_SpawnSpecials skips it.
 // - EV_DoDonut overrun: the vanilla magic values are flat
@@ -70,7 +72,8 @@ use crate::p_map::{change_sector, teleport_move};
 use crate::p_mapdata::Level;
 use crate::p_mobj::{spawn_mobj, MF_MISSILE};
 use crate::p_tick::{add_thinker, Thinker};
-use crate::r_data::texture_height;
+use crate::r_data::{flat_num_for_name, texture_height, texture_num_for_name};
+use crate::r_defs::Anim;
 use crate::tables::{fine_cosine, fine_sine};
 
 // Line flags (doomdata.h).
@@ -2031,16 +2034,35 @@ pub fn spawn_specials(doom: &mut Doom) {
     // initialise. Button list: no Level storage (see header).
 }
 
-// P_UpdateSpecials (p_spec.c): the animation COUNTERS only.
-// Flat/texture translation is Phase 4 (renderer) — the guest
-// has no translation tables, so there is nothing to apply the
-// leveltime-based animation step to; leveltime is the clock.
-// What runs here:
-// - scrolling walls (line special 48): the first side's texture
-//   offset advances one FRACUNIT per tic;
-// - the level timer and the button revert timers have no storage
-//   (see header) and are skipped.
+// P_UpdateSpecials (p_spec.c): animate flats and
+// textures globally, then the scrolling line specials,
+// then the button timers (no storage — see the header
+// note). The animation step is leveltime-based:
+// pic = basepic + ((leveltime/speed + i) % numpics)
+// for i in basepic .. basepic+numpics. update_specials
+// runs before leveltime is incremented (p_ticker), so it
+// reads the current tic's leveltime, as in C.
 pub fn update_specials(doom: &mut Doom) {
+    // Animate flats and textures globally.
+    let leveltime = doom.level.leveltime;
+    let mut a: usize = 0;
+    while a < doom.rdata.anims.len() {
+        let anim = doom.rdata.anims[a];
+        let mut i = anim.basepic;
+        while i < anim.basepic + anim.numpics {
+            let pic = anim.basepic + ((leveltime / anim.speed + i) % anim.numpics);
+            if anim.istexture {
+                if i >= 0 && (i as usize) < doom.rdata.texturetranslation.len() {
+                    doom.rdata.texturetranslation[i as usize] = pic;
+                }
+            } else if i >= 0 && (i as usize) < doom.rdata.flattranslation.len() {
+                doom.rdata.flattranslation[i as usize] = pic;
+            }
+            i = i + 1;
+        }
+        a = a + 1;
+    }
+    // Animate line specials (scrolling walls).
     let mut i: usize = 0;
     while i < doom.level.lines.len() {
         if doom.level.lines[i].special == 48 {
@@ -2052,6 +2074,84 @@ pub fn update_specials(doom: &mut Doom) {
             }
         }
         i = i + 1;
+    }
+}
+
+// Flat/texture animation sequences (p_spec.c animdefs):
+// (istexture, endname, startname, speed in tics) —
+// note the C animdef_t field order is endname THEN
+// startname, so the literals list the higher-numbered
+// frame first ("NUKAGE3", "NUKAGE1"): basepic is the
+// START name's number, picnum the END name's, and the
+// full sequence is all the flats/textures between them,
+// in WAD order. Names are 8-byte NUL-padded, as the WAD
+// directory stores them.
+const ANIMDEFS: [(bool, [u8; 8], [u8; 8], i32); 22] = [
+    (false, *b"NUKAGE3\0", *b"NUKAGE1\0", 8),
+    (false, *b"FWATER4\0", *b"FWATER1\0", 8),
+    (false, *b"SWATER4\0", *b"SWATER1\0", 8),
+    (false, *b"LAVA4\0\0\0", *b"LAVA1\0\0\0", 8),
+    (false, *b"BLOOD3\0\0", *b"BLOOD1\0\0", 8),
+    (false, *b"RROCK08\0", *b"RROCK05\0", 8),
+    (false, *b"SLIME04\0", *b"SLIME01\0", 8),
+    (false, *b"SLIME08\0", *b"SLIME05\0", 8),
+    (false, *b"SLIME12\0", *b"SLIME09\0", 8),
+    (true, *b"BLODGR4\0", *b"BLODGR1\0", 8),
+    (true, *b"SLADRIP3", *b"SLADRIP1", 8),
+    (true, *b"BLODRIP4", *b"BLODRIP1", 8),
+    (true, *b"FIREWALL", *b"FIREWALA", 8),
+    (true, *b"GSTFONT3", *b"GSTFONT1", 8),
+    (true, *b"FIRELAVA", *b"FIRELAV3", 8),
+    (true, *b"FIREMAG3", *b"FIREMAG1", 8),
+    (true, *b"FIREBLU2", *b"FIREBLU1", 8),
+    (true, *b"ROCKRED3", *b"ROCKRED1", 8),
+    (true, *b"BFALL4\0\0", *b"BFALL1\0\0", 8),
+    (true, *b"SFALL4\0\0", *b"SFALL1\0\0", 8),
+    (true, *b"WFALL4\0\0", *b"WFALL1\0\0", 8),
+    (true, *b"DBRAIN4\0", *b"DBRAIN1\0", 8),
+];
+
+// P_InitPicAnims (p_spec.c): build rdata.anims from
+// ANIMDEFS, once at startup (C calls it from P_Init,
+// after R_InitTextures — the guest calls it from
+// Doom::from_wad, after init_render). An entry whose
+// start name is not in the WAD is skipped (a different
+// episode / DOOM II-only anims in DOOM 1); numpics is
+// picnum - basepic + 1, where picnum is the END name's
+// number. A cycle of fewer than 2 frames is skipped:
+// vanilla I_Errors there, and the registered WAD has
+// none, so a short cycle can only mean a bad WAD.
+pub fn init_pic_anims(doom: &mut Doom) {
+    doom.rdata.anims.clear();
+    let mut d: usize = 0;
+    while d < ANIMDEFS.len() {
+        // C animdef_t order: (istexture, endname,
+        // startname, speed).
+        let (istexture, endname, startname, speed) = ANIMDEFS[d];
+        let basepic: i32;
+        let picnum: i32;
+        if istexture {
+            if texture_num_for_name(&doom.rdata, &startname) == -1 {
+                d = d + 1;
+                continue;
+            }
+            picnum = texture_num_for_name(&doom.rdata, &endname);
+            basepic = texture_num_for_name(&doom.rdata, &startname);
+        } else {
+            if flat_num_for_name(&doom.rdata, &doom.wad, &startname) == -1 {
+                d = d + 1;
+                continue;
+            }
+            picnum = flat_num_for_name(&doom.rdata, &doom.wad, &endname);
+            basepic = flat_num_for_name(&doom.rdata, &doom.wad, &startname);
+        }
+        let numpics = picnum - basepic + 1;
+        if numpics < 2 {
+            d = d + 1;
+            continue;
+        }
+        doom.rdata.anims.push(Anim::new(basepic, numpics, speed, istexture));
+        d = d + 1;
     }
 }
 
@@ -3449,5 +3549,121 @@ mod tests {
         update_specials(&mut doom);
         update_specials(&mut doom);
         assert_eq!(doom.level.sides[0].textureoffset, 2 * FRACUNIT);
+    }
+
+    fn name8(s: &str) -> [u8; 8] {
+        let mut out = [0u8; 8];
+        let bytes = s.as_bytes();
+        let mut i: usize = 0;
+        while i < 8 && i < bytes.len() {
+            out[i] = bytes[i];
+            i = i + 1;
+        }
+        out
+    }
+
+    #[test]
+    fn update_specials_animates_flats_and_textures() {
+        let mut doom = match real_doom() {
+            Some(d) => d,
+            None => return,
+        };
+        // P_InitPicAnims at startup built the anim list
+        // from the WAD. The DOOM 1 flat cycles are all
+        // present (NUKAGE 3, FWATER 4, LAVA 4, BLOOD 3
+        // frames, speed 8); the DOOM II-only cycles
+        // (RROCK, SLIME, SWATER) are skipped. A missing
+        // cycle is a failure, not a skip: the WAD is
+        // present in this test, so `None` here means the
+        // table was built wrong.
+        let flat_cycles: [(&str, i32); 4] = [
+            ("NUKAGE1", 3),
+            ("FWATER1", 4),
+            ("LAVA1", 4),
+            ("BLOOD1", 3),
+        ];
+        let mut ci: usize = 0;
+        while ci < flat_cycles.len() {
+            let (first, numpics) = flat_cycles[ci];
+            let n = crate::r_data::flat_num_for_name(&doom.rdata, &doom.wad, &name8(first));
+            assert!(n >= 0);
+            let mut found = false;
+            let mut ai: usize = 0;
+            while ai < doom.rdata.anims.len() {
+                let a = doom.rdata.anims[ai];
+                if !a.istexture && n >= a.basepic && n < a.basepic + a.numpics {
+                    assert_eq!(a.numpics, numpics);
+                    assert_eq!(a.speed, 8);
+                    found = true;
+                }
+                ai = ai + 1;
+            }
+            assert!(found, "missing flat cycle for {}", first);
+            ci = ci + 1;
+        }
+        // The NUKAGE cycle, for the step checks below.
+        let nuk = crate::r_data::flat_num_for_name(
+            &doom.rdata,
+            &doom.wad,
+            &name8("NUKAGE1"),
+        );
+        assert!(nuk >= 0);
+        let mut flat_anim: Option<Anim> = None;
+        let mut ai: usize = 0;
+        while ai < doom.rdata.anims.len() {
+            let a = doom.rdata.anims[ai];
+            if !a.istexture && nuk >= a.basepic && nuk < a.basepic + a.numpics {
+                flat_anim = Some(a);
+            }
+            ai = ai + 1;
+        }
+        let anim = match flat_anim {
+            Some(a) => a,
+            None => panic!("missing NUKAGE flat cycle"),
+        };
+        assert_eq!(anim.numpics, 3);
+        assert_eq!(anim.speed, 8);
+        // The C step, pic = basepic + ((leveltime/speed
+        // + i) % numpics), applied exactly at leveltime
+        // 0, 8 and 16 (one frame per 8 tics).
+        let mut lt: i32 = 0;
+        while lt <= 16 {
+            doom.level.leveltime = lt;
+            update_specials(&mut doom);
+            let mut i = anim.basepic;
+            while i < anim.basepic + anim.numpics {
+                let want = anim.basepic + ((lt / anim.speed + i) % anim.numpics);
+                assert_eq!(doom.rdata.flattranslation[i as usize], want);
+                i = i + 1;
+            }
+            lt = lt + 8;
+        }
+        // And a texture cycle: BLODGR4 -> BLODGR1, 4
+        // frames, speed 8, advancing the same way.
+        let blod = crate::r_data::texture_num_for_name(&doom.rdata, &name8("BLODGR1"));
+        assert!(blod >= 0);
+        let mut tex_anim: Option<Anim> = None;
+        let mut ai: usize = 0;
+        while ai < doom.rdata.anims.len() {
+            let a = doom.rdata.anims[ai];
+            if a.istexture && blod >= a.basepic && blod < a.basepic + a.numpics {
+                tex_anim = Some(a);
+            }
+            ai = ai + 1;
+        }
+        let tanim = match tex_anim {
+            Some(a) => a,
+            None => panic!("missing BLODGR texture cycle"),
+        };
+        assert_eq!(tanim.numpics, 4);
+        assert_eq!(tanim.speed, 8);
+        doom.level.leveltime = 8;
+        update_specials(&mut doom);
+        let mut i = tanim.basepic;
+        while i < tanim.basepic + tanim.numpics {
+            let want = tanim.basepic + ((8 / tanim.speed + i) % tanim.numpics);
+            assert_eq!(doom.rdata.texturetranslation[i as usize], want);
+            i = i + 1;
+        }
     }
 }

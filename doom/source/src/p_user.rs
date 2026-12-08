@@ -379,6 +379,9 @@ pub fn player_think(doom: &mut Doom, player_idx: usize) {
 
     calc_height(doom, player_idx);
 
+    // Gun swing from the fresh bob (P_CalcSwing).
+    crate::p_pspr::calc_swing(doom, player_idx);
+
     let subsector = doom.level.mobjs[mo_idx].subsector;
     if subsector < doom.level.subsectors.len() {
         let sector_idx = doom.level.subsectors[subsector].sector;

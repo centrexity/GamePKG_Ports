@@ -198,6 +198,12 @@ pub struct GamePlayer {
     pub viewheight: Fixed,
     pub deltaviewheight: Fixed,
     pub bob: Fixed,
+    // P_CalcSwing (p_pspr.c) gun-swing offsets, from bob
+    // and leveltime. Vanilla computes them but never
+    // reads them (the weapon bob in A_WeaponReady is
+    // separate); the renderer draws psprite sx/sy.
+    pub swingx: Fixed,
+    pub swingy: Fixed,
     pub health: i32,
     pub armorpoints: i32,
     pub armortype: i32,
@@ -242,6 +248,8 @@ impl GamePlayer {
             viewheight: crate::p_user::VIEWHEIGHT,
             deltaviewheight: 0,
             bob: 0,
+            swingx: 0,
+            swingy: 0,
             health: 100,
             armorpoints: 0,
             armortype: 0,
@@ -1210,15 +1218,17 @@ mod tests {
         // demo_hash hashes only the demo ticcmd bytes, so it
         // must not move when the sim lands (Phase 2 baseline).
         assert_eq!(a.0, 0x050fe17d);
-        // sim_hash is the Phase 3 baseline: it pins the live
-        // sim state at the end of DEMO1 (the demo player dies
-        // at tic 533, reborns, and dies again before the end).
-        assert_eq!(a.2, 0xabee76ae);
+        // sim_hash is the sim-remediation baseline: it pins
+        // the live sim state at the end of DEMO1 (the demo
+        // player dies at tic 626, reborns at 629, and dies
+        // again before the end).
+        assert_eq!(a.2, 0x3b0b7062);
     }
 
     // The --play script from doom-dev, driven through Doom
     // directly. Same segments, same idle/settle tic pattern
-    // as main.rs. Pins the Phase 3 scripted-play end state.
+    // as main.rs. Pins the sim-remediation scripted-play
+    // end state.
     #[test]
     fn scripted_play_e1m1() {
         fn play_keys(token: &str) -> Option<u8> {
@@ -1311,14 +1321,15 @@ mod tests {
             }
             None => (0, 0),
         };
-        // Measured end state (doom-play-final.log): the player
-        // moved from (1056,-3616) to (1979,-2562), picked up
-        // the armor bonus, opened the courtyard door, fired 16
-        // shots, killed one trooper, and took one hit (95 hp,
-        // the 1 armor point absorbed part of it).
+        // Measured end state (sim-remediation pass): the
+        // player moved from (1056,-3616) to (1969,-2558),
+        // picked up the armor bonus, opened the courtyard
+        // door, fired 16 shots, killed one trooper, and
+        // took one hit (95 hp, the 1 armor point absorbed
+        // part of it).
         assert_eq!(doom.level.leveltime, 742);
-        assert_eq!(x, 1979);
-        assert_eq!(y, -2562);
+        assert_eq!(x, 1969);
+        assert_eq!(y, -2558);
         assert_eq!(p.health, 95);
         assert_eq!(p.armorpoints, 0);
         assert_eq!(p.ammo[0], 34);
@@ -1326,7 +1337,7 @@ mod tests {
         assert_eq!(doom.level.totalkills, 6);
         assert_eq!(p.itemcount, 1);
         assert_eq!(doom.level.totalitems, 37);
-        assert_eq!(doom.sim_hash(), 0x70906d29);
+        assert_eq!(doom.sim_hash(), 0x04a96cb2);
     }
 
     #[test]

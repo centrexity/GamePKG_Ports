@@ -16,10 +16,23 @@
 // to the player): it aims from `mobjs[idx].target`, the
 // originator, exactly like the C code.
 //
-// `P_CalcSwing` / the `swingx` / `swingy` globals are not
-// reproduced: nothing in the simulation reads them (the
-// renderer is Phase 4), and `A_WeaponReady` computes the
-// bob directly from `player.bob` as the C code does.
+// `P_CalcSwing` is reproduced below (calc_swing): the
+// gun-swing offsets from the player's bob, at the
+// FINEANGLES/70 rate. Note this is NOT the weapon bob in
+// A_WeaponReady — that uses 128*leveltime with
+// finecosine / finesine directly, exactly as the C
+// A_WeaponReady does (the Phase 4 D2 note conflated the
+// two, and the old a_weapon_ready also passed the fine
+// angle to the full-angle fine_sine / fine_cosine
+// helpers, so it always read table index 0 and the bob
+// was constant — fixed with the tables indexed directly
+// below). Vanilla never calls P_CalcSwing anywhere in
+// the reference tree (swingx / swingy appear only in the
+// p_maputl.c intercepts-overrun table), so the values
+// are computed in player_think for completeness and are
+// not read by the sim or the renderer; the weapon sprite
+// position comes from the psprite sx/sy that
+// A_WeaponReady sets.
 
 use crate::d_iwad::GameMode;
 use crate::doom::Doom;
@@ -33,9 +46,7 @@ use crate::p_enemy::noise_alert;
 use crate::p_inter::damage_mobj;
 use crate::p_map::{aim_line_attack, line_attack};
 use crate::p_mobj::{run_action, set_mobj_state, spawn_mobj, spawn_player_missile, MF_JUSTATTACKED};
-use crate::tables::{
-    fine_cosine, fine_sine, Angle, ANG90, ANG180, FINEANGLES, FINEMASK,
-};
+use crate::tables::{ANG90, ANG180, FINEANGLES, FINECOSINE, FINEMASK, FINESINE};
 
 pub const PS_WEAPON: usize = 0;
 pub const PS_FLASH: usize = 1;
@@ -91,6 +102,34 @@ fn player_of(doom: &Doom, idx: usize) -> Option<usize> {
     }
 }
 
+
+// P_CalcSwing (p_pspr.c): the gun-swing offsets from
+// the player's bob.
+//   swing = player->bob;
+//   angle = (FINEANGLES/70*leveltime)&FINEMASK;
+//   swingx = FixedMul(swing, finesine[angle]);
+//   angle = (FINEANGLES/70*leveltime+FINEANGLES/2)&FINEMASK;
+//   swingy = -FixedMul(swingx, finesine[angle]);
+// FINEANGLES/70 is 117 (integer division) and
+// FINEANGLES/2 is 4096, so the angles are
+// (117*leveltime)&8191 and (117*leveltime+4096)&8191.
+// Stored on the player (the C globals swingx / swingy).
+// Pure function of bob and leveltime; called from
+// player_think after P_CalcHeight.
+pub fn calc_swing(doom: &mut Doom, player_idx: usize) {
+    let swing = doom.game.players[player_idx].bob;
+    let leveltime = doom.level.leveltime;
+    let rate = (FINEANGLES / 70) as i32;
+    let angle = ((rate.wrapping_mul(leveltime)) & (FINEMASK as i32)) as usize;
+    let swingx = fixed_mul(swing, FINESINE[angle]);
+    let angle2 = ((rate
+        .wrapping_mul(leveltime)
+        .wrapping_add((FINEANGLES / 2) as i32))
+        & (FINEMASK as i32)) as usize;
+    let swingy = fixed_mul(swingx, FINESINE[angle2]).wrapping_neg();
+    doom.game.players[player_idx].swingx = swingx;
+    doom.game.players[player_idx].swingy = swingy;
+}
 
 // P_BringUpWeapon: start bringing the pending weapon up
 // from the bottom of the screen.
@@ -371,12 +410,24 @@ pub fn a_weapon_ready(doom: &mut Doom, idx: usize) {
         doom.game.players[player_idx].attackdown = false;
     }
     // Bob the weapon based on movement speed.
+    // (C: angle = (128*leveltime)&FINEMASK;
+    // psp->sx = FRACUNIT + FixedMul(bob, finecosine[angle]);
+    // angle &= FINEANGLES/2-1;
+    // psp->sy = WEAPONTOP + FixedMul(bob, finesine[angle]).)
+    // The tables are indexed directly with the fine angle,
+    // as calc_height and p_map do: the fine_sine /
+    // fine_cosine helpers take a FULL angle and shift it
+    // right by 19, so the old code — which passed the fine
+    // angle to the helpers — always read index 0 and the
+    // bob was constant (sx = FRACUNIT + bob, sy ~ WEAPONTOP)
+    // instead of swinging. That was the D2 weapon-box
+    // mismatch, not the P_CalcSwing rate.
     let bob = doom.game.players[player_idx].bob;
     let leveltime = doom.level.leveltime;
-    let angle: Angle = (128i32.wrapping_mul(leveltime) as u32) & (FINEMASK as u32);
-    let sx = FRACUNIT + fixed_mul(bob, fine_cosine(angle));
-    let angle2 = angle & ((FINEANGLES / 2 - 1) as u32);
-    let sy = WEAPONTOP + fixed_mul(bob, fine_sine(angle2));
+    let angle = ((128i32.wrapping_mul(leveltime)) & (FINEMASK as i32)) as usize;
+    let sx = FRACUNIT + fixed_mul(bob, FINECOSINE[angle]);
+    let angle2 = angle & ((FINEANGLES / 2 - 1) as usize);
+    let sy = WEAPONTOP + fixed_mul(bob, FINESINE[angle2]);
     doom.game.players[player_idx].psprites[PS_WEAPON].sx = sx;
     doom.game.players[player_idx].psprites[PS_WEAPON].sy = sy;
 }
@@ -865,5 +916,52 @@ mod tests {
         assert_eq!(doom.game.players[0].ammo[AmmoType::Clip as usize], 49);
         assert!(doom.game.players[0].psprites[PS_FLASH].state == StateNum::Pistolflash);
         assert!(doom.level.mobjs[mo_idx].state == StateNum::PlayAtk2);
+    }
+
+    #[test]
+    fn calc_swing_matches_vanilla_formula() {
+        let mut doom = match real_doom() {
+            Some(d) => d,
+            None => return,
+        };
+        let _ = make_player(&mut doom);
+        // P_CalcSwing (p_pspr.c): swing = bob; angle =
+        // (117*leveltime)&8191; swingx = FixedMul(swing,
+        // finesine[angle]); swingy = -FixedMul(swingx,
+        // finesine[(117*leveltime+4096)&8191]). Check
+        // several (bob, leveltime) pairs against the
+        // formula computed independently here.
+        let bobs: [Fixed; 3] = [0, FRACUNIT, 8 * FRACUNIT];
+        let times: [i32; 4] = [0, 1, 35, 100];
+        let mut bi: usize = 0;
+        while bi < bobs.len() {
+            let mut ti: usize = 0;
+            while ti < times.len() {
+                doom.game.players[0].bob = bobs[bi];
+                doom.level.leveltime = times[ti];
+                calc_swing(&mut doom, 0);
+                let rate = 117i32;
+                let a1 = ((rate.wrapping_mul(times[ti])) & 8191) as usize;
+                let want_x = fixed_mul(bobs[bi], FINESINE[a1]);
+                let a2 = ((rate.wrapping_mul(times[ti]).wrapping_add(4096)) & 8191) as usize;
+                let want_y = fixed_mul(want_x, FINESINE[a2]).wrapping_neg();
+                assert_eq!(doom.game.players[0].swingx, want_x);
+                assert_eq!(doom.game.players[0].swingy, want_y);
+                ti = ti + 1;
+            }
+            bi = bi + 1;
+        }
+        // And the rate really is 117, not the 128 of
+        // A_WeaponReady: at leveltime 35 the swing angle
+        // is 117*35 = 4095, where finesine is near zero
+        // (just short of 180 degrees), while 128*35 =
+        // 4480 is past 180 degrees with a large negative
+        // sine — so the two formulas give different
+        // swingx values.
+        doom.game.players[0].bob = 8 * FRACUNIT;
+        doom.level.leveltime = 35;
+        calc_swing(&mut doom, 0);
+        let wrong = fixed_mul(8 * FRACUNIT, FINESINE[(128 * 35) & 8191]);
+        assert_ne!(doom.game.players[0].swingx, wrong);
     }
 }

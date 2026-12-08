@@ -99,6 +99,11 @@ impl Doom {
         // the 320x168 view size. The WAD is open and the
         // palette / colormap are loaded above.
         crate::r_main::init_render(&mut doom);
+        // P_Init (p_setup.c): the flat/texture animation
+        // list, built from the WAD once at startup (after
+        // R_InitTextures — init_render above filled the
+        // texture/flat tables init_pic_anims looks up).
+        crate::p_spec::init_pic_anims(&mut doom);
         Ok(doom)
     }
 
