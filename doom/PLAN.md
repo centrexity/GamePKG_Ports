@@ -477,12 +477,13 @@ are the `GameState` cell and `const` tables.
   `49585b58`, DEMO2 `7212c867`, DEMO3 `e4bc2184`.
   Title `d42d8d33` throughout.
   Sounds (pistol/barexp/sgcock, intermission/victory/bunny
-  music, idmus mixer) are still Phase 5 sound work; cheats
-  are disabled during demo playback (documented deviation, to
-  keep demos deterministic). A live E1M1-exit intermission
-  demo was not achieved (blind scripted navigation never found
-  the exit switch); the wi_stuff tests cover the full
-  StatCount→ShowNextLoc→NoState→WorldDone advance to E1M2.
+  music, idmus mixer) were wired in the Phase 6 gaps pass
+  (see below); cheats are disabled during demo playback
+  (documented deviation, to keep demos deterministic). A
+  live E1M1-exit intermission demo was not achieved (blind
+  scripted navigation never found the exit switch); the
+  wi_stuff tests cover the full StatCount→ShowNextLoc→
+  NoState→WorldDone advance to E1M2.
   Merge note: landing parts A+B together overflowed the
   8 MB test stack in the save/load round-trip test (it
   holds two Dooms plus a third under construction). Root
@@ -496,6 +497,72 @@ are the `GameState` cell and `const` tables.
   twice byte-identical), frame times vs the 10 ms standard,
   optimisation. Out of scope: multiplayer / netgame (`d_net`),
   extra WAD/mod loading, DeHackEd.
+- **Phase 6 gaps pass (branch `doom-phase6-gaps`).** The
+  remaining small gaps, closed or recorded:
+  1. NUKAGE edge column — NOT a port bug. The 5 px at
+     E1M5 idle t10 (and the same column at t24/t100) are
+     spectre fuzz pixels; the Rust and C fuzz draws were
+     each reproduced exactly by simulation from their
+     start phases (Rust 24 / C 2 at t24, Rust 0 / C 28 at
+     t10). The phase differs only because the C harness's
+     29 ms step skips rendering gametics 2–5 (2 tics per
+     Tick), desyncing the global fuzzpos by 72 px (4
+     renders × 18). Visplanes, sprites, drawsegs/clips
+     and all 257 mobjs are byte-identical; the Rust
+     render-every-tic behaviour matches real vanilla.
+     No code change. The same investigation found the
+     wipe consumed 160 M_Random calls vs vanilla's 320
+     (f_wipe.rs now fills all 320 widths) — that fixed
+     the STBAR face at t24/t100 (was 73 px off, now
+     exact). Attract final framehash moved 70af2b25 →
+     28d7f540 (face only, toward vanilla); every other
+     hash unchanged.
+  2. Button revert timer — FIXED. Level.buttons holds
+     the 16 button_t slots; change_switch_texture starts
+     one on a use_again swap and update_specials counts
+     it down, restoring the original texture after 35
+     tics with the switch sound. No baseline move.
+  3. Secret-sector HUD message — FIXED (removed).
+     Vanilla sets no message; the secret is still
+     counted and the special cleared. No baseline move
+     (the DEMO1 message had expired by its final frame).
+  4. BT_WEAPONMASK — already correct. Upstream uses the
+     mask exactly once, in P_PlayerThink (p_user.c:281);
+     p_pspr works with pending/readyweapon. No change.
+  5. Game::new() default skill Baby — already correct.
+     C's gameskill global is zero-initialised (sk_baby)
+     and the value is overwritten by init_new /
+     do_play_demo / the load path before any level runs.
+     No change.
+  6. p_map point_to_angle2 copy — FIXED (reconciled
+     onto r_bsp::point_to_angle2). A differential test
+     proved the copy equal on 172 cases including the
+     i32 edges before removal. No baseline move.
+  7. raiseToTexture — EXERCISED. DEMO2 never reaches
+     E2M2's special-30 line (player x peaks at 1677;
+     the line is at x 2048–2240), so a test triggers it
+     on the real E2M2 map: sectors 154–156 rise from
+     floor 24 to 24 + 72 = 96 (COMPTALL, the shortest
+     bottom texture, from TEXTURE1).
+  8. Remaining sound — FIXED (all small items). The
+     intermission tally sounds (pistol ticks, barexp
+     section-ends, sgcock), mus_inter / mus_dm2int at
+     bcnt == 1, mus_victor / mus_read_m at F_StartFinale,
+     mus_bunny at the episode-3 text→artscreen
+     transition, and the idmus mixer (S_ChangeMusic,
+     looping, both formulas including the v1.9 bug).
+     Barexp deathsounds were already covered by
+     A_Scream. Audio verified: demo1 renders 2,345,142
+     frames, 307 SFX started, music e1m5 / 439 notes.
+     No sim-hash move (sound picks never touch
+     P_Random). Known deviation: on this v1.9 WAD a
+     valid idmus selection asks for a DOOM II track
+     whose lump is absent, so the guest stops the music
+     instead of crashing the way vanilla's
+     W_GetNumForName would. Tests: 272 passing.
+  Still open (not in this pass): the t211 ledge-drop
+  sim split; the melt-wipe M_Random fix above is the
+  only face-related change and it is verified.
 
 ## Verification bar (same as TM2/Blast)
 

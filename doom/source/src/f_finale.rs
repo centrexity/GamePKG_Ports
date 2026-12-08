@@ -14,6 +14,7 @@ use crate::g_game::{GameAction, GameState};
 use crate::hu_stuff;
 use crate::info::{MobjType, StateNum, MOBJINFO, STATES};
 use crate::p_pspr::FF_FRAMEMASK;
+use crate::sounds::MusicId;
 use crate::v_video;
 
 pub const TEXTSPEED: i32 = 3;
@@ -250,8 +251,15 @@ impl Finale {
 impl Doom {
     // F_StartFinale (f_finale.c): pick the text screen for
     // this episode/map (Chex Quest: level 5), set the
-    // finale state.
+    // finale state. The victory music starts here too
+    // (mus_victor for Doom 1, mus_read_m for commercial),
+    // looping — the same S_ChangeMusic call as vanilla.
     pub fn start_finale(&mut self) {
+        if self.identity.mode == GameMode::Commercial {
+            self.s_change_music(MusicId::ReadM, true);
+        } else {
+            self.s_change_music(MusicId::Victor, true);
+        }
         let commercial = self.identity.mode == GameMode::Commercial;
         let (text, flat): (&'static str, &'static str) = if commercial {
             match self.game.map {
@@ -424,7 +432,11 @@ impl Doom {
             self.finale.count = 0;
             self.finale.stage = FinaleStage::ArtScreen;
             self.game.wipe_state = None;
-            // Episode 3 plays mus_bunny here (phase 5 sound).
+            // Episode 3 plays mus_bunny here (S_StartMusic,
+            // i.e. not looping — the same call as vanilla).
+            if self.game.episode == 3 {
+                self.s_start_music(MusicId::Bunny);
+            }
         }
     }
 
@@ -673,6 +685,45 @@ mod tests {
         assert_eq!(doom.finale.stage, FinaleStage::Text);
         assert_eq!(doom.finale.text, E1TEXT);
         assert_eq!(doom.finale.flat, "FLOOR4_8");
+    }
+
+    #[test]
+    fn finale_starts_victory_music() {
+        // Gap 8: F_StartFinale starts mus_victor for
+        // Doom 1 (mus_read_m for commercial).
+        let mut doom = match real_doom() {
+            Some(d) => d,
+            None => return,
+        };
+        doom.init_new(crate::d_iwad::Skill::Medium, 1, 1);
+        doom.game.episode = 1;
+        doom.game.map = 8;
+        doom.do_victory();
+        assert!(doom.sound.music_id == MusicId::Victor);
+        assert!(doom.sound.music_has_song);
+    }
+
+    #[test]
+    fn finale_episode_three_plays_bunny_music() {
+        // Gap 8: when the episode-3 text finishes, the
+        // art screen starts with mus_bunny.
+        let mut doom = match real_doom() {
+            Some(d) => d,
+            None => return,
+        };
+        doom.init_new(crate::d_iwad::Skill::Medium, 1, 1);
+        doom.game.episode = 3;
+        doom.game.map = 8;
+        doom.do_victory();
+        assert!(doom.sound.music_id == MusicId::Victor);
+        // Run the text out: past len*TEXTSPEED+TEXTWAIT.
+        let mut t = 0;
+        while doom.finale.stage == FinaleStage::Text && t < 10000 {
+            doom.f_ticker();
+            t = t + 1;
+        }
+        assert_eq!(doom.finale.stage, FinaleStage::ArtScreen);
+        assert!(doom.sound.music_id == MusicId::Bunny);
     }
 
     #[test]

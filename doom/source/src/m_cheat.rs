@@ -20,14 +20,19 @@
 // (a deviation: vanilla would let a typed cheat desync
 // the demo; the guest keeps demos deterministic).
 //
-// Music changes (idmus) only set the message — there is
-// no music mixer yet (phase 5 sound work).
+// Music changes (idmus) change the music via the
+// mixer (S_ChangeMusic, looping) when the selection is
+// valid, and set the message either way — the same as
+// ST_Responder in vanilla. Doom 1 v1.9 bug fixed in
+// Ultimate: the commercial formula is used when gamemode
+// is commercial or the version is pre-Ultimate.
 
 use crate::d_iwad::{GameMode, GameVersion, Skill};
 use crate::doom::Doom;
 use crate::g_game::GameState;
 use crate::info::{PowerType, WeaponType};
 use crate::p_user::{CF_GODMODE, CF_NOCLIP};
+use crate::sounds::MusicId;
 
 // cht_CheckCheat state (m_cheat.h cheatseq_t).
 pub struct CheatSeq {
@@ -226,10 +231,12 @@ impl Doom {
                 }
                 self.set_player_message(cp, "Very Happy Ammo Added");
             }
-            // 'mus' music change (message only; no mixer
-            // yet). Doom 1 v1.9 bug fixed in Ultimate: the
-            // commercial formula is used when gamemode is
-            // commercial or the version is pre-Ultimate.
+            // 'mus' music change (S_ChangeMusic, looping,
+            // when the selection is valid). Doom 1 v1.9 bug
+            // fixed in Ultimate: the commercial formula is
+            // used when gamemode is commercial or the
+            // version is pre-Ultimate. mus_runnin is
+            // MusicId 33, mus_e1m1 is MusicId 1.
             else if self.cheats.mus.check(ch) {
                 let buf = self.cheats.mus.parameter_buf;
                 let commercial = self.identity.mode == GameMode::Commercial
@@ -239,6 +246,10 @@ impl Doom {
                     if num > 35 {
                         self.set_player_message(cp, "IMPOSSIBLE SELECTION");
                     } else {
+                        self.s_change_music(
+                            MusicId::from_usize((33 + num - 1) as usize),
+                            true,
+                        );
                         self.set_player_message(cp, "Music Change");
                     }
                 } else {
@@ -246,6 +257,7 @@ impl Doom {
                     if num > 31 {
                         self.set_player_message(cp, "IMPOSSIBLE SELECTION");
                     } else {
+                        self.s_change_music(MusicId::from_usize((1 + num) as usize), true);
                         self.set_player_message(cp, "Music Change");
                     }
                 }
@@ -399,6 +411,54 @@ mod tests {
             let _ = m.check(b);
         }
         assert_eq!(m.parameter_buf, [b'1', b'1']);
+    }
+
+    #[test]
+    fn idmus_changes_music() {
+        // Gap 8: idmus + 2 digits changes the music
+        // (S_ChangeMusic, looping) when the selection is
+        // valid; an invalid selection only sets the
+        // message. This WAD is registered v1.9, so the
+        // v1.9 bug applies: the commercial formula is
+        // used (version < ExeUltimate), and idmus12 asks
+        // for DOOM II track 12 (Theda2) — whose lump is
+        // not in this WAD, so the guest stops the music
+        // instead of crashing the package the way
+        // vanilla's W_GetNumForName would. With the
+        // version set to Ultimate, the Doom 1 formula
+        // applies and idmus12 is E1M2, which does exist.
+        let mut doom = match real_doom() {
+            Some(d) => d,
+            None => return,
+        };
+        doom.init_new(crate::d_iwad::Skill::Medium, 1, 1);
+        doom.do_load_level();
+        assert!(doom.sound.music_id == MusicId::E1m1);
+        // v1.9 path: valid selection, missing lump.
+        type_cheat(&mut doom, "idmus12");
+        assert!(!doom.sound.music_has_song);
+        assert_eq!(
+            doom.game.players[0].message_len,
+            "Music Change".len()
+        );
+        // Ultimate path: the Doom 1 formula, E1M2.
+        doom.identity.version = GameVersion::ExeUltimate;
+        type_cheat(&mut doom, "idmus12");
+        assert!(doom.sound.music_id == MusicId::E1m2);
+        assert!(doom.sound.music_has_song);
+        assert_eq!(
+            doom.game.players[0].message_len,
+            "Music Change".len()
+        );
+        // idmus99 is out of range for Doom 1 (num 80 >
+        // 31): the music stays and the message is the
+        // impossible-selection one.
+        type_cheat(&mut doom, "idmus99");
+        assert!(doom.sound.music_id == MusicId::E1m2);
+        assert_eq!(
+            doom.game.players[0].message_len,
+            "IMPOSSIBLE SELECTION".len()
+        );
     }
 
     #[test]

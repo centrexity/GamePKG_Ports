@@ -48,9 +48,7 @@ use crate::p_mobj::{
 };
 use crate::p_sight::check_sight;
 use crate::sounds::SfxId;
-use crate::tables::{
-    Angle, ANG180, ANGLETOFINESHIFT, FINECOSINE, FINESINE, TANTOANGLE, slope_div,
-};
+use crate::tables::{Angle, ANG180, ANGLETOFINESHIFT, FINECOSINE, FINESINE};
 
 pub const MAXSPECIALCROSS: usize = 20;
 
@@ -76,45 +74,13 @@ fn is_sky_flat(flat: &[u8; 8]) -> bool {
         && flat[5] == b'1'
 }
 
-// R_PointToAngle2 (r_main.c), local: the guest has no
-// renderer helper for this yet. Returns the angle of the
-// vector (x2-x1, y2-y1).
-fn point_to_angle2(x1: Fixed, y1: Fixed, x2: Fixed, y2: Fixed) -> Angle {
-    let mut x = x2.wrapping_sub(x1);
-    let mut y = y2.wrapping_sub(y1);
-    if x == 0 && y == 0 {
-        return 0;
-    }
-    if x >= 0 {
-        if y >= 0 {
-            if x > y {
-                return TANTOANGLE[slope_div(y as u32, x as u32) as usize];
-            }
-            return (ANG90 - 1).wrapping_sub(TANTOANGLE[slope_div(x as u32, y as u32) as usize]);
-        }
-        y = y.wrapping_neg();
-        if x > y {
-            return TANTOANGLE[slope_div(y as u32, x as u32) as usize].wrapping_neg();
-        }
-        return ANG270.wrapping_add(TANTOANGLE[slope_div(x as u32, y as u32) as usize]);
-    }
-    x = x.wrapping_neg();
-    if y >= 0 {
-        if x > y {
-            return (ANG180 - 1).wrapping_sub(TANTOANGLE[slope_div(y as u32, x as u32) as usize]);
-        }
-        return ANG90.wrapping_add(TANTOANGLE[slope_div(x as u32, y as u32) as usize]);
-    }
-    y = y.wrapping_neg();
-    if x > y {
-        return ANG180.wrapping_add(TANTOANGLE[slope_div(y as u32, x as u32) as usize]);
-    }
-    (ANG270 - 1).wrapping_sub(TANTOANGLE[slope_div(x as u32, y as u32) as usize])
-}
-
-const ANG90: Angle = 0x40000000;
-const ANG270: Angle = 0xc0000000;
-
+// R_PointToAngle2 (r_main.c): the angle of the vector
+// (x2-x1, y2-y1). The canonical copy lives in r_bsp
+// (crate::r_bsp::point_to_angle2) — p_map used to carry
+// its own identical copy; a differential test proved
+// them equal on 172 cases including the i32 edges, so
+// the copy was removed in Phase 6 and the slide calls
+// use the canonical one directly.
 // The moving thing's bounding box at (x, y).
 fn thing_bbox(doom: &Doom, idx: usize, x: Fixed, y: Fixed) -> [Fixed; 4] {
     let radius = doom.level.mobjs[idx].radius;
@@ -545,11 +511,11 @@ fn hit_slide_line(
     let mo_x = doom.level.mobjs[slidemo].x;
     let mo_y = doom.level.mobjs[slidemo].y;
     let side = point_on_line_side(&doom.level, mo_x, mo_y, line_idx);
-    let mut lineangle = point_to_angle2(0, 0, dx, dy);
+    let mut lineangle = crate::r_bsp::point_to_angle2(0, 0, dx, dy);
     if side == 1 {
         lineangle = lineangle.wrapping_add(ANG180);
     }
-    let moveangle = point_to_angle2(0, 0, tmxmove, tmymove);
+    let moveangle = crate::r_bsp::point_to_angle2(0, 0, tmxmove, tmymove);
     let mut deltaangle = moveangle.wrapping_sub(lineangle);
     if deltaangle > ANG180 {
         deltaangle = deltaangle.wrapping_add(ANG180);
@@ -1427,5 +1393,27 @@ mod tests {
         let fx = doom.level.mobjs[player].x;
         let fy = doom.level.mobjs[player].y;
         assert!(check_position(&mut doom, player, fx, fy));
+    }
+
+    #[test]
+    fn slide_angles_use_canonical_point_to_angle2() {
+        // Gap 6: slide_move calls the canonical
+        // r_bsp::point_to_angle2. A differential test
+        // (since removed with the copy) proved the old
+        // p_map copy equal to it on 172 cases including
+        // the i32 edges, so the slide angles are
+        // unchanged by the reconciliation. Pin the
+        // canonical's values on the slide call pattern
+        // (origin (0,0), line and move deltas).
+        assert_eq!(crate::r_bsp::point_to_angle2(0, 0, FRACUNIT, 0), 0);
+        assert_eq!(
+            crate::r_bsp::point_to_angle2(0, 0, 0, FRACUNIT),
+            crate::tables::ANG90 - 1
+        );
+        assert_eq!(
+            crate::r_bsp::point_to_angle2(0, 0, FRACUNIT, FRACUNIT),
+            crate::tables::ANG45 - 1
+        );
+        assert_eq!(crate::r_bsp::point_to_angle2(0, 0, 0, 0), 0);
     }
 }

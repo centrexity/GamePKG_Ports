@@ -13,7 +13,10 @@
 // The melt (wipe_initMelt / wipe_doMelt): 160 columns
 // (two screen pixels each). y[0] = -(M_Random()%16);
 // y[i] = y[i-1] + (M_Random()%3)-1, clamped to <= 0,
-// with -16 pinned to -15. Each step, a column with y<0
+// with -16 pinned to -15. C's init fills y[] over the
+// full 320 width (320 M_Random calls) though only 160
+// columns are used — wipe_begin matches that count so
+// the M_Random stream stays in sync with vanilla. Each step, a column with y<0
 // waits (y++); a column with y<200 reveals dy rows of
 // the new screen (dy = y+1 while y<16, else 8) and the
 // rest stays the old screen. M_Random only — the wipe
@@ -45,21 +48,33 @@ impl Wipe {
 impl Doom {
     // wipe_initMelt (f_wipe.c): capture the current frame
     // as the start screen and initialise the column
-    // positions from M_Random.
+    // positions from M_Random. C fills y[] over the full
+    // screen width (320) even though wipe_doMelt only
+    // uses the first 160 columns (width/2) — so it
+    // consumes 320 M_Random calls per wipe. The guest
+    // must consume the same count or the M_Random stream
+    // (status-bar face picks, which read it every tic)
+    // drifts from vanilla. Keep a running previous value
+    // past the stored columns; the melt visuals are
+    // unchanged (columns 0..159 get the same y values).
     pub fn wipe_begin(&mut self) {
         self.wipe.start.clear();
         self.wipe.start.extend_from_slice(&self.video.frame);
         self.wipe.y[0] = -((self.random.next() % 16) as i32);
+        let mut prev = self.wipe.y[0];
         let mut i: usize = 1;
-        while i < WIPE_COLS {
+        while i < 320 {
             let r = (self.random.next() % 3) as i32 - 1;
-            let mut y = self.wipe.y[i - 1] + r;
+            let mut y = prev + r;
             if y > 0 {
                 y = 0;
             } else if y == -16 {
                 y = -15;
             }
-            self.wipe.y[i] = y;
+            if i < WIPE_COLS {
+                self.wipe.y[i] = y;
+            }
+            prev = y;
             i = i + 1;
         }
         self.wipe.active = true;
@@ -186,5 +201,25 @@ mod tests {
         };
         doom.wipe_begin();
         assert!(doom.wipe.y.iter().all(|&y| y <= 0 && y >= -15));
+    }
+
+    #[test]
+    fn wipe_begin_consumes_320_m_random_calls() {
+        // C's wipe_initMelt fills y[] over the full 320
+        // width (1 + 319 M_Random calls) though only the
+        // first 160 columns are used by wipe_doMelt. The
+        // guest must consume the same count or the
+        // M_Random stream drifts from vanilla (the
+        // status-bar face picks a random direction from
+        // it every 17 tics — the E1M5 idle t24 face was
+        // wrong with 160 calls and matches with 320).
+        let mut doom = match real_doom() {
+            Some(d) => d,
+            None => return,
+        };
+        let before = doom.random.index;
+        doom.wipe_begin();
+        let consumed = (doom.random.index + 256 - before) % 256;
+        assert_eq!(consumed, 320 % 256);
     }
 }
