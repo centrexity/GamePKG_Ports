@@ -21,7 +21,10 @@ use crate::d_iwad::{
     vanilla_version_code, GameMode, GameVersion, Skill, DOOM_191_VERSION,
 };
 use crate::doom::Doom;
+use crate::fixed::Fixed;
+use crate::info::WeaponType;
 use crate::input;
+use crate::p_pspr::Psprite;
 
 // One 35 Hz tic is 1/35 of a second; TICRATE is 35.
 pub const TICRATE: i32 = 35;
@@ -179,24 +182,91 @@ impl TicCmd {
     }
 }
 
-// Player state, phase-2 subset (d_player.h player_t). The
-// message is the HUD message slot (a fixed buffer + length;
-// the C code holds a char*). The mobj, health, ammo, weapons
-// and powers arrive with the play simulation in phase 3.
+// Player state, phase-3 full (d_player.h player_t).
+// The mobj, health, ammo, weapons and powers live here;
+// the message is the HUD message slot (a fixed buffer +
+// length; the C code holds a char*).
 pub struct GamePlayer {
     pub cmd: TicCmd,
     pub state: PlayerState,
     pub message: [u8; 128],
     pub message_len: usize,
+    pub mo: Option<usize>,
+    pub viewz: Fixed,
+    pub viewheight: Fixed,
+    pub deltaviewheight: Fixed,
+    pub bob: Fixed,
+    pub health: i32,
+    pub armorpoints: i32,
+    pub armortype: i32,
+    pub powers: [i32; 6],
+    pub cards: [bool; 6],
+    pub backpack: bool,
+    pub frags: [i32; 4],
+    pub readyweapon: WeaponType,
+    pub pendingweapon: WeaponType,
+    pub weaponowned: [bool; 9],
+    pub ammo: [i32; 4],
+    pub maxammo: [i32; 4],
+    pub attackdown: bool,
+    pub usedown: bool,
+    pub cheats: i32,
+    pub refire: i32,
+    pub killcount: i32,
+    pub itemcount: i32,
+    pub secretcount: i32,
+    pub damagecount: i32,
+    pub bonuscount: i32,
+    pub attacker: Option<usize>,
+    pub extralight: i32,
+    pub fixedcolormap: i32,
+    pub colormap: i32,
+    pub psprites: [Psprite; 2],
+    pub didsecret: bool,
 }
 
 impl GamePlayer {
     pub fn new() -> GamePlayer {
+        let mut weaponowned = [false; 9];
+        weaponowned[WeaponType::Fist.as_usize()] = true;
+        weaponowned[WeaponType::Pistol.as_usize()] = true;
         GamePlayer {
             cmd: TicCmd::new(),
             state: PlayerState::Live,
             message: [0u8; 128],
             message_len: 0,
+            mo: None,
+            viewz: 0,
+            viewheight: crate::p_user::VIEWHEIGHT,
+            deltaviewheight: 0,
+            bob: 0,
+            health: 100,
+            armorpoints: 0,
+            armortype: 0,
+            powers: [0; 6],
+            cards: [false; 6],
+            backpack: false,
+            frags: [0; 4],
+            readyweapon: WeaponType::Pistol,
+            pendingweapon: WeaponType::NoChange,
+            weaponowned: weaponowned,
+            ammo: [50, 0, 0, 0],
+            maxammo: crate::p_inter::MAXAMMO,
+            attackdown: false,
+            usedown: false,
+            cheats: 0,
+            refire: 0,
+            killcount: 0,
+            itemcount: 0,
+            secretcount: 0,
+            damagecount: 0,
+            bonuscount: 0,
+            attacker: None,
+            extralight: 0,
+            fixedcolormap: 0,
+            colormap: 0,
+            psprites: [crate::p_pspr::Psprite::new(), crate::p_pspr::Psprite::new()],
+            didsecret: false,
         }
     }
 }
@@ -210,6 +280,7 @@ pub struct Game {
     pub skill: Skill,
     pub episode: i32,
     pub map: i32,
+    pub secretexit: bool,
     pub players: [GamePlayer; 4],
     pub player_in_game: [bool; 4],
     pub console_player: usize,
@@ -266,6 +337,7 @@ impl Game {
             skill: Skill::Baby,
             episode: 1,
             map: 1,
+            secretexit: false,
             players: [
                 GamePlayer::new(),
                 GamePlayer::new(),
@@ -708,12 +780,18 @@ impl Doom {
         self.game.action = GameAction::Nothing;
     }
 
-    // G_DoLoadLevel, phase-2 stub: enter the level state.
-    // P_SetupLevel (phase 3) loads the map, things and
-    // player spawn; until then the console player is set
-    // live directly (P_SpawnPlayer does this in phase 3)
-    // and the framebuffer is cleared — the renderer is
-    // phase 4, so a level draws black for now.
+    // G_DoReborn (g_game.c): single player reloads the
+    // level; netgame reborns at a deathmatch start spot
+    // (phase 5 — no netgame in phase 3, so a netgame reborn
+    // reloads too rather than stranding the player).
+    pub fn do_reborn(&mut self, _player: usize) {
+        self.game.action = GameAction::LoadLevel;
+    }
+
+    // G_DoLoadLevel: P_SetupLevel loads the map, things and
+    // player spawn (phase 3); the renderer is phase 4, so a
+    // level draws black for now (the framebuffer is cleared
+    // and only the HUD messages draw on top of it).
     pub fn do_load_level(&mut self) {
         self.game.level_start_tic = self.tic;
         // A level load forces a wipe in the C code (f_wipe,
@@ -730,8 +808,11 @@ impl Doom {
             }
             i = i + 1;
         }
+        let episode = self.game.episode;
+        let map = self.game.map;
+        let skill = self.game.skill;
+        crate::p_setup::setup_level(self, episode, map, 0, skill);
         let cp = self.game.console_player;
-        self.game.players[cp].state = PlayerState::Live;
         self.game.display_player = cp;
         self.video.clear(0);
         self.hu_start();
@@ -790,15 +871,23 @@ impl Doom {
         true
     }
 
-    // G_Ticker: one game tic. Runs the pending game action,
-    // builds the local ticcmd (overridden by the demo while
-    // one plays), checks the special buttons, then runs the
-    // per-state ticker. P_Ticker / ST_Ticker / AM_Ticker /
-    // WI_Ticker / F_Ticker are later phases.
+    // G_Ticker: one game tic. Runs player reborns first,
+    // then the pending game action, builds the local ticcmd
+    // (overridden by the demo while one plays), checks the
+    // special buttons, then runs the per-state ticker.
+    // P_Ticker / ST_Ticker / AM_Ticker / WI_Ticker /
+    // F_Ticker are later phases.
     pub fn g_ticker(&mut self) {
-        // Player reborns: G_DoReborn is phase 3. In phase 2
-        // the load stub sets the player live, so no player is
-        // ever reborn here; the check is kept for fidelity.
+        // Player reborns (G_DoReborn): single player queues
+        // a level reload; netgame reborns at a deathmatch
+        // spot (phase 5 — no netgame in phase 3).
+        let mut i: usize = 0;
+        while i < MAXPLAYERS {
+            if self.game.player_in_game[i] && self.game.players[i].state == PlayerState::Reborn {
+                self.do_reborn(i);
+            }
+            i = i + 1;
+        }
         while self.game.action != GameAction::Nothing {
             match self.game.action {
                 GameAction::LoadLevel => self.do_load_level(),
@@ -884,6 +973,7 @@ impl Doom {
             GameState::Level => {
                 // P_Ticker (phase 3), ST_Ticker / AM_Ticker
                 // (phase 5).
+                crate::p_tick::p_ticker(self);
                 self.hu_ticker();
             }
             GameState::Intermission => (),
@@ -897,7 +987,6 @@ impl Doom {
 mod tests {
     use super::*;
     use crate::video::{read_test_wad, test_wad_from_bytes};
-    use crate::wad::Wad;
 
     fn real_doom() -> Option<Doom> {
         let bytes = read_test_wad()?;
@@ -1041,8 +1130,8 @@ mod tests {
         assert!(doom.game.demo_playback);
         assert_eq!(doom.game.episode, 1);
         assert_eq!(doom.game.map, 5);
-        assert!(doom.game.skill == Skill::Hard);;
-        assert!(doom.game.state == GameState::Level);;
+        assert!(doom.game.skill == Skill::Hard);
+        assert!(doom.game.state == GameState::Level);
         // DEMO1 is 1710 tics; run past the end. The demo must
         // end exactly at the marker and advance the attract
         // sequence. This run has no title, so demosequence
@@ -1054,21 +1143,21 @@ mod tests {
         }
         assert!(!doom.game.demo_playback);
         assert_eq!(doom.game.demosequence, 0);
-        assert!(doom.game.state == GameState::DemoScreen);;
+        assert!(doom.game.state == GameState::DemoScreen);
         assert_eq!(doom.game.pagename, [b'T', b'I', b'T', b'L', b'E', b'P', b'I', b'C']);
         assert_eq!(doom.game.demo_tics, 1710);
     }
 
     #[test]
     fn demo_playback_is_deterministic() {
-        let run = |mut doom: Doom, n: u32| -> (u32, u32) {
+        let run = |mut doom: Doom, n: u32| -> (u32, u32, u32) {
             doom.defer_play_demo("demo1");
             let mut i: u32 = 0;
             while i < n {
                 doom.tick();
                 i = i + 1;
             }
-            (doom.game.demo_hash, doom.game.demo_tics)
+            (doom.game.demo_hash, doom.game.demo_tics, doom.sim_hash())
         };
         let a = match real_doom_no_title() {
             Some(d) => run(d, 1800),
@@ -1080,6 +1169,126 @@ mod tests {
         };
         assert_eq!(a, b);
         assert_eq!(a.1, 1710);
+        // demo_hash hashes only the demo ticcmd bytes, so it
+        // must not move when the sim lands (Phase 2 baseline).
+        assert_eq!(a.0, 0x050fe17d);
+        // sim_hash is the Phase 3 baseline: it pins the live
+        // sim state at the end of DEMO1 (the demo player dies
+        // at tic 533, reborns, and dies again before the end).
+        assert_eq!(a.2, 0xabee76ae);
+    }
+
+    // The --play script from doom-dev, driven through Doom
+    // directly. Same segments, same idle/settle tic pattern
+    // as main.rs. Pins the Phase 3 scripted-play end state.
+    #[test]
+    fn scripted_play_e1m1() {
+        fn play_keys(token: &str) -> Option<u8> {
+            match token {
+                "UP" => Some(input::KEY_UPARROW),
+                "DOWN" => Some(input::KEY_DOWNARROW),
+                "LEFT" => Some(input::KEY_LEFTARROW),
+                "RIGHT" => Some(input::KEY_RIGHTARROW),
+                "FIRE" => Some(input::KEY_FIRE),
+                "USE" => Some(input::KEY_USE),
+                "RUN" => Some(input::KEY_RSHIFT),
+                "STRAFE" => Some(input::KEY_RALT),
+                "STRAFE_L" => Some(input::KEY_STRAFE_L),
+                "STRAFE_R" => Some(input::KEY_STRAFE_R),
+                _ => None,
+            }
+        }
+        let mut doom = match real_doom_no_title() {
+            Some(d) => d,
+            None => return,
+        };
+        doom.defer_init_new(Skill::Medium, 1, 1);
+        doom.tick();
+        assert!(doom.game.state == GameState::Level);
+        let script = "UP:130,LEFT:29,UP:12,RIGHT:29,DOWN:10,RIGHT:29,UP:40,LEFT:29,UP:60,RIGHT:29,UP:30,USE:2,UP:50,FIRE:60,UP:30,FIRE:60,FIRE:90";
+        let mut si: usize = 0;
+        while si < script.len() {
+            // Split one "KEYS:COUNT" segment.
+            let mut comma: usize = si;
+            while comma < script.len() && script.as_bytes()[comma] != b',' {
+                comma = comma + 1;
+            }
+            let seg = &script[si..comma];
+            let mut colon: usize = 0;
+            while colon < seg.len() && seg.as_bytes()[colon] != b':' {
+                colon = colon + 1;
+            }
+            let keys = &seg[..colon];
+            let mut count: u32 = 0;
+            let mut ci: usize = colon + 1;
+            while ci < seg.len() {
+                count = count * 10 + (seg.as_bytes()[ci] - b'0') as u32;
+                ci = ci + 1;
+            }
+            // Hold the keys for `count` tics.
+            let mut ki: usize = 0;
+            while ki < keys.len() {
+                let mut plus: usize = ki;
+                while plus < keys.len() && keys.as_bytes()[plus] != b'+' {
+                    plus = plus + 1;
+                }
+                if let Some(k) = play_keys(&keys[ki..plus]) {
+                    doom.keys.set(k, true);
+                }
+                ki = plus + 1;
+            }
+            let mut t: u32 = 0;
+            while t < count {
+                doom.tick();
+                t = t + 1;
+            }
+            // Release and give the key-up one idle tic.
+            let mut ki: usize = 0;
+            while ki < keys.len() {
+                let mut plus: usize = ki;
+                while plus < keys.len() && keys.as_bytes()[plus] != b'+' {
+                    plus = plus + 1;
+                }
+                if let Some(k) = play_keys(&keys[ki..plus]) {
+                    doom.keys.set(k, false);
+                }
+                ki = plus + 1;
+            }
+            doom.tick();
+            si = comma + 1;
+        }
+        let mut t: u32 = 0;
+        while t < 5 {
+            doom.tick();
+            t = t + 1;
+        }
+        let p = &doom.game.players[doom.game.console_player];
+        let (x, y) = match p.mo {
+            Some(m) => {
+                let mo = &doom.level.mobjs[m];
+                (
+                    mo.x / crate::fixed::FRACUNIT,
+                    mo.y / crate::fixed::FRACUNIT,
+                )
+            }
+            None => (0, 0),
+        };
+        // Measured end state (doom-play-final.log): the player
+        // moved from (1056,-3616) to (1979,-2562), picked up
+        // the armor bonus, opened the courtyard door, fired 16
+        // shots, killed one trooper, and took one hit (95 hp,
+        // the 1 armor point absorbed part of it).
+        assert_eq!(doom.level.leveltime, 742);
+        assert_eq!(x, 1979);
+        assert_eq!(y, -2562);
+        assert_eq!(p.health, 95);
+        assert_eq!(p.armorpoints, 0);
+        assert_eq!(p.ammo[0], 34);
+        assert_eq!(p.killcount, 1);
+        assert_eq!(doom.level.totalkills, 6);
+        assert_eq!(p.itemcount, 1);
+        assert_eq!(doom.level.totalitems, 37);
+        assert_eq!(doom.sim_hash(), 0x70906d29);
     }
 
     #[test]
@@ -1091,7 +1300,7 @@ mod tests {
         // Tick 1: the title screen (demosequence 0, TITLEPIC).
         doom.tick();
         assert_eq!(doom.game.demosequence, 0);
-        assert!(doom.game.state == GameState::DemoScreen);;
+        assert!(doom.game.state == GameState::DemoScreen);
         assert_eq!(doom.game.pagename, [b'T', b'I', b'T', b'L', b'E', b'P', b'I', b'C']);
         // The title page counts 170 down to -1 (171 tics: the
         // advance flag is consumed on the next tick), then
@@ -1129,7 +1338,7 @@ mod tests {
         doom.tick();
         doom.defer_init_new(Skill::Medium, 1, 1);
         doom.tick();
-        assert!(doom.game.state == GameState::Level);;
+        assert!(doom.game.state == GameState::Level);
         assert!(!doom.game.paused);
         doom.keys.set(input::KEY_PAUSE, true);
         doom.tick();

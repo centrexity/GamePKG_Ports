@@ -117,10 +117,82 @@ are the `GameState` cell and `const` tables.
   does not pause (vanilla); `-playdemo` skips `D_StartTitle`
   (a demo deferred before the first tic is otherwise clobbered
   by the attract advance).
-- **Phase 3 — play simulation.** `p_setup` + `p_map` + `p_mobj` +
-  `p_tick` + `p_user` + `p_enemy` + `p_inter` + `p_spec` (doors,
-  floors, ceilings, plats, lights, switches, teleports) + `p_sight` +
-  `p_pspr` + `p_saveg`. E1M1 playable from the menu.
+- **Phase 3 — play simulation.** DONE 2026-12-08 (commit pending
+  at the time of this edit). `p_setup` + `p_map` + `p_maputl` +
+  `p_sight` + `p_mobj` + `p_tick` + `p_user` + `p_enemy` +
+  `p_inter` + `p_spec` + `p_pspr` + `info` (generated tables) +
+  `p_mapdata` (`point_in_subsector`). E1M1 playable from the
+  menu: move, shoot, open doors, take damage, kill monsters,
+  pick things up, through the ticcmd stream; demo playback
+  DEMO1/2/3 drives the real sim deterministically. `p_saveg`
+  is Phase 5 — not written in Phase 3. Sound calls omitted
+  (Phase 5). `doom.rs` gained `sim_hash()` (FNV-1a over live
+  sim state: leveltime, counts, console player's mobj/player
+  state, every live mobj's type/pos/health/state) — the
+  framebuffer hash alone cannot prove the sim ran, because a
+  level still draws black until Phase 4. `doom-dev --play
+  SCRIPT` added (segments `KEYS:COUNT`, same keys as the
+  ticcmd stream; prints sim state + final framehash) and
+  `--demo` also prints `sim_hash` + end sim state.
+  Scripted-play evidence (E1M1 Medium, log
+  `doom-play-final.log`): script
+  `UP:130,LEFT:29,UP:12,RIGHT:29,DOWN:10,RIGHT:29,UP:40,LEFT:29,
+  UP:60,RIGHT:29,UP:30,USE:2,UP:50,FIRE:60,UP:30,FIRE:60,FIRE:90`
+  ends `leveltime=742 pos=(1979,-2562,0) angle=356 health=95
+  armor=0 ammo=[34,0,0,0] kills=1/6 items=1/37 secrets=0/3
+  monsters_alive=5 sim_hash=70906d29` — move, armor-bonus
+  pickup, courtyard door opened (USE), 16 shots, 1 trooper
+  killed, 1 hit taken. Pinned by the `scripted_play_e1m1`
+  lib test (same script, same idle/settle tics).
+  Demo baselines (Phase 3, twice byte-identical): DEMO1 1710
+  tics demo_hash `050fe17d` (unchanged from Phase 2 — it
+  hashes only demo input bytes) sim_hash `abee76ae`,
+  end `leveltime=1083 pos=(-299,-503) health=0 ammo=[39,0,0,0]
+  kills=1/131 monsters_alive=130`; DEMO2 2347 tics
+  demo_hash `6fb3aaad` sim_hash `aef09545`, end health 86
+  armor 39 kills 0/103; DEMO3 3863 tics demo_hash `6eff80b9`
+  sim_hash `99b91d43`, end health 100 ammo 25 kills 0/81.
+  Final framehashes did NOT move (DEMO1 `caba3ac8`, DEMO2
+  `81085536`, DEMO3 `2bcd8178`, attract 5000 tics `8e5cbb4c`,
+  title `d42d8d33`): the framebuffer at the end of a demo is
+  black in both phases (HUD messages are transient, ~4 s, and
+  have expired by the end), so the final-frame hash is the
+  black-frame hash; `sim_hash` is what proves the sim ran.
+  Demo sync check: the guest's player angle at tics 400/467/
+  500/533 of DEMO1 (319/281/282/310 deg) matches an
+  independent Python sum of the demo lump's angleturns
+  exactly, and the demo player dies at tic 533 and reborns
+  on the recorded USE press at ~tic 628 — the deaths are the
+  recorded play, not a desync. `demo_playback_is_deterministic`
+  now also pins sim_hash `abee76ae` and demo_hash `050fe17d`.
+  `cargo test --release` 155 passed (was 77), hostcheck 0
+  errors, `check_catalog.py` passes (11 entries), 0 derives,
+  no unsafe, no banned std in guest code (test-only
+  `std::fs` reads excepted). `cargo build --release` clean,
+  zero warnings.
+  Integration notes: `p_ticker` runs each thinker once via
+  the contract protocol, then `update_specials`, then
+  `respawn_specials`, then `leveltime += 1`; `g_ticker` runs
+  the reborn loop first (C order), then actions; `do_load_level`
+  calls `p_setup::setup_level`; `use_special_line` returns
+  bool (true unless rejected) and secret exits set
+  `game.secretexit`; `p_move` calls `use_special_line`
+  directly; `Level.attackrange` + `MELEERANGE` added;
+  `S_PUFF3` switch restored in `spawn_puff`.
+  Known gaps carried into Phase 4: button revert timer (no
+  `Level` button list — `change_switch_texture(use_again=true)`
+  swaps immediately, 35-tic revert needs a `Level` button
+  list); `raiseToTexture` is a no-op (no texture heights until
+  the renderer); duplicate `point_to_angle2` copies in
+  p_mobj/p_enemy/p_pspr/p_inter plus `point_to_angle` in
+  p_user — reconcile into one canonical copy when the renderer
+  owns it; `Game::new()` defaults skill to Baby (inert —
+  `init_new`/`do_play_demo` always set it); `P_CalcSwing` /
+  swingx/swingy omitted; secret sector (special 9) sets a HUD
+  message vanilla does not; `BT_WEAPONMASK` lives in p_user
+  only. The demo players' deaths (DEMO1 dies twice) are the
+  recorded play per the angle/reborn sync check, but a
+  vanilla-reference comparison is still open (Phase 4).
 - **Phase 4 — renderer.** `r_main` + `r_bsp` + `r_segs` + `r_plane` +
   `r_things` + `r_draw` + `r_data` + `r_sky` + `v_video` full.
   Pixel comparison against a reference render (framehash of the

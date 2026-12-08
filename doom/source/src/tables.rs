@@ -3252,3 +3252,21 @@ mod tests {
         assert_eq!(slope_div(256, 1024), 512);
     }
 }
+
+// Angle helpers (tables.h): a full turn is 2^32, so an angle_t
+// is a u32. The fine index is (angle >> 19) & 8191.
+pub type Angle = u32;
+pub const ANG45: Angle = 0x20000000;
+pub const ANG90: Angle = 0x40000000;
+pub const ANG180: Angle = 0x80000000;
+pub const ANG270: Angle = 0xc0000000;
+pub const ANG1: Angle = ANG45 / 45;
+pub const ANG60: Angle = ANG180 / 3;
+
+pub fn fine_sine(angle: Angle) -> i32 {
+    FINESINE[((angle >> ANGLETOFINESHIFT) as usize) & FINEMASK]
+}
+
+pub fn fine_cosine(angle: Angle) -> i32 {
+    FINECOSINE[((angle >> ANGLETOFINESHIFT) as usize) & FINEMASK]
+}

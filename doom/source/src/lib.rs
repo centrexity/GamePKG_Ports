@@ -31,6 +31,19 @@ pub mod d_main;
 pub mod g_game;
 pub mod hu_stuff;
 pub mod m_menu;
+pub mod info;
+pub mod p_mapdata;
+pub mod p_mobj;
+pub mod p_tick;
+pub mod p_map;
+pub mod p_maputl;
+pub mod p_sight;
+pub mod p_enemy;
+pub mod p_inter;
+pub mod p_user;
+pub mod p_pspr;
+pub mod p_spec;
+pub mod p_setup;
 
 use video::{SCREEN_H, SCREEN_SIZE, SCREEN_W};
 

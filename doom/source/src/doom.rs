@@ -17,6 +17,7 @@ use crate::g_game::Game;
 use crate::hu_stuff::Hu;
 use crate::input;
 use crate::m_menu::{key_char, Menu};
+use crate::p_mapdata::Level;
 use crate::random;
 use crate::v_video;
 use crate::video;
@@ -35,6 +36,7 @@ pub struct Doom {
     pub game: Game,
     pub menu: Menu,
     pub hu: Hu,
+    pub level: Level,
     pub prev_keys: [bool; 256],
 }
 
@@ -78,6 +80,7 @@ impl Doom {
             game: Game::new(),
             menu: Menu::new(),
             hu: Hu::new(),
+            level: Level::new(),
             prev_keys: [false; 256],
         };
         doom.menu_init();
@@ -136,4 +139,67 @@ impl Doom {
             v_video::draw_patch(&mut self.video, 0, 0, patch);
         }
     }
+
+    // Simulation-state hash (dev / determinism only): FNV-1a
+    // over the live sim state — leveltime, the totals, the
+    // console player's position / health / ammo / counts, and
+    // every live mobj's type, position, health and state. Two
+    // runs of the same input must print the same hash. The
+    // framebuffer hash alone cannot prove the sim ran,
+    // because a level draws black until the Phase 4
+    // renderer; this hash is the sim evidence.
+    pub fn sim_hash(&self) -> u32 {
+        let mut h: u32 = 0x811c9dc5;
+        h = mix_u32(h, self.level.leveltime as u32);
+        h = mix_u32(h, self.level.totalkills as u32);
+        h = mix_u32(h, self.level.totalitems as u32);
+        h = mix_u32(h, self.level.totalsecret as u32);
+        let p = &self.game.players[self.game.console_player];
+        if let Some(mo) = p.mo {
+            if mo < self.level.mobjs.len() {
+                let m = &self.level.mobjs[mo];
+                h = mix_u32(h, m.x as u32);
+                h = mix_u32(h, m.y as u32);
+                h = mix_u32(h, m.z as u32);
+                h = mix_u32(h, m.angle);
+                h = mix_u32(h, m.health as u32);
+            }
+        }
+        h = mix_u32(h, p.health as u32);
+        h = mix_u32(h, p.armorpoints as u32);
+        h = mix_u32(h, p.killcount as u32);
+        h = mix_u32(h, p.itemcount as u32);
+        h = mix_u32(h, p.secretcount as u32);
+        h = mix_u32(h, p.readyweapon.as_usize() as u32);
+        let mut a: usize = 0;
+        while a < 4 {
+            h = mix_u32(h, p.ammo[a] as u32);
+            a = a + 1;
+        }
+        let mut i: usize = 0;
+        while i < self.level.mobjs.len() {
+            let m = &self.level.mobjs[i];
+            if !m.removed {
+                h = mix_u32(h, m.mobj_type.as_usize() as u32);
+                h = mix_u32(h, m.x as u32);
+                h = mix_u32(h, m.y as u32);
+                h = mix_u32(h, m.z as u32);
+                h = mix_u32(h, m.health as u32);
+                h = mix_u32(h, m.state.as_usize() as u32);
+            }
+            i = i + 1;
+        }
+        h
+    }
+}
+
+// One FNV-1a step over a u32, little-endian bytes first.
+fn mix_u32(mut h: u32, v: u32) -> u32 {
+    let b = v.to_le_bytes();
+    let mut i: usize = 0;
+    while i < 4 {
+        h = (h ^ (b[i] as u32)).wrapping_mul(0x01000193);
+        i = i + 1;
+    }
+    h
 }

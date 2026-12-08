@@ -1444,7 +1444,7 @@ mod tests {
             None => return,
         };
         assert!(!doom.menu.active);
-        assert!(doom.menu.current == MenuId::Main);;
+        assert!(doom.menu.current == MenuId::Main);
         assert_eq!(doom.menu.main_items, 6);
         assert_eq!(doom.menu.epi_items, 3);
         assert_eq!(doom.menu.screenblocks, 10);
@@ -1467,7 +1467,7 @@ mod tests {
         assert!(!doom.menu.active);
         press(&mut doom, input::KEY_ESCAPE);
         assert!(doom.menu.active);
-        assert!(doom.menu.current == MenuId::Main);;
+        assert!(doom.menu.current == MenuId::Main);
         assert_eq!(doom.menu.item_on, 0);
         // Escape again closes it.
         press(&mut doom, input::KEY_ESCAPE);
@@ -1512,9 +1512,9 @@ mod tests {
         // to Options (item 1); ENTER opens it.
         press(&mut doom, b'o');
         assert_eq!(doom.menu.item_on, 1);
-        assert!(doom.menu.current == MenuId::Main);;
+        assert!(doom.menu.current == MenuId::Main);
         press(&mut doom, input::KEY_ENTER);
-        assert!(doom.menu.current == MenuId::Options);;
+        assert!(doom.menu.current == MenuId::Options);
         press(&mut doom, input::KEY_DOWNARROW);
         assert_eq!(doom.menu.item_on, 1);
         press(&mut doom, input::KEY_DOWNARROW);
@@ -1552,18 +1552,18 @@ mod tests {
         };
         press(&mut doom, input::KEY_ESCAPE);
         press(&mut doom, input::KEY_ENTER);
-        assert!(doom.menu.current == MenuId::Episode);;
+        assert!(doom.menu.current == MenuId::Episode);
         // Episode 1 (item 0) -> skill menu.
         press(&mut doom, input::KEY_ENTER);
-        assert!(doom.menu.current == MenuId::NewGame);;
+        assert!(doom.menu.current == MenuId::NewGame);
         assert_eq!(doom.menu.item_on, 2);
         // Hurt Me (item 2) starts E1M1 on medium.
         press(&mut doom, input::KEY_ENTER);
         assert!(!doom.menu.active);
-        assert!(doom.game.state == GameState::Level);;
+        assert!(doom.game.state == GameState::Level);
         assert_eq!(doom.game.episode, 1);
         assert_eq!(doom.game.map, 1);
-        assert!(doom.game.skill == Skill::Medium);;
+        assert!(doom.game.skill == Skill::Medium);
         assert!(doom.game.usergame);
     }
 
@@ -1588,21 +1588,21 @@ mod tests {
         press(&mut doom, b'n');
         assert!(!doom.menu.message_to_print);
         assert!(!doom.menu.active);
-        assert!(doom.game.state == GameState::DemoScreen);;
+        assert!(doom.game.state == GameState::DemoScreen);
         // Re-navigate to the skill menu (the menu remembers
         // lastOn: the skill menu opens on Nightmare, item 4).
         press(&mut doom, input::KEY_ESCAPE);
         press(&mut doom, input::KEY_ENTER);
         press(&mut doom, input::KEY_ENTER);
-        assert!(doom.menu.current == MenuId::NewGame);;
+        assert!(doom.menu.current == MenuId::NewGame);
         assert_eq!(doom.menu.item_on, 4);
         // 'y' confirms: nightmare E1M1.
         press(&mut doom, input::KEY_ENTER);
         assert!(doom.menu.message_to_print);
         press(&mut doom, b'y');
         assert!(!doom.menu.message_to_print);
-        assert!(doom.game.skill == Skill::Nightmare);;
-        assert!(doom.game.state == GameState::Level);;
+        assert!(doom.game.skill == Skill::Nightmare);
+        assert!(doom.game.state == GameState::Level);
     }
 
     #[test]
@@ -1642,7 +1642,7 @@ mod tests {
         press(&mut doom, b'o');
         assert_eq!(doom.menu.item_on, 1);
         press(&mut doom, input::KEY_ENTER);
-        assert!(doom.menu.current == MenuId::Options);;
+        assert!(doom.menu.current == MenuId::Options);
         // Messages toggle (item 1): showMessages off.
         press(&mut doom, input::KEY_DOWNARROW);
         press(&mut doom, input::KEY_ENTER);
@@ -1684,13 +1684,13 @@ mod tests {
         // F1 opens the Read This screen.
         press(&mut doom, input::KEY_F1);
         assert!(doom.menu.active);
-        assert!(doom.menu.current == MenuId::ReadThis1);;
+        assert!(doom.menu.current == MenuId::ReadThis1);
         // Forward goes to Read This 2.
         press(&mut doom, input::KEY_ENTER);
-        assert!(doom.menu.current == MenuId::ReadThis2);;
+        assert!(doom.menu.current == MenuId::ReadThis2);
         // Forward returns to the main menu.
         press(&mut doom, input::KEY_ENTER);
-        assert!(doom.menu.current == MenuId::Main);;
+        assert!(doom.menu.current == MenuId::Main);
     }
 
     #[test]
@@ -1703,7 +1703,7 @@ mod tests {
         press(&mut doom, b'r');
         assert_eq!(doom.menu.item_on, 4);
         press(&mut doom, input::KEY_ENTER);
-        assert!(doom.menu.current == MenuId::ReadThis1);;
+        assert!(doom.menu.current == MenuId::ReadThis1);
         // One tick draws it (the drawer runs in display()).
         doom.tick();
         assert!(doom.menu.in_help_screens);
@@ -1722,10 +1722,10 @@ mod tests {
         doom.tick();
         doom.defer_init_new(Skill::Medium, 1, 1);
         doom.tick();
-        assert!(doom.game.state == GameState::Level);;
+        assert!(doom.game.state == GameState::Level);
         // Open the save menu (F2).
         press(&mut doom, input::KEY_F2);
-        assert!(doom.menu.current == MenuId::Save);;
+        assert!(doom.menu.current == MenuId::Save);
         // Slot 1 is "empty slot"; Enter starts string input.
         press(&mut doom, input::KEY_ENTER);
         assert!(doom.menu.save_string_enter);

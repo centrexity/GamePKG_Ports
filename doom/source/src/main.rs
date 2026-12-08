@@ -21,6 +21,15 @@
 //   doom-dev --wad /path/DOOM.WAD --attract [--frames 5000]
 //       Run the attract loop, logging each state change
 //       (title -> demo -> credit ...), print the final hash.
+//   doom-dev --wad /path/DOOM.WAD --play UP:20,USE:2,UP:50,FIRE:15
+//       Start a new game (E1M1, Medium) and apply one
+//       scripted key set per tic: each segment is
+//       KEYS:COUNT, KEYS '+'-joined (UP/DOWN/LEFT/RIGHT to
+//       move/turn, FIRE, USE, RUN, STRAFE, STRAFE_L,
+//       STRAFE_R). Prints the resulting sim state
+//       (position, health, ammo, kills, monsters alive)
+//       and the sim hash — the Phase 3 scripted-play
+//       evidence: move, fire, open a door in E1M1.
 //
 // The hash is FNV-1a over the 320x200 paletted framebuffer plus
 // the frame counter, printed as 8 hex digits. Deterministic:
@@ -106,6 +115,82 @@ fn state_name(doom: &Doom) -> &'static str {
     }
 }
 
+// One play-script segment -> the keys it holds down.
+// Segment form is KEYS:COUNT; KEYS is '+'-joined.
+fn play_keys(token: &str) -> Option<u8> {
+    match token {
+        "UP" => Some(input::KEY_UPARROW),
+        "DOWN" => Some(input::KEY_DOWNARROW),
+        "LEFT" => Some(input::KEY_LEFTARROW),
+        "RIGHT" => Some(input::KEY_RIGHTARROW),
+        "FIRE" => Some(input::KEY_FIRE),
+        "USE" => Some(input::KEY_USE),
+        "RUN" => Some(input::KEY_RSHIFT),
+        "STRAFE" => Some(input::KEY_RALT),
+        "STRAFE_L" => Some(input::KEY_STRAFE_L),
+        "STRAFE_R" => Some(input::KEY_STRAFE_R),
+        _ => None,
+    }
+}
+
+// Live monsters: mobjs with MF_COUNTKILL that are still
+// alive (not removed, health > 0).
+fn monsters_alive(doom: &Doom) -> usize {
+    let mut n: usize = 0;
+    let mut i: usize = 0;
+    while i < doom.level.mobjs.len() {
+        let m = &doom.level.mobjs[i];
+        if !m.removed && m.health > 0 && m.flags & doom::p_mobj::MF_COUNTKILL != 0 {
+            n = n + 1;
+        }
+        i = i + 1;
+    }
+    n
+}
+
+// Print the sim state after a --play run: the console
+// player's position (map units), facing (degrees), health,
+// ammo and counts, plus monsters alive and the sim hash.
+fn print_sim_state(doom: &Doom, label: &str) {
+    let p = &doom.game.players[doom.game.console_player];
+    let (x, y, z, angle) = match p.mo {
+        Some(m) if m < doom.level.mobjs.len() => {
+            let mo = &doom.level.mobjs[m];
+            (
+                mo.x / doom::fixed::FRACUNIT,
+                mo.y / doom::fixed::FRACUNIT,
+                mo.z / doom::fixed::FRACUNIT,
+                ((mo.angle as u64 * 360) >> 32) as u32,
+            )
+        }
+        _ => (0, 0, 0, 0),
+    };
+    println!(
+        "{}: state={} leveltime={} pos=({},{},{}) angle={} health={} armor={} ammo=[{},{},{},{}] kills={}/{} items={}/{} secrets={}/{} monsters_alive={} sim_hash={:08x}",
+        label,
+        state_name(doom),
+        doom.level.leveltime,
+        x,
+        y,
+        z,
+        angle,
+        p.health,
+        p.armorpoints,
+        p.ammo[0],
+        p.ammo[1],
+        p.ammo[2],
+        p.ammo[3],
+        p.killcount,
+        doom.level.totalkills,
+        p.itemcount,
+        doom.level.totalitems,
+        p.secretcount,
+        doom.level.totalsecret,
+        monsters_alive(doom),
+        doom.sim_hash()
+    );
+}
+
 fn pagename(doom: &Doom) -> String {
     let n = doom.game.pagename;
     let mut s = String::new();
@@ -126,6 +211,7 @@ fn main() {
     let mut framehash = false;
     let mut demo: Option<String> = None;
     let mut menu_script: Option<String> = None;
+    let mut play_script: Option<String> = None;
     let mut attract = false;
     let mut i: usize = 1;
     while i < args.len() {
@@ -146,6 +232,9 @@ fn main() {
         } else if args[i] == "--menu" && i + 1 < args.len() {
             menu_script = Some(args[i + 1].clone());
             i = i + 1;
+        } else if args[i] == "--play" && i + 1 < args.len() {
+            play_script = Some(args[i + 1].clone());
+            i = i + 1;
         } else if args[i] == "--attract" {
             attract = true;
         }
@@ -158,10 +247,11 @@ fn main() {
             std::process::exit(2);
         }
     };
-    // The --demo path skips the title (vanilla -playdemo:
-    // G_DeferedPlayDemo then D_DoomLoop, no D_StartTitle);
-    // every other mode boots to the title screen.
-    let mut doom = if demo.is_some() {
+    // The --demo and --play paths skip the title (vanilla
+    // -playdemo: G_DeferedPlayDemo then D_DoomLoop, no
+    // D_StartTitle); every other mode boots to the title
+    // screen.
+    let mut doom = if demo.is_some() || play_script.is_some() {
         match Doom::new_no_title(bytes) {
             Ok(d) => d,
             Err(_) => {
@@ -202,14 +292,81 @@ fn main() {
             }
         }
         println!(
-            "demo {} ran {} tics ({} demo tics), demo_hash={:08x}, single_demo_done={}, state={}, final framehash: {:08x}",
+            "demo {} ran {} tics ({} demo tics), demo_hash={:08x}, sim_hash={:08x}, single_demo_done={}, state={}, final framehash: {:08x}",
             name,
             f,
             doom.game.demo_tics,
             doom.game.demo_hash,
+            doom.sim_hash(),
             doom.game.single_demo_done,
             state_name(&doom),
             fnv1a(&doom.video.frame, f)
+        );
+        print_sim_state(&doom, "demo end");
+        return;
+    }
+    if let Some(script) = play_script {
+        // Start a new game directly (E1M1, Medium): no
+        // title, no menu navigation — the script drives the
+        // level. One idle tic processes the NewGame action
+        // and loads the level before the script starts.
+        doom.defer_init_new(doom::d_iwad::Skill::Medium, 1, 1);
+        doom.tick();
+        print_sim_state(&doom, "play start");
+        let segments: Vec<&str> = script.split(',').collect();
+        let mut t: usize = 0;
+        while t < segments.len() {
+            let seg = segments[t];
+            let (keys_part, count_part) = match seg.split_once(':') {
+                Some((k, c)) => (k, c),
+                None => {
+                    eprintln!("doom-dev: bad play segment {}", seg);
+                    t = t + 1;
+                    continue;
+                }
+            };
+            let count: u64 = count_part.parse::<u64>().unwrap_or(0);
+            let mut held: Vec<u8> = Vec::new();
+            let mut ok = true;
+            for key in keys_part.split('+') {
+                match play_keys(key) {
+                    Some(k) => held.push(k),
+                    None => {
+                        eprintln!("doom-dev: unknown play key {}", key);
+                        ok = false;
+                    }
+                }
+            }
+            if ok {
+                for k in &held {
+                    doom.keys.set(*k, true);
+                }
+                let mut c: u64 = 0;
+                while c < count {
+                    doom.tick();
+                    c = c + 1;
+                }
+                for k in &held {
+                    doom.keys.set(*k, false);
+                }
+                // One idle tic so the key-up reaches
+                // prev_keys before the next segment.
+                doom.tick();
+                print_sim_state(&doom, seg);
+            }
+            t = t + 1;
+        }
+        // A few idle tics to let the display settle.
+        let mut s: u64 = 0;
+        while s < 5 {
+            doom.tick();
+            s = s + 1;
+        }
+        print_sim_state(&doom, "play end");
+        println!(
+            "play script {} final framehash: {:08x}",
+            script,
+            fnv1a(&doom.video.frame, doom.tic as u64)
         );
         return;
     }

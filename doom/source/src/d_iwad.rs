@@ -410,9 +410,9 @@ mod tests {
         assert!(Skill::Hard > Skill::Medium);
         assert!(Skill::Baby > Skill::NoItems);
         assert_eq!(Skill::from_raw(0).rank(), 0);
-        assert!(Skill::from_raw(3) == Skill::Hard);;
-        assert!(Skill::from_raw(9) == Skill::Nightmare);;
-        assert!(Skill::from_raw(-1) == Skill::NoItems);;
+        assert!(Skill::from_raw(3) == Skill::Hard);
+        assert!(Skill::from_raw(9) == Skill::Nightmare);
+        assert!(Skill::from_raw(-1) == Skill::NoItems);
         assert_eq!(Skill::Hard.to_raw(), 3);
         assert_eq!(Skill::Nightmare.to_raw(), 4);
     }
