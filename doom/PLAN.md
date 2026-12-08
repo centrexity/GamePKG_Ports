@@ -221,9 +221,81 @@ are the `GameState` cell and `const` tables.
   `3f49380d` (was the black-frame `8e5cbb4c`). `cargo test
   --release` 208 passed, hostcheck 0 errors, `check_catalog.py`
   passes (11 entries), 0 derives, no unsafe, build clean, zero
-  warnings. Still open for D2: pixel comparison against a
-  reference render (framehash of the demo playback, twice
-  byte-identical).
+  warnings.
+  Pixel comparison (D2, 2026-12-08, evidence in
+  `~/workspace/gamepkg-ports-staging/doom-d2/COMPARISON.md`):
+  the renderer is pixel-exact on static scenes — title 100%
+  (md5 769deeb0…, crc32 42eae44d), E1M1 idle t1/t10/t35/t70
+  100% in rows 0..167, E1M5 idle t1 100% in rows 0..167
+  (full-frame mismatch on level frames is only rows 168..199,
+  the status bar, 10,236 px — backscreen flat until Phase 5
+  STBAR). Dumps via new dev-harness flags `--idle N`,
+  `--skill N`, `--episode E`, `--map M` (main.rs only; the
+  reference idle captures used skill 4 = Hard). All 9 dumps
+  byte-identical on a second run. Sim unchanged: scripted
+  play `70906d29`, demos `abee76ae` / `aef09545` /
+  `99b91d43`, title `d42d8d33`. Framehashes moved because
+  levels draw now (expected): demo finals `9d6d5f01` /
+  `aaefb837` / `8192532e`, attract 5000 `3f49380d`,
+  long-play final `718436e4` — all re-verified twice,
+  byte-identical. New per-frame hashes: E1M1 idle t1
+  `62a3ac06`, t10 `904c2a18`, t35 `16c2949a`, t70 `3d7d8c1f`;
+  E1M5 idle t1 `34073078`, t10 `671c2154`; DEMO1 t100
+  `a5a616c2`, t400 `cd28910c`, t500 `30a79b59`, t1000
+  `f4a93b27` (t1000 is post-reborn, leveltime 372 — not a
+  demotic-1000 frame).
+  BUT the demo sim diverges from vanilla, so the demo frames
+  do not match: DEMO1 (E1M5) t100 53.41% in rows 0..167,
+  t400 4.13%, t500 4.85% (different rooms by t300), growing
+  with tic; the Rust demo player dies at tic 533 and the
+  level reloads at ~tic 629, while the C frames.log shows
+  demotic == gametic with no reset through gametic 1100 —
+  the demo deaths are a desync, not the recorded play
+  (correcting the Phase 3 note). Root causes, all in the
+  sim, not the renderer: (1) player thinker ordering —
+  vanilla P_Ticker runs P_PlayerThink (thrust) before the
+  mobj thinkers (friction + move), but the Rust ticker runs
+  the player's Mobj thinker first (it is added before
+  Thinker::Player in spawn_player), so the position update
+  uses last tic's momentum and the player lags vanilla by
+  one tic's movement — one tic of movement changes 31.6%
+  of view pixels at low speed, the same magnitude as the
+  tic-1 gap (32.2%); (2) flat/texture animation missing —
+  update_specials only scrolls line special 48 and never
+  cycles flattranslation/texturetranslation, so animated
+  flats never change frame (the whole E1M5 idle t10
+  difference is the NUKAGE slime band y 85..129); (3)
+  P_CalcSwing wrong — Rust uses 128*leveltime + cosine and
+  a wrong swingy derivation, vanilla uses
+  FINEANGLES/70*leveltime + sine with swingy from swingx,
+  so the weapon sprite is misplaced while moving. Ruled
+  out: the melt wipe's RNG (it consumes M_Random only;
+  vanilla keeps separate rndindex/prndindex streams),
+  the FINESINE table (upstream finesine[0] is genuinely
+  25), the view angle (85.78 deg after demo tic 1 matches
+  the demo lump; no horizontal shift improves the match),
+  a tic offset, and skill filtering (WAD ground truth: E1M1
+  has 29 monsters, 6 on Medium, 29 on Hard; DEMO1 is E1M5,
+  DEMO2 E2M2, DEMO3 E3M5). These three sim gaps are carried
+  forward — fixing them will move the demo framehashes and
+  the sim_hashes, and the comparison should be re-run after.
+  Phase 4 (renderer) is complete and verified; the remaining
+  work is sim remediation, not rendering.
+  Still open (carried forward): button revert timer (no
+  `Level` button list — `change_switch_texture(use_again=true)`
+  swaps immediately, 35-tic revert needs a `Level` button
+  list); P_CalcSwing (see above); secret sector (special 9)
+  sets a HUD message vanilla does not; `BT_WEAPONMASK` lives
+  in p_user only; `Game::new()` defaults skill to Baby
+  (inert — `init_new`/`do_play_demo` always set it);
+  p_inter keeps its local `point_to_angle2` (its cardinal
+  directions are off by one from canonical and the swap
+  moved the sim: scripted-play end x 1979 -> 1977; reverted,
+  hashes restored) and p_map.rs still has its own
+  `point_to_angle2` copy; `raiseToTexture` is implemented
+  per-C but unexercised by the pinned runs (only E2M2 and
+  E3M2 in this WAD have a special-30 line); status-bar rows
+  are backscreen flat until Phase 5 STBAR.
 - **Phase 5 — sound + music.** `s_sound` mixing through
   `audio_submit_stereo`; MUS/OPL music (reference in `music/`,
   ported, not copied). Saves through `save_read`/`save_write`.

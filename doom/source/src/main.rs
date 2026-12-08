@@ -31,6 +31,20 @@
 //       and the sim hash — the Phase 3 scripted-play
 //       evidence: move, fire, open a door in E1M1.
 //
+//   doom-dev --wad /path/DOOM.WAD --idle 70 [--skill 3]
+//       Start a new game (E1M1) and run exactly N tics
+//       with no input — the counterpart of the C reference
+//       harness's idle `-warp 1 1` captures. Tick 1 loads
+//       the level and runs the first level tic, so N ticks
+//       give leveltime N. --play cannot do this: its five
+//       settle tics and per-segment idle tic make
+//       leveltime 1 unreachable, and every segment holds
+//       a key down. --skill N (0 Baby .. 4 Nightmare,
+//       default 2 Medium) also applies to --play; the
+//       reference idle captures used -skill 4, i.e.
+//       Ultra-Violence = Hard = 3. --episode E --map M
+//       (default 1, 1) choose the level for --idle/--play.
+//
 //   Any mode accepts --dump <path>: the final video.frame
 //   is written to <path> as raw 64,000 paletted bytes
 //   (row-major, top row first, no header) — the format the
@@ -230,6 +244,10 @@ fn main() {
     let mut demo: Option<String> = None;
     let mut menu_script: Option<String> = None;
     let mut play_script: Option<String> = None;
+    let mut idle: Option<u64> = None;
+    let mut skill = doom::d_iwad::Skill::Medium;
+    let mut episode: i32 = 1;
+    let mut map: i32 = 1;
     let mut attract = false;
     let mut dump: Option<String> = None;
     let mut i: usize = 1;
@@ -254,6 +272,18 @@ fn main() {
         } else if args[i] == "--play" && i + 1 < args.len() {
             play_script = Some(args[i + 1].clone());
             i = i + 1;
+        } else if args[i] == "--idle" && i + 1 < args.len() {
+            idle = Some(args[i + 1].parse::<u64>().unwrap_or(1));
+            i = i + 1;
+        } else if args[i] == "--skill" && i + 1 < args.len() {
+            skill = doom::d_iwad::Skill::from_raw(args[i + 1].parse::<i32>().unwrap_or(2));
+            i = i + 1;
+        } else if args[i] == "--episode" && i + 1 < args.len() {
+            episode = args[i + 1].parse::<i32>().unwrap_or(1);
+            i = i + 1;
+        } else if args[i] == "--map" && i + 1 < args.len() {
+            map = args[i + 1].parse::<i32>().unwrap_or(1);
+            i = i + 1;
         } else if args[i] == "--attract" {
             attract = true;
         } else if args[i] == "--dump" && i + 1 < args.len() {
@@ -269,11 +299,11 @@ fn main() {
             std::process::exit(2);
         }
     };
-    // The --demo and --play paths skip the title (vanilla
+    // The --demo, --play and --idle paths skip the title (vanilla
     // -playdemo: G_DeferedPlayDemo then D_DoomLoop, no
     // D_StartTitle); every other mode boots to the title
     // screen.
-    let mut doom = if demo.is_some() || play_script.is_some() {
+    let mut doom = if demo.is_some() || play_script.is_some() || idle.is_some() {
         match Doom::new_no_title(bytes) {
             Ok(d) => d,
             Err(_) => {
@@ -333,12 +363,36 @@ fn main() {
         }
         return;
     }
+    if let Some(idle_tics) = idle {
+        // Idle E1M1: start a new game directly (episode 1,
+        // map 1) at the chosen skill and run exactly N tics
+        // with no input. Tick 1 processes the NewGame
+        // action, loads the level and runs the first level
+        // tic, so N ticks give leveltime N — the state the
+        // C reference's gametic-N frame shows.
+        doom.defer_init_new(skill, episode, map);
+        let mut t: u64 = 0;
+        while t < idle_tics {
+            doom.tick();
+            t = t + 1;
+        }
+        print_sim_state(&doom, "idle end");
+        println!(
+            "idle {} tics final framehash: {:08x}",
+            idle_tics,
+            fnv1a(&doom.video.frame, doom.tic as u64)
+        );
+        if let Some(path) = &dump {
+            write_dump(path, &doom.video.frame);
+        }
+        return;
+    }
     if let Some(script) = play_script {
         // Start a new game directly (E1M1, Medium): no
         // title, no menu navigation — the script drives the
         // level. One idle tic processes the NewGame action
         // and loads the level before the script starts.
-        doom.defer_init_new(doom::d_iwad::Skill::Medium, 1, 1);
+        doom.defer_init_new(skill, episode, map);
         doom.tick();
         print_sim_state(&doom, "play start");
         let segments: Vec<&str> = script.split(',').collect();
