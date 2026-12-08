@@ -1684,6 +1684,185 @@ mod tests {
         assert_eq!(doom.sim_hash(), 0x4fb79c79);
     }
 
+
+    #[test]
+    fn e1m2_exit_to_e1m3() {
+        fn play_keys(token: &str) -> Option<u8> {
+            match token {
+                "UP" => Some(input::KEY_UPARROW),
+                "DOWN" => Some(input::KEY_DOWNARROW),
+                "LEFT" => Some(input::KEY_LEFTARROW),
+                "RIGHT" => Some(input::KEY_RIGHTARROW),
+                "FIRE" => Some(input::KEY_FIRE),
+                "USE" => Some(input::KEY_USE),
+                "RUN" => Some(input::KEY_RSHIFT),
+                "STRAFE" => Some(input::KEY_RALT),
+                "STRAFE_L" => Some(input::KEY_STRAFE_L),
+                "STRAFE_R" => Some(input::KEY_STRAFE_R),
+                // Weapon selects are raw ASCII bytes (the guest
+                // reads them as BT_CHANGE); the drive records
+                // them as "3:1". Without these the replay would
+                // fight the whole level with the pistol.
+                "2" => Some(b'2'),
+                "3" => Some(b'3'),
+                _ => None,
+            }
+        }
+        fn run_script(doom: &mut Doom, script: &str) {
+            let mut si: usize = 0;
+            while si < script.len() {
+                let mut comma: usize = si;
+                while comma < script.len() && script.as_bytes()[comma] != b',' {
+                    comma = comma + 1;
+                }
+                let seg = &script[si..comma];
+                let mut colon: usize = 0;
+                while colon < seg.len() && seg.as_bytes()[colon] != b':' {
+                    colon = colon + 1;
+                }
+                let keys = &seg[..colon];
+                let mut count: u32 = 0;
+                let mut ci: usize = colon + 1;
+                while ci < seg.len() {
+                    count = count * 10 + (seg.as_bytes()[ci] - b'0') as u32;
+                    ci = ci + 1;
+                }
+                let mut ki: usize = 0;
+                while ki < keys.len() {
+                    let mut plus: usize = ki;
+                    while plus < keys.len() && keys.as_bytes()[plus] != b'+' {
+                        plus = plus + 1;
+                    }
+                    if let Some(k) = play_keys(&keys[ki..plus]) {
+                        doom.keys.set(k, true);
+                    }
+                    ki = plus + 1;
+                }
+                let mut t: u32 = 0;
+                while t < count {
+                    doom.tick();
+                    t = t + 1;
+                }
+                let mut ki: usize = 0;
+                while ki < keys.len() {
+                    let mut plus: usize = ki;
+                    while plus < keys.len() && keys.as_bytes()[plus] != b'+' {
+                        plus = plus + 1;
+                    }
+                    if let Some(k) = play_keys(&keys[ki..plus]) {
+                        doom.keys.set(k, false);
+                    }
+                    ki = plus + 1;
+                }
+                doom.tick();
+                si = comma + 1;
+            }
+        }
+        let mut doom = match real_doom_no_title() {
+            Some(d) => d,
+            None => return,
+        };
+        doom.defer_init_new(Skill::Medium, 1, 1);
+        doom.tick();
+        assert!(doom.game.state == GameState::Level);
+        // Part 1: the E1M1 exit (same script as
+        // e1m1_exit_to_e1m2). Ends in the intermission.
+        run_script(
+            &mut doom,
+            "UP:130,LEFT:29,UP:12,RIGHT:29,DOWN:10,RIGHT:29,UP:40,LEFT:29,UP:60,UP:10,RIGHT:28,UP+RUN:30,USE:2,UP+RUN:40,RIGHT:28,UP+RUN:7,LEFT:28,UP+RUN:60,UP+RUN:6,RIGHT:28,UP+RUN:6,LEFT:28,UP+RUN:15,RIGHT:28,STRAFE_R+UP+RUN:25,UP+RUN:40,UP+RUN:30,LEFT:28,UP+RUN:15,RIGHT:28,UP+RUN:35,USE:2,UP+RUN:45,FIRE:80,UP+RUN:25,USE:2,UP+RUN:35,RIGHT:28,UP:4,USE:2,UP:8,USE:2",
+        );
+        assert!(doom.game.state == GameState::Intermission);
+        assert_eq!(doom.game.episode, 1);
+        assert_eq!(doom.game.map, 1);
+        assert_eq!(doom.level.leveltime, 1187);
+        let p = &doom.game.players[doom.game.console_player];
+        assert_eq!(p.health, 40);
+        assert_eq!(p.killcount, 1);
+        assert_eq!(doom.level.totalkills, 6);
+        assert_eq!(p.itemcount, 2);
+        assert_eq!(doom.level.totalitems, 37);
+        // Part 2: FIRE taps only (no UP keys) accelerate the
+        // intermission, so the drive starts in E1M2 at the
+        // spawn, not walked north by a trailing UP segment.
+        run_script(&mut doom, "FIRE:2,FIRE:2,FIRE:2,FIRE:2,FIRE:2,FIRE:2");
+        assert!(doom.game.state == GameState::Level);
+        assert_eq!(doom.game.episode, 1);
+        assert_eq!(doom.game.map, 2);
+        assert_eq!(doom.level.leveltime, 1);
+        let p = &doom.game.players[doom.game.console_player];
+        let (x, y) = match p.mo {
+            Some(m) => {
+                let mo = &doom.level.mobjs[m];
+                (
+                    mo.x / crate::fixed::FRACUNIT,
+                    mo.y / crate::fixed::FRACUNIT,
+                )
+            }
+            None => (0, 0),
+        };
+        assert_eq!(x, -32);
+        assert_eq!(y, -240);
+        assert_eq!(p.health, 40);
+        assert_eq!(p.armorpoints, 0);
+        assert_eq!(p.ammo[0], 44);
+        assert_eq!(p.ammo[1], 8);
+        assert_eq!(doom.sim_hash(), 0xb0121a3e);
+        // Part 3: the recorded E1M2 drive — armor detour first
+        // (green armor + medikit, the carry-over player has 40
+        // health and no armor), then the shotgun, the red key,
+        // the red door, the west staircase, the tag-11 lift, the
+        // tag-12 switch, the north staircase, the exit lifts,
+        // and the exit switch. Ends in the intermission.
+        run_script(&mut doom, "3:1,USE:2,:30,:30,RIGHT:13,UP+RUN:12,UP+RUN:12,UP+RUN:12,UP+RUN:12,FIRE:12,LEFT:9,FIRE:12,FIRE:12,LEFT:11,UP+RUN:8,UP+RUN:5,UP+RUN:3,USE:2,:30,:30,RIGHT:26,FIRE:12,FIRE:12,RIGHT:30,RIGHT:18,UP+RUN:4,UP+RUN:3,RIGHT:13,RIGHT:19,UP+RUN:3,UP+RUN:3,LEFT:9,LEFT:15,UP+RUN:2,UP+RUN:2,USE:2,:30,RIGHT:11,UP+RUN:2,UP+RUN:2,RIGHT:11,UP+RUN:4,RIGHT:9,RIGHT:14,UP+RUN:7,UP+RUN:4,RIGHT:30,RIGHT:20,UP+RUN:12,UP+RUN:7,USE:2,:30,:30,LEFT:30,UP+RUN:2,USE:2,:30,:30,UP+RUN:2,RIGHT:7,UP+RUN:4,UP+RUN:2,RIGHT:30,RIGHT:18,UP+RUN:12,UP+RUN:12,UP+RUN:12,UP+RUN:12,RIGHT:12,RIGHT:12,RIGHT:8,UP+RUN:5,UP+RUN:3,RIGHT:27,RIGHT:9,UP+RUN:12,UP+RUN:7,LEFT:30,LEFT:24,UP+RUN:12,UP+RUN:9,RIGHT:13,RIGHT:14,UP+RUN:5,RIGHT:9,USE:2,:30,:40,LEFT:17,UP+RUN:10,UP+RUN:7,LEFT:10,LEFT:9,UP+RUN:5,UP+RUN:5,UP+RUN:3,UP+RUN:5,RIGHT:18,RIGHT:23,UP+RUN:3,UP+RUN:3,USE:2,:30,:40,LEFT:12,UP+RUN:5,UP+RUN:4,UP+RUN:4,USE:2,:30,RIGHT:10,UP+RUN:4,UP+RUN:4,STRAFE_L+UP+RUN:15,UP+RUN:5,UP+RUN:5,UP+RUN:5,UP+RUN:4,LEFT:10,UP+RUN:4,USE:2,:30,UP+RUN:4,LEFT:8,USE:2,:30,:40,RIGHT:7,UP+RUN:4,UP+RUN:4,USE:2,:30,RIGHT:8,UP+RUN:4,UP+RUN:3,USE:2,:30,:40,RIGHT:30,RIGHT:26,UP+RUN:5,UP+RUN:3,UP+RUN:5,USE:2,:30,:40,LEFT:30,LEFT:21,UP+RUN:4,UP+RUN:2,RIGHT:30,RIGHT:24,UP+RUN:3,UP+RUN:2,USE:2,:30,:40,LEFT:30,LEFT:8,UP+RUN:6,UP+RUN:4,UP+RUN:4,RIGHT:20,RIGHT:18,UP+RUN:9,UP+RUN:4,LEFT:27,LEFT:13,UP+RUN:11,UP+RUN:4,RIGHT:17,RIGHT:30,RIGHT:8,UP+RUN:7,UP+RUN:4,LEFT:7,UP+RUN:11,UP+RUN:3,USE:2,:30,:30,LEFT:30,LEFT:17,UP+RUN:12,UP+RUN:12,UP+RUN:12,UP+RUN:12,RIGHT:8,UP+RUN:12,UP+RUN:12,USE:2,:30,UP+RUN:12,LEFT:9,UP+RUN:12,UP+RUN:10,USE:2,:30,:30,UP+RUN:2,UP+RUN:5,RIGHT:7,RIGHT:12,RIGHT:7,UP+RUN:4,UP+RUN:2,LEFT:9,UP+RUN:3,LEFT:7,UP+RUN:5,UP+RUN:2,RIGHT:7,UP+RUN:3,UP+RUN:6,UP+RUN:7,LEFT:10,LEFT:16,UP+RUN:9,LEFT:9,LEFT:10,UP+RUN:5,LEFT:9,RIGHT:9,UP+RUN:4,UP+RUN:2,UP+RUN:5,RIGHT:7,RIGHT:8,UP+RUN:5,LEFT:7,LEFT:8,UP+RUN:4,UP+RUN:2,LEFT:23,UP+RUN:12,LEFT:14,RIGHT:7,FIRE:12,UP+RUN:12,RIGHT:9,UP+RUN:6,RIGHT:12,RIGHT:30,UP+RUN:2,RIGHT:18,UP+RUN:12,UP+RUN:12,LEFT:23,FIRE:12,RIGHT:21,UP+RUN:10,UP+RUN:10,USE:2,:30,UP+RUN:10,UP+RUN:10,STRAFE_L+UP+RUN:15,RIGHT:25,RIGHT:14,UP+RUN:12,UP+RUN:8,LEFT:13,LEFT:30,LEFT:14,UP+RUN:5,UP+RUN:3,RIGHT:30,RIGHT:21,UP+RUN:8,UP+RUN:4,LEFT:10,LEFT:30,LEFT:16,UP+RUN:10,UP+RUN:5,RIGHT:30,RIGHT:24,UP+RUN:11,UP+RUN:5,LEFT:12,LEFT:30,LEFT:13,UP+RUN:12,UP+RUN:10,RIGHT:30,RIGHT:23,UP+RUN:12,UP+RUN:6,RIGHT:10,RIGHT:28,RIGHT:8,UP+RUN:3,UP+RUN:2,LEFT:21,LEFT:14,UP+RUN:4,UP+RUN:3,RIGHT:16,RIGHT:10,UP+RUN:4,UP+RUN:3,UP+RUN:5,LEFT:9,LEFT:8,UP+RUN:4,LEFT:10,RIGHT:16,USE:2,:30,:30,UP+RUN:7,UP+RUN:5,UP+RUN:2,USE:2,:30,:30,LEFT:12,UP+RUN:2,UP+RUN:5,RIGHT:9,UP+RUN:12,LEFT:7,UP+RUN:12,UP+RUN:12,UP+RUN:12,UP+RUN:12,UP+RUN:12,RIGHT:9,UP+RUN:12,UP+RUN:9,LEFT:9,UP+RUN:12,UP+RUN:12,FIRE:12,FIRE:12,FIRE:12,RIGHT:30,UP+RUN:12,UP+RUN:12,FIRE:12,RIGHT:30,RIGHT:16,UP+RUN:3,UP+RUN:2,USE:2,:30,:30,RIGHT:30,RIGHT:12,UP+RUN:12,UP+RUN:12,RIGHT:30,USE:2,:30,:30,RIGHT:25,FIRE:12,FIRE:12,FIRE:12,FIRE:12,RIGHT:30,RIGHT:23,UP+RUN:2,UP+RUN:2,USE:2,:30,UP+RUN:2,UP+RUN:5,RIGHT:8,UP+RUN:12,UP+RUN:12,UP+RUN:12,LEFT:26,LEFT:9,FIRE:12,LEFT:29,FIRE:12,RIGHT:30,RIGHT:27,UP+RUN:11,LEFT:8,UP+RUN:6,RIGHT:9,RIGHT:10,UP+RUN:6,RIGHT:8,RIGHT:17,FIRE:12,FIRE:12,FIRE:12,FIRE:12,LEFT:7,UP+RUN:4,UP+RUN:2,UP+RUN:4,RIGHT:9,UP+RUN:4,RIGHT:9,LEFT:8,UP+RUN:4,UP+RUN:3,LEFT:9,UP+RUN:5,LEFT:9,UP+RUN:2,RIGHT:12,UP+RUN:2,RIGHT:18,UP+RUN:6,RIGHT:10,LEFT:21,UP+RUN:12,UP+RUN:12,UP+RUN:10,USE:2,:30,:40,LEFT:27,UP+RUN:2,RIGHT:17,RIGHT:7,UP+RUN:3,UP+RUN:2,USE:2,:30,:40,USE:2,:30,:40,RIGHT:12,FIRE:12,LEFT:12,UP+RUN:5,UP+RUN:3,UP+RUN:5,UP+RUN:3,UP+RUN:3,USE:2,:30,RIGHT:26,FIRE:12,RIGHT:30,RIGHT:28,FIRE:12,UP+RUN:5,UP+RUN:3,RIGHT:29,UP+RUN:12,UP+RUN:12,RIGHT:14,RIGHT:23,UP+RUN:3,UP+RUN:2,LEFT:30,LEFT:9,USE:2,:30,:30,USE:2,:30,:30,LEFT:26,UP+RUN:11,UP+RUN:5,USE:2,:30,:30,RIGHT:29,UP+RUN:12,UP+RUN:9,RIGHT:16,RIGHT:10,UP+RUN:3,UP+RUN:2,UP+RUN:12,RIGHT:12,UP+RUN:3,UP+RUN:2,LEFT:10,UP+RUN:12,UP+RUN:6,RIGHT:9,RIGHT:17,RIGHT:27,UP+RUN:7,UP+RUN:4,LEFT:30,LEFT:22,UP+RUN:7,UP+RUN:4,RIGHT:12,RIGHT:30,RIGHT:15,UP+RUN:12,UP+RUN:7,LEFT:30,LEFT:22,UP+RUN:12,UP+RUN:5,UP+RUN:5,LEFT:10,LEFT:30,LEFT:15,UP+RUN:2,UP+RUN:2,RIGHT:30,RIGHT:14,UP+RUN:7,UP+RUN:4,UP+RUN:6,USE:2,:30,:30,UP+RUN:9,RIGHT:8,USE:2,:30,:30,FIRE:12,RIGHT:13,FIRE:12,UP+RUN:2,UP+RUN:3,LEFT:26,FIRE:12,RIGHT:22,LEFT:11,FIRE:12,LEFT:20,UP+RUN:9,RIGHT:28,USE:2,:30,:40,RIGHT:28,FIRE:12,LEFT:26,UP+RUN:12,UP+RUN:9,RIGHT:25,RIGHT:11,UP+RUN:8,LEFT:9,LEFT:15,LEFT:11,UP+RUN:3,UP+RUN:2,USE:2,:30,:40,LEFT:30,UP+RUN:2,UP+RUN:2,RIGHT:18,RIGHT:14,UP+RUN:5,UP+RUN:4,LEFT:11,LEFT:7,UP+RUN:4,UP+RUN:3,RIGHT:8,USE:2,:30");
+        assert!(doom.game.state == GameState::Intermission);
+        assert_eq!(doom.game.episode, 1);
+        assert_eq!(doom.game.map, 2);
+        assert_eq!(doom.level.leveltime, 7830);
+        let p = &doom.game.players[doom.game.console_player];
+        assert_eq!(p.health, 33);
+        assert_eq!(p.armorpoints, 29);
+        assert_eq!(p.ammo[0], 104);
+        assert_eq!(p.ammo[1], 21);
+        assert_eq!(p.killcount, 18);
+        assert_eq!(doom.level.totalkills, 41);
+        assert_eq!(p.itemcount, 0);
+        assert_eq!(doom.level.totalitems, 42);
+        assert_eq!(p.secretcount, 1);
+        assert_eq!(doom.level.totalsecret, 6);
+        // Part 4: FIRE taps accelerate the intermission into
+        // E1M3, then the final wait from the drive.
+        run_script(&mut doom, "FIRE:2,FIRE:2,FIRE:2,FIRE:2,FIRE:2,FIRE:2");
+        assert!(doom.game.state == GameState::Level);
+        assert_eq!(doom.game.episode, 1);
+        assert_eq!(doom.game.map, 3);
+        assert_eq!(doom.level.leveltime, 1);
+        let p = &doom.game.players[doom.game.console_player];
+        let (x, y) = match p.mo {
+            Some(m) => {
+                let mo = &doom.level.mobjs[m];
+                (
+                    mo.x / crate::fixed::FRACUNIT,
+                    mo.y / crate::fixed::FRACUNIT,
+                )
+            }
+            None => (0, 0),
+        };
+        assert_eq!(x, -1472);
+        assert_eq!(y, -3344);
+        assert_eq!(p.health, 33);
+        assert_eq!(p.armorpoints, 29);
+        assert_eq!(p.ammo[0], 104);
+        assert_eq!(p.ammo[1], 21);
+        assert_eq!(p.killcount, 0);
+        assert_eq!(doom.level.totalkills, 74);
+        assert_eq!(p.itemcount, 0);
+        assert_eq!(doom.level.totalitems, 95);
+        assert_eq!(doom.sim_hash(), 0x1e93c030);
+        run_script(&mut doom, ":40");
+        assert_eq!(doom.level.leveltime, 42);
+        assert_eq!(doom.sim_hash(), 0xaf2a6a95);
+    }
+
     #[test]
     fn attract_sequence_cycles_title_demo_credit() {
         let mut doom = match real_doom() {

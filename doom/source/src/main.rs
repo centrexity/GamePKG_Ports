@@ -226,8 +226,16 @@ fn print_sim_state(doom: &Doom, label: &str) {
         }
         _ => (0, 0, 0, 0, 0, 0),
     };
+    let mut owned: u32 = 0;
+    let mut k: usize = 0;
+    while k < p.weaponowned.len() {
+        if p.weaponowned[k] {
+            owned = owned | (1 << k);
+        }
+        k = k + 1;
+    }
     println!(
-        "{}: state={} episode={} map={} leveltime={} pos=({},{},{}) zraw={} floorz={} angle={} health={} armor={} cheats={} ammo=[{},{},{},{}] kills={}/{} items={}/{} secrets={}/{} monsters_alive={} sim_hash={:08x}",
+        "{}: state={} episode={} map={} leveltime={} pos=({},{},{}) zraw={} floorz={} angle={} health={} armor={} cheats={} ammo=[{},{},{},{}] wpn={} owned={:#x} kills={}/{} items={}/{} secrets={}/{} monsters_alive={} sim_hash={:08x}",
         label,
         state_name(doom),
         doom.game.episode,
@@ -246,6 +254,8 @@ fn print_sim_state(doom: &Doom, label: &str) {
         p.ammo[1],
         p.ammo[2],
         p.ammo[3],
+        p.readyweapon.as_usize(),
+        owned,
         p.killcount,
         doom.level.totalkills,
         p.itemcount,
@@ -700,6 +710,688 @@ impl FrameTimes {
     }
 }
 
+// ---- Phase 6 playthrough: waypoint autopilot (main.rs only) ----
+//
+// --drive "G x y;U;W n;F;A deg;3;2" drives the console player
+// through a list of waypoints with directed navigation (not blind
+// wandering): steer toward each waypoint, USE doors/switches,
+// wait for lifts, and fire at monsters that block the path.
+// Every segment is recorded as a "KEYS:COUNT" play-script
+// segment (the same hold/release/idle-tic semantics as --play
+// and the lib tests' run_script), so a successful drive can be
+// replayed verbatim and pinned as a lib test.
+//
+// Waypoint tokens (separated by ';'):
+//   G x y  go to map point (x,y), arrive within 32 units
+//   U      press USE 2 tics, then wait 30 (door / switch)
+//   W n    wait n tics
+//   F      face the nearest live monster and fire one burst
+//   A deg  turn to absolute angle deg (0 east, 90 north)
+//   3      select shotgun (key '3', 1 tic)
+//   2      select pistol (key '2', 1 tic)
+//
+// --from-e1m1 first replays the pinned E1M1 exit script and the
+// intermission accel, so the drive starts in E1M2 with the real
+// episode carry-over state (health 40, pistol+shotgun, 44/8
+// ammo). Without it the drive starts a fresh E1M2 (health 100)
+// for route development. When the exit switch fires and the
+// game enters the intermission, the driver accelerates it with
+// FIRE taps and keeps driving the remaining waypoints in the
+// next level, so one --drive run can span E1M2 -> E1M3 -> ...
+// The recorded script is the whole chain and is printed at the
+// end (and written to --drive-record <path> when given).
+
+const E1M1_EXIT_SCRIPT: &str = "UP:130,LEFT:29,UP:12,RIGHT:29,DOWN:10,RIGHT:29,UP:40,LEFT:29,UP:60,UP:10,RIGHT:28,UP+RUN:30,USE:2,UP+RUN:40,RIGHT:28,UP+RUN:7,LEFT:28,UP+RUN:60,UP+RUN:6,RIGHT:28,UP+RUN:6,LEFT:28,UP+RUN:15,RIGHT:28,STRAFE_R+UP+RUN:25,UP+RUN:40,UP+RUN:30,LEFT:28,UP+RUN:15,RIGHT:28,UP+RUN:35,USE:2,UP+RUN:45,FIRE:80,UP+RUN:25,USE:2,UP+RUN:35,RIGHT:28,UP:4,USE:2,UP:8,USE:2";
+
+#[derive(Clone, Copy, PartialEq)]
+enum WpKind {
+    Go,
+    Use,
+    Wait,
+    Fire,
+    Face,
+    Weapon,
+}
+
+#[derive(Clone, Copy)]
+struct Waypoint {
+    kind: WpKind,
+    x: i32,
+    y: i32,
+    n: u32,
+}
+
+fn parse_drive_spec(spec: &str) -> Vec<Waypoint> {
+    let mut out: Vec<Waypoint> = Vec::new();
+    for tok in spec.split(';') {
+        let t = tok.trim();
+        if t.is_empty() {
+            continue;
+        }
+        let mut parts = t.split_whitespace();
+        let head = parts.next().unwrap_or("");
+        match head {
+            "G" => {
+                let x: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
+                let y: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
+                out.push(Waypoint { kind: WpKind::Go, x, y, n: 0 });
+            }
+            "U" => out.push(Waypoint { kind: WpKind::Use, x: 0, y: 0, n: 0 }),
+            "W" => {
+                let n: u32 = parts.next().unwrap_or("0").parse::<u32>().unwrap_or(0);
+                out.push(Waypoint { kind: WpKind::Wait, x: 0, y: 0, n });
+            }
+            "F" => out.push(Waypoint { kind: WpKind::Fire, x: 0, y: 0, n: 0 }),
+            "A" => {
+                let d: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
+                out.push(Waypoint { kind: WpKind::Face, x: d, y: 0, n: 0 });
+            }
+            "2" | "3" => {
+                out.push(Waypoint {
+                    kind: WpKind::Weapon,
+                    x: head.parse::<i32>().unwrap_or(2),
+                    y: 0,
+                    n: 0,
+                });
+            }
+            _ => eprintln!("doom-dev: unknown drive token {}", t),
+        }
+    }
+    out
+}
+
+struct Drive {
+    recorded: String,
+    tics: u64,
+}
+
+impl Drive {
+    fn new() -> Drive {
+        Drive { recorded: String::new(), tics: 0 }
+    }
+
+    // Hold `keys` for `count` tics, release, one idle tic — the
+    // --play / run_script segment semantics. Records the
+    // segment as "KEYS:COUNT".
+    fn segment(&mut self, doom: &mut Doom, keys: &[u8], count: u32) {
+        if count == 0 {
+            return;
+        }
+        for k in keys {
+            doom.keys.set(*k, true);
+        }
+        let mut c: u32 = 0;
+        while c < count {
+            doom.tick();
+            c = c + 1;
+            self.tics = self.tics + 1;
+        }
+        for k in keys {
+            doom.keys.set(*k, false);
+        }
+        doom.tick();
+        self.tics = self.tics + 1;
+        if !self.recorded.is_empty() {
+            self.recorded.push(',');
+        }
+        let mut first = true;
+        for k in keys {
+            if !first {
+                self.recorded.push('+');
+            }
+            first = false;
+            self.recorded.push_str(key_name(*k));
+        }
+        self.recorded.push(':');
+        self.recorded.push_str(&count.to_string());
+    }
+
+    // Replay a --play-style script string through segments.
+    fn run_script_str(&mut self, doom: &mut Doom, script: &str) {
+        for seg in script.split(',') {
+            let (keys_part, count_part) = match seg.split_once(':') {
+                Some((k, c)) => (k, c),
+                None => continue,
+            };
+            let count: u32 = count_part.parse::<u32>().unwrap_or(0);
+            let mut held: Vec<u8> = Vec::new();
+            for key in keys_part.split('+') {
+                if let Some(k) = play_keys(key) {
+                    held.push(k);
+                }
+            }
+            self.segment(doom, &held, count);
+        }
+    }
+}
+
+fn key_name(k: u8) -> &'static str {
+    match k {
+        _ if k == input::KEY_UPARROW => "UP",
+        _ if k == input::KEY_DOWNARROW => "DOWN",
+        _ if k == input::KEY_LEFTARROW => "LEFT",
+        _ if k == input::KEY_RIGHTARROW => "RIGHT",
+        _ if k == input::KEY_FIRE => "FIRE",
+        _ if k == input::KEY_USE => "USE",
+        _ if k == input::KEY_RSHIFT => "RUN",
+        _ if k == input::KEY_RALT => "STRAFE",
+        _ if k == input::KEY_STRAFE_L => "STRAFE_L",
+        _ if k == input::KEY_STRAFE_R => "STRAFE_R",
+        b'2' => "2",
+        b'3' => "3",
+        _ => "?",
+    }
+}
+
+// Console player position (map units), facing (degrees,
+// 0 east, 90 north), health. None if the player has no mobj.
+fn player_state(doom: &Doom) -> Option<(i32, i32, f64, i32)> {
+    let p = &doom.game.players[doom.game.console_player];
+    let m = p.mo?;
+    if m >= doom.level.mobjs.len() {
+        return None;
+    }
+    let mo = &doom.level.mobjs[m];
+    let angle = ((mo.angle as u64 * 360) >> 32) as f64;
+    Some((
+        mo.x / doom::fixed::FRACUNIT,
+        mo.y / doom::fixed::FRACUNIT,
+        angle,
+        p.health,
+    ))
+}
+
+fn angle_to(x1: i32, y1: i32, x2: i32, y2: i32) -> f64 {
+    let dx = (x2 - x1) as f64;
+    let dy = (y2 - y1) as f64;
+    let mut a = dy.atan2(dx).to_degrees();
+    if a < 0.0 {
+        a = a + 360.0;
+    }
+    a
+}
+
+// Normalised turn from `from` to `to`, in (-180, 180];
+// positive means turn left (counterclockwise).
+fn angle_diff(to: f64, from: f64) -> f64 {
+    let mut d = to - from;
+    while d > 180.0 {
+        d = d - 360.0;
+    }
+    while d <= -180.0 {
+        d = d + 360.0;
+    }
+    d
+}
+
+// Player's z height in map units (for the combat height check).
+fn player_z(doom: &Doom) -> i32 {
+    let p = &doom.game.players[doom.game.console_player];
+    match p.mo {
+        Some(m) if m < doom.level.mobjs.len() => {
+            doom.level.mobjs[m].z / doom::fixed::FRACUNIT
+        }
+        _ => 0,
+    }
+}
+
+// Nearest live monster: (index, x, y, dist, angle-to, type, z).
+// None if no live monster is within 600 units.
+fn nearest_monster(doom: &Doom) -> Option<(usize, i32, i32, f64, f64, i32, i32)> {
+    let (px, py, _pa, _ph) = player_state(doom)?;
+    let mut best: Option<(usize, i32, i32, f64, f64, i32, i32)> = None;
+    let mut i: usize = 0;
+    while i < doom.level.mobjs.len() {
+        let m = &doom.level.mobjs[i];
+        if !m.removed
+            && m.health > 0
+            && m.flags & doom::p_mobj::MF_COUNTKILL != 0
+        {
+            let mx = m.x / doom::fixed::FRACUNIT;
+            let my = m.y / doom::fixed::FRACUNIT;
+            let dx = (mx - px) as f64;
+            let dy = (my - py) as f64;
+            let d = (dx * dx + dy * dy).sqrt();
+            if d < 600.0 {
+                let a = angle_to(px, py, mx, my);
+                let better = match best {
+                    Some((_, _, _, bd, _, _, _)) => d < bd,
+                    None => true,
+                };
+                if better {
+                    best = Some((
+                        i,
+                        mx,
+                        my,
+                        d,
+                        a,
+                        m.mobj_type as i32,
+                        m.z / doom::fixed::FRACUNIT,
+                    ));
+                }
+            }
+        }
+        i = i + 1;
+    }
+    best
+}
+
+// Advance an intermission with short FIRE taps only — no UP
+// keys: a trailing UP segment would keep running after the
+// new level starts and walk the player into the next level's
+// monsters before the drive begins. (The recorded
+// E1M1_INTERMISSION_SCRIPT has UP segments that do exactly
+// that; it is only for the pinned E1M1 test, not for driving.)
+fn accelerate_intermission(drive: &mut Drive, doom: &mut Doom) {
+    let mut guard: u32 = 0;
+    while doom.game.state == doom::g_game::GameState::Intermission && guard < 40 {
+        drive.run_script_str(doom, "FIRE:2");
+        guard = guard + 1;
+    }
+}
+
+// Drive the waypoint list starting at index `start_wi`.
+// Returns (next waypoint index, arrived at all, reason).
+// Stops early (returning the current index) on death, on
+// leaving the level (exit -> intermission), or on getting
+// stuck, so the caller can accelerate the intermission and
+// resume the remaining waypoints in the next level.
+fn drive_waypoints(
+    doom: &mut Doom,
+    wps: &[Waypoint],
+    drive: &mut Drive,
+    start_wi: usize,
+) -> (usize, bool, String) {
+    let mut wi: usize = start_wi;
+    let mut blocked: u32 = 0;
+    let mut strafe_tried: u32 = 0;
+    // Combat target: (mobj index, health when first engaged,
+    // bursts fired at it). If two bursts do not lower its
+    // health the shots are missing — abandon it so the drive
+    // does not burn all its ammo on a target it cannot hit.
+    let mut target: Option<(usize, i32, u32)> = None;
+    let mut ignored: Vec<(usize, u64)> = Vec::new();
+    while wi < wps.len() {
+        // Death or level change ends the drive for this leg.
+        let (px, py, pa, health) = match player_state(doom) {
+            Some(s) => s,
+            None => {
+                println!("drive: player has no mobj at wp {} — abort", wi);
+                return (wi, false, String::from("no mobj"));
+            }
+        };
+        if health <= 0 {
+            println!(
+                "drive: DIED at ({},{}) health={} leveltime={} wp={} sim_hash={:08x}",
+                px,
+                py,
+                health,
+                doom.level.leveltime,
+                wi,
+                doom.sim_hash()
+            );
+            return (wi, false, String::from("died"));
+        }
+        if doom.game.state != doom::g_game::GameState::Level {
+            println!(
+                "drive: state={} at wp {} pos=({},{}) leveltime={} — intermission/level change",
+                state_name(doom),
+                wi,
+                px,
+                py,
+                doom.level.leveltime
+            );
+            return (wi, false, String::from("not in level"));
+        }
+        let wp = wps[wi];
+        match wp.kind {
+            WpKind::Go => {
+                let dx = (wp.x - px) as f64;
+                let dy = (wp.y - py) as f64;
+                let dist = (dx * dx + dy * dy).sqrt();
+                if dist < 32.0 {
+                    println!(
+                        "drive: arrived wp {} G ({},{}) pos=({},{}) health={} armor={} ammo=[{},{},{},{}] kills={}/{} leveltime={} sim_hash={:08x}",
+                        wi,
+                        wp.x,
+                        wp.y,
+                        px,
+                        py,
+                        health,
+                        doom.game.players[doom.game.console_player].armorpoints,
+                        doom.game.players[doom.game.console_player].ammo[0],
+                        doom.game.players[doom.game.console_player].ammo[1],
+                        doom.game.players[doom.game.console_player].ammo[2],
+                        doom.game.players[doom.game.console_player].ammo[3],
+                        doom.game.players[doom.game.console_player].killcount,
+                        doom.level.totalkills,
+                        doom.level.leveltime,
+                        doom.sim_hash()
+                    );
+                    wi = wi + 1;
+                    blocked = 0;
+                    strafe_tried = 0;
+                    target = None;
+                    continue;
+                }
+                // Combat first: a live monster close and
+                // roughly in front gets a burst before we move
+                // on. Only inside effective range and with a
+                // tight aim (12 deg) — at 300 units a 20-degree
+                // error misses by 100 units and the drive burns
+                // all its ammo on nothing. The shotgun reaches
+                // further (280) than the pistol (200): the
+                // monsters in the lift area shoot from 200+
+                // units, and waiting until 180 lets them shred
+                // the player before it fires back.
+                // Never fire with an empty weapon.
+                let p = &doom.game.players[doom.game.console_player];
+                let bullets = p.ammo[0];
+                let shells = p.ammo[1];
+                let has_shotgun = p.weaponowned[2];
+                let ready = p.readyweapon.as_usize();
+                let shotgun_n = doom::info::WeaponType::Shotgun.as_usize();
+                let pistol_n = doom::info::WeaponType::Pistol.as_usize();
+                let ready_ammo = if ready == shotgun_n {
+                    shells
+                } else {
+                    bullets
+                };
+                // Pistol short (130): at 200 it misses
+                // twice, the abandon logic then ignores a live
+                // trooper that keeps shooting. Shotgun long
+                // (280): the lift-area monsters shoot from 200+.
+                let combat_range = if ready == shotgun_n { 280.0 } else { 130.0 };
+                if let Some((mi, _mx, _my, md, ma, mt, mz)) = nearest_monster(doom) {
+                    let mdiff = angle_diff(ma, pa);
+                    // Do not shoot at a monster far above or
+                    // below the player: at close range a target
+                    // 200 units up (an imp on the raised lift)
+                    // is nearly straight overhead, the pellets
+                    // pass underneath, and the player stands
+                    // still getting shot while missing. Run
+                    // past instead; the lift brings them down.
+                    let dz = mz - player_z(doom);
+                    let height_ok = dz.abs() < 64;
+                    let ignored_now = ignored.iter().any(|(idx, until)| {
+                        *idx == mi && drive.tics < *until
+                    });
+                    let target_health = if mi < doom.level.mobjs.len() {
+                        doom.level.mobjs[mi].health
+                    } else {
+                        0
+                    };
+                    // Drop a finished target (dead, or its
+                    // health dropped — the burst hit).
+                    if let Some((ti, th, _tb)) = target {
+                        if ti != mi || target_health <= 0 || target_health < th {
+                            target = None;
+                        }
+                    }
+                    if height_ok && !ignored_now && md < combat_range && ready_ammo > 0 {
+                        if mdiff.abs() < 12.0 {
+                            // Prefer the shotgun while it has
+                            // shells — one close blast kills a
+                            // trooper; the pistol takes several
+                            // shots and the player dies first.
+                            if has_shotgun && shells > 0 && ready != shotgun_n {
+                                drive.segment(doom, &[b'3'], 1);
+                                continue;
+                            }
+                            if shells == 0 && ready != pistol_n {
+                                drive.segment(doom, &[b'2'], 1);
+                                continue;
+                            }
+                            // Engage (or keep engaging) it.
+                            let (th, tb) = match target {
+                                Some((ti, h, b)) if ti == mi => (h, b),
+                                _ => (target_health, 0),
+                            };
+                            if tb >= 3 && target_health >= th {
+                                // Three bursts, no damage: the
+                                // shots miss. Abandon it for
+                                // 350 tics and walk on.
+                                println!(
+                                    "drive: abandoning monster type={} idx={} dist={:.0} (no damage after {} bursts)",
+                                    mt, mi, md, tb
+                                );
+                                ignored.push((mi, drive.tics + 350));
+                                target = None;
+                            } else {
+                                println!(
+                                    "drive: combat burst at wp {} monster type={} idx={} dist={:.0} anglediff={:.0} health={} ammo=[{},{}]",
+                                    wi,
+                                    mt,
+                                    mi,
+                                    md,
+                                    mdiff,
+                                    health,
+                                    bullets,
+                                    shells
+                                );
+                                target = Some((mi, th, tb + 1));
+                                drive.segment(doom, &[input::KEY_FIRE], 12);
+                                continue;
+                            }
+                        } else if md < 120.0 {
+                            // Close but off-axis: turn toward it.
+                            let n = turn_tics(mdiff.abs());
+                            let key = if mdiff > 0.0 {
+                                input::KEY_LEFTARROW
+                            } else {
+                                input::KEY_RIGHTARROW
+                            };
+                            drive.segment(doom, &[key], n);
+                            continue;
+                        }
+                    } else if height_ok
+                        && !ignored_now
+                        && md < combat_range
+                        && ready_ammo == 0
+                    {
+                        // Empty weapon: switch to the one with
+                        // ammo instead of clicking dry.
+                        if has_shotgun && shells > 0 && ready != shotgun_n
+                        {
+                            drive.segment(doom, &[b'3'], 1);
+                            continue;
+                        }
+                        if bullets > 0 && ready != pistol_n
+                        {
+                            drive.segment(doom, &[b'2'], 1);
+                            continue;
+                        }
+                    }
+                }
+                // Steer toward the waypoint.
+                let want = angle_to(px, py, wp.x, wp.y);
+                let diff = angle_diff(want, pa);
+                if diff.abs() > 12.0 {
+                    let n = turn_tics(diff.abs());
+                    let key = if diff > 0.0 {
+                        input::KEY_LEFTARROW
+                    } else {
+                        input::KEY_RIGHTARROW
+                    };
+                    drive.segment(doom, &[key], n);
+                } else {
+                    let n = ((dist / 14.0) as u32).clamp(2, 12);
+                    drive.segment(
+                        doom,
+                        &[input::KEY_UPARROW, input::KEY_RSHIFT],
+                        n,
+                    );
+                    let (nx, ny, _, _) = player_state(doom).unwrap_or((px, py, pa, health));
+                    // Progress is measured toward the waypoint,
+                    // not raw movement: sliding sideways along
+                    // a door face (or a strafe recovery) moves
+                    // the player without getting it closer, and
+                    // must NOT reset the blocked counter —
+                    // otherwise the counter never reaches the
+                    // USE at blocked==4 and the drive grinds
+                    // along the door for thousands of tics.
+                    let ndx = (wp.x - nx) as f64;
+                    let ndy = (wp.y - ny) as f64;
+                    let ndist = (ndx * ndx + ndy * ndy).sqrt();
+                    let progress = dist - ndist;
+                    if progress < 3.0 {
+                        blocked = blocked + 1;
+                        println!(
+                            "drive: blocked {} at wp {} pos=({},{}) target=({},{}) progress={:.1}",
+                            blocked, wi, nx, ny, wp.x, wp.y, progress
+                        );
+                        // USE first: the common blocked cause in
+                        // a level is a closed door or a lift that
+                        // needs triggering, and the line is right
+                        // in front (the player faces the waypoint).
+                        // Strafing first only slides the player
+                        // along the obstacle and can reset the
+                        // counter forever (the lift at (-192,384)
+                        // ground the drive for 28k tics that way).
+                        if blocked == 2 {
+                            drive.segment(doom, &[input::KEY_USE], 2);
+                            drive.segment(doom, &[], 30);
+                        } else if blocked == 4 {
+                            // Strafe around the obstacle — long
+                            // enough (15 tics) to clear a pillar
+                            // a 6-tic strafe only slides along.
+                            let dir = if strafe_tried % 2 == 0 {
+                                input::KEY_STRAFE_L
+                            } else {
+                                input::KEY_STRAFE_R
+                            };
+                            strafe_tried = strafe_tried + 1;
+                            drive.segment(
+                                doom,
+                                &[dir, input::KEY_UPARROW, input::KEY_RSHIFT],
+                                15,
+                            );
+                        } else if blocked == 6 {
+                            // Still blocked: try the other strafe
+                            // side, long.
+                            let dir = if strafe_tried % 2 == 0 {
+                                input::KEY_STRAFE_L
+                            } else {
+                                input::KEY_STRAFE_R
+                            };
+                            strafe_tried = strafe_tried + 1;
+                            drive.segment(
+                                doom,
+                                &[dir, input::KEY_UPARROW, input::KEY_RSHIFT],
+                                15,
+                            );
+                        } else if blocked >= 8 {
+                            println!(
+                                "drive: STUCK at wp {} G ({},{}) pos=({},{}) health={}",
+                                wi, wp.x, wp.y, nx, ny, health
+                            );
+                            return (wi, false, String::from("stuck"));
+                        }
+                    } else {
+                        blocked = 0;
+                    }
+                }
+            }
+            WpKind::Use => {
+                // Face the next Go waypoint first: the door or
+                // switch is in the direction of travel, and a
+                // USE in a stray facing (left over from a combat
+                // turn) misses the line entirely.
+                if wi + 1 < wps.len() && wps[wi + 1].kind == WpKind::Go {
+                    let want = angle_to(px, py, wps[wi + 1].x, wps[wi + 1].y);
+                    let diff = angle_diff(want, pa);
+                    if diff.abs() > 10.0 {
+                        let n = turn_tics(diff.abs());
+                        let key = if diff > 0.0 {
+                            input::KEY_LEFTARROW
+                        } else {
+                            input::KEY_RIGHTARROW
+                        };
+                        drive.segment(doom, &[key], n);
+                    }
+                }
+                println!(
+                    "drive: USE at wp {} pos=({},{}) angle={:.0} health={} leveltime={}",
+                    wi, px, py, pa, health, doom.level.leveltime
+                );
+                drive.segment(doom, &[input::KEY_USE], 2);
+                drive.segment(doom, &[], 30);
+                wi = wi + 1;
+                blocked = 0;
+            }
+            WpKind::Wait => {
+                drive.segment(doom, &[], wp.n);
+                wi = wi + 1;
+            }
+            WpKind::Fire => {
+                // Face the nearest monster and fire one burst.
+                if let Some((_mi, _mx, _my, _md, ma, _mt, _mz)) = nearest_monster(doom) {
+                    let diff = angle_diff(ma, pa);
+                    if diff.abs() > 8.0 {
+                        let n = turn_tics(diff.abs());
+                        let key = if diff > 0.0 {
+                            input::KEY_LEFTARROW
+                        } else {
+                            input::KEY_RIGHTARROW
+                        };
+                        drive.segment(doom, &[key], n);
+                    }
+                }
+                drive.segment(doom, &[input::KEY_FIRE], 12);
+                wi = wi + 1;
+            }
+            WpKind::Face => {
+                // Loop until the angle is reached: a single
+                // turn segment caps at 30 tics (~100 deg), so
+                // a 180-degree turn undershoots and the player
+                // ends up facing the wrong way (the E1M2 exit
+                // switch was missed that way).
+                let mut cur = pa;
+                let mut guard: u32 = 0;
+                loop {
+                    let diff = angle_diff(wp.x as f64, cur);
+                    if diff.abs() <= 8.0 || guard >= 6 {
+                        break;
+                    }
+                    guard = guard + 1;
+                    let n = turn_tics(diff.abs());
+                    let key = if diff > 0.0 {
+                        input::KEY_LEFTARROW
+                    } else {
+                        input::KEY_RIGHTARROW
+                    };
+                    drive.segment(doom, &[key], n);
+                    let (_x, _y, na, _h) =
+                        player_state(doom).unwrap_or((px, py, cur, health));
+                    cur = na;
+                }
+                wi = wi + 1;
+            }
+            WpKind::Weapon => {
+                // '2' pistol, '3' shotgun.
+                let k = (b'0' + wp.x as u8) as u8;
+                drive.segment(doom, &[k], 1);
+                wi = wi + 1;
+            }
+        }
+        if drive.tics > 60000 {
+            println!("drive: tic budget exceeded at wp {}", wi);
+            return (wi, false, String::from("tic budget"));
+        }
+    }
+    (wi, true, String::from("all waypoints"))
+}
+
+// Turn-segment length for |diff| degrees: the first 6 tics
+// of a hold turn slowly (1.76 deg/tic), then 3.5 deg/tic.
+fn turn_tics(diff: f64) -> u32 {
+    if diff <= 10.0 {
+        return 6;
+    }
+    let n = 6.0 + (diff - 10.0) / 3.5;
+    (n.ceil() as u32).clamp(1, 30)
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let mut wad_path: String = DEFAULT_WAD.to_string();
@@ -710,6 +1402,9 @@ fn main() {
     let mut demo: Option<String> = None;
     let mut menu_script: Option<String> = None;
     let mut play_script: Option<String> = None;
+    let mut drive_spec: Option<String> = None;
+    let mut drive_from_e1m1 = false;
+    let mut drive_record: Option<String> = None;
     let mut idle: Option<u64> = None;
     let mut skill = doom::d_iwad::Skill::Medium;
     let mut episode: i32 = 1;
@@ -745,6 +1440,23 @@ fn main() {
             i = i + 1;
         } else if args[i] == "--play" && i + 1 < args.len() {
             play_script = Some(args[i + 1].clone());
+            i = i + 1;
+        } else if args[i] == "--drive" && i + 1 < args.len() {
+            drive_spec = Some(args[i + 1].clone());
+            i = i + 1;
+        } else if args[i] == "--drive-file" && i + 1 < args.len() {
+            match std::fs::read_to_string(&args[i + 1]) {
+                Ok(text) => drive_spec = Some(text),
+                Err(e) => {
+                    eprintln!("doom-dev: cannot read drive file {}: {}", args[i + 1], e);
+                    return;
+                }
+            }
+            i = i + 1;
+        } else if args[i] == "--from-e1m1" {
+            drive_from_e1m1 = true;
+        } else if args[i] == "--drive-record" && i + 1 < args.len() {
+            drive_record = Some(args[i + 1].clone());
             i = i + 1;
         } else if args[i] == "--idle" && i + 1 < args.len() {
             idle = Some(args[i + 1].parse::<u64>().unwrap_or(1));
@@ -816,7 +1528,7 @@ fn main() {
         Some(s) => s != "title" && s != "attract",
         None => false,
     };
-    let mut doom = if demo.is_some() || play_script.is_some() || idle.is_some() || savetest || ft_no_title {
+    let mut doom = if demo.is_some() || play_script.is_some() || idle.is_some() || savetest || ft_no_title || drive_spec.is_some() {
         match Doom::new_no_title(bytes) {
             Ok(d) => d,
             Err(_) => {
@@ -1177,6 +1889,70 @@ fn main() {
         );
         if let Some(path) = &dump {
             write_dump(path, &doom.video.frame);
+        }
+        return;
+    }
+    if let Some(spec) = drive_spec {
+        // Waypoint autopilot drive. With --from-e1m1 the pinned
+        // E1M1 exit script + intermission accel run first, so
+        // the drive starts in E1M2 with the episode
+        // carry-over state; otherwise a fresh level starts
+        // at the chosen episode/map/skill.
+        let mut drive = Drive::new();
+        if drive_from_e1m1 {
+            doom.defer_init_new(skill, 1, 1);
+            doom.tick();
+            drive.run_script_str(&mut doom, E1M1_EXIT_SCRIPT);
+            print_sim_state(&doom, "drive after e1m1 exit");
+            accelerate_intermission(&mut drive, &mut doom);
+            print_sim_state(&doom, "drive after e1m1 intermission");
+        } else {
+            doom.defer_init_new(skill, episode, map);
+            doom.tick();
+        }
+        print_sim_state(&doom, "drive start");
+        let wps = parse_drive_spec(&spec);
+        println!("drive: {} waypoints", wps.len());
+        let mut wi: usize = 0;
+        loop {
+            let (next, done, reason) =
+                drive_waypoints(&mut doom, &wps, &mut drive, wi);
+            wi = next;
+            if done {
+                println!("drive: DONE ({})", reason);
+                break;
+            }
+            if doom.game.state == doom::g_game::GameState::Intermission {
+                // Accelerate the intermission with short FIRE
+                // taps only (see accelerate_intermission), then
+                // keep driving the remaining waypoints in the
+                // next level.
+                println!("drive: intermission at wp {} — accelerating", wi);
+                accelerate_intermission(&mut drive, &mut doom);
+                print_sim_state(&doom, "drive post-intermission");
+                if doom.game.state == doom::g_game::GameState::Level {
+                    continue;
+                }
+            }
+            println!("drive: stopped at wp {}: {}", wi, reason);
+            break;
+        }
+        print_sim_state(&doom, "drive end");
+        println!(
+            "drive recorded script ({} tics): {}",
+            drive.tics, drive.recorded
+        );
+        if let Some(path) = &drive_record {
+            match std::fs::write(path, &drive.recorded) {
+                Ok(()) => println!("drive: recorded script written to {}", path),
+                Err(e) => eprintln!("doom-dev: cannot write drive record {}: {}", path, e),
+            }
+        }
+        if let Some(path) = &dump {
+            write_dump(path, &doom.video.frame);
+        }
+        if let Some(path) = &audio {
+            write_audio(path, &doom);
         }
         return;
     }

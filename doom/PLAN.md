@@ -546,21 +546,52 @@ are the `GameState` cell and `const` tables.
     leveltime 1187, kills 1/6, items 2/37; E1M2 at leveltime
     69, pos (-32,521), health 40, sim_hash 0x4fb79c79).
     Evidence: `doom-phase6-play-e1m1-e1m2.log` (drive26).
-  - E1M2 route (from WAD sector analysis, not yet driven):
-    red keycard (1136,352, sector 62, floor 248) via the east
-    staircase first, then the red-key door ld 527/528
-    (special 28, x=-720, y 320..448), up the west staircase
-    (sectors 150-162, 143, 142) to floor 248, lift ld 178
-    (special 62) down to floor 0, north, down the north
-    staircase (sectors 128-52) to floor -144, doors ld 854/865
-    (special 1), lifts ld 869 (special 88) and ld 939
-    (special 62) into the exit room (sector 48), exit switch
-    ld 873 (special 11, x=-256, y 2304..2368). The direct
-    west-side A* route is a corner leak (ld 410/407 vertex);
-    the sector-BFS route above is the real one. The exit
-    room is reached only via the lift ld 939 (static step
-    80, gap 48); grid A* `blocked()` must not be trusted
-    for doors/lifts (closed door sectors have gap 0).
+  - E1M2 exit → E1M3 DONE live 2026-12-08 evening (no cheats,
+    deterministic across two runs): a waypoint autopilot in the
+    dev binary (`--drive` / `--drive-file` / `--from-e1m1` /
+    `--drive-record`, main.rs, dev-only) steers through a
+    BFS-generated portal route (`~/workspace/doom-verification/
+    e1m2_gen_drive.py` → `e1m2_drive.txt`, 178 tokens). The
+    armor detour first (green armor (240,432) + medikit
+    (240,336) via doors ld 378/386, approach at y≈288), then
+    the shotgun (-176,496), red key (1136,352, sector 62),
+    red door ld 527/528, west staircase, tag-11 lift
+    (ld 715/178/720), tag-12 switch ld 777 (special 103, at
+    (-1536,2112) — USEing the door line ld 299/771 does
+    nothing, the sectors have ceiling at floor), north
+    staircase, exit lifts ld 869/939, exit switch ld 873
+    (face EAST, A 0 — the player enters from the west lift).
+    Load-bearing autopilot details: combat only inside
+    effective range (shotgun 280, pistol 130) with tight aim
+    (<12°), abandon a target after 3 bursts with no damage,
+    skip monsters |dz| ≥ 64; blocked measures progress
+    *toward* the waypoint (USE first at blocked==2, long
+    strafe at 4/6, STUCK ≥8); through-points 48 units past
+    each door/lift portal along the line's *normal* (side
+    picked by destination sector); Face loops until within
+    8° (max 6 turns); the intermission is accelerated with
+    FIRE:2 taps only (a recorded UP script overshoots into
+    the trooper field). Health trace: 40 → 37/25 (armor
+    door) → 50 → 100 armor → 26 (red door) → 8 (west
+    staircase) → 83 (three medikits (-1504,1456–1520)) →
+    19 (lift area) → 44 (medikit (-1536,2272)) → 22 (exit
+    doors) → 29 (medikit (-576,2432)) → 33 at E1M3 start.
+    Pinned as lib test `g_game::tests::e1m2_exit_to_e1m3`
+    (E1M1 exit → intermission leveltime 1187, health 40,
+    kills 1/6, items 2/37; E1M2 start leveltime 1, (-32,-240),
+    health 40, sim_hash `0xb0121a3e`; E1M2 exit → intermission
+    at wp 177, leveltime 7830, pos (-272,2344), health 33,
+    armor 29, ammo [104,21], kills 18/41, items 0/42, secrets
+    1/6; E1M3 start leveltime 1, (-1472,-3344), health 33,
+    armor 29, ammo [104,21], wpn=2, owned=0x7, sim_hash
+    `0x1e93c030`; drive end E1M3 leveltime 42, sim_hash
+    `0xaf2a6a95`). The test replays the recorded drive
+    script (564 tokens) with weapon-key support (`"2"`/`"3"`
+    → BT_CHANGE); `--play` cannot replay it. Evidence:
+    `~/workspace/doom-verification/e1m2_drive19.log`
+    (+ `e1m2_drive19b.log`, determinism re-run) and
+    `e1m2_demo.log` (doom-dev `--from-e1m1 --drive-file
+    e1m2_drive.txt`, byte-identical end states).
 - **Phase 6 gaps pass (branch `doom-phase6-gaps`).** The
   remaining small gaps, closed or recorded:
   1. NUKAGE edge column — NOT a port bug. The 5 px at
@@ -666,18 +697,18 @@ are the `GameState` cell and `const` tables.
   Playthrough: E1M1 exit → intermission → E1M2 done
   live, no cheats, pinned as lib test
   `g_game::tests::e1m1_exit_to_e1m2` (E1M2 end
-  sim_hash `0x4fb79c79`). E1M2 → E1M3 NOT completed
-  after two attempts: the red-key route works (key
-  pickup, red door ld 527/528 opens, player walked
-  through to sector 36) but the player died on
-  survivability (first attempt health 0 at (336,232);
-  retry health 5, body-blocked at (-1178,414)). The
-  documented next fix is an armor detour before the
-  red door (green armor (240,432) + medikit (240,336)
-  via door ld 378, approach at y≈288). E1M3–E1M9 not
-  attempted. No port bug was found in the E1M2
-  attempts (USE range 64, door rise ~28 tics, door
-  span centring are all vanilla-correct).
+  sim_hash `0x4fb79c79`). E1M2 → E1M3 DONE live
+  2026-12-08 evening, no cheats, deterministic across two
+  runs, pinned as lib test `g_game::tests::e1m2_exit_to_e1m3`
+  (E1M2 exit leveltime 7830, health 33, armor 29, kills
+  18/41, items 0/42, secrets 1/6; E1M3 start leveltime 1,
+  (-1472,-3344), health 33, armor 29, ammo [104,21], wpn=2,
+  owned=0x7, sim_hash `0x1e93c030`; drive end E1M3 leveltime
+  42, sim_hash `0xaf2a6a95`). E1M3–E1M9 not attempted.
+  No port bug was found in the E1M2 work (USE range 64,
+  door rise ~28 tics, door span centring are all
+  vanilla-correct); the two earlier failures were
+  survivability, fixed by the armor-first route.
   Incident (2026-12-08 ~23:20): the staging directory
   (`~/workspace/gamepkg-ports-staging/`) was wiped and
   replaced by a copy of the guest source; the WAD, the
@@ -693,7 +724,7 @@ are the `GameState` cell and `const` tables.
   Remaining known deviations: the t211 ledge-drop sim
   split (open, as before — the demo now syncs the full
   1710 tics by per-tic trace, but the split is still
-  listed open from Stage B); E1M2–E1M9 episode
+  listed open from Stage B); E1M3–E1M9 episode
   playthrough incomplete (see above); real-host
   behaviour (ROM-grant timing, `gamepkg run`)
   unverified; idmus on this v1.9 WAD stops the music
@@ -702,6 +733,25 @@ are the `GameState` cell and `const` tables.
   skips a new button instead of `I_Error`ing when
   full; cheats are disabled during demo playback
   (documented, keeps demos deterministic).
+
+- **E1M2 → E1M3 landing (2026-12-08 evening).** The
+  playthrough work above, landed on main after the Phase 6
+  close-out: `cargo test --release` 274 passed, 0 failed
+  (273 + the new `e1m2_exit_to_e1m3`); `cargo build
+  --release` clean, zero warnings; hostcheck
+  (`~/workspace/doom-verification/doom-hostcheck.py`,
+  RECONSTRUCTED after the staging wipe — it rebuilds the
+  real injected host module from the vendor tree exactly
+  as `preparation.rs` assembles it for a game_tick package
+  and `cargo check`s the guest lib against it) exit 0,
+  0 errors; `check_catalog.py` passes (11 entries);
+  0 `#[derive]` in the guest lib (2 real derives only in
+  the dev-binary `main.rs` autopilot structs), 0 unsafe
+  (all grep hits are comments), banned std only in the
+  2 test-only reads (`wad.rs:170`, `video.rs:170`) and
+  comments. Title `d42d8d33`, DEMO1/2/3 sim+frame hashes
+  unchanged, attract 5000 `28d7f540`. The `e1m2_demo.log`
+  doom-dev re-run is byte-identical to drive 19.
 
 ## Verification bar (same as TM2/Blast)
 
