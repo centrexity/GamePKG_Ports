@@ -177,6 +177,24 @@ pub fn draw_patch(video: &mut Video, x: i32, y: i32, patch: &[u8]) {
     draw_patch_inner(video, x, y, patch, false);
 }
 
+// Patch width / height from the header (v_video.c reads
+// SHORT(patch->width) / SHORT(patch->height)). None when the
+// patch is too short for a header. Used by the menu and HUD
+// text-width code, which need glyph sizes without drawing.
+pub fn patch_width(patch: &[u8]) -> Option<usize> {
+    match read_u16(patch, 0) {
+        Some(v) => Some(v as usize),
+        None => None,
+    }
+}
+
+pub fn patch_height(patch: &[u8]) -> Option<usize> {
+    match read_u16(patch, 2) {
+        Some(v) => Some(v as usize),
+        None => None,
+    }
+}
+
 pub fn draw_patch_flipped(video: &mut Video, x: i32, y: i32, patch: &[u8]) {
     draw_patch_inner(video, x, y, patch, true);
 }

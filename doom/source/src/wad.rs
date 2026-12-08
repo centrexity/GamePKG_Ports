@@ -20,6 +20,9 @@ pub enum WadError {
     BadMagic,
     BadDirectory,
     BadLump,
+    // The WAD opened, but it holds neither MAP01 nor E1M1, so
+    // d_iwad cannot identify it as a DOOM IWAD.
+    UnknownIwad,
 }
 
 // Manual Debug (no derives in the guest).
@@ -30,6 +33,7 @@ impl std::fmt::Debug for WadError {
             WadError::BadMagic => "BadMagic",
             WadError::BadDirectory => "BadDirectory",
             WadError::BadLump => "BadLump",
+            WadError::UnknownIwad => "UnknownIwad",
         };
         f.write_str(name)
     }
@@ -105,10 +109,21 @@ impl Wad {
         self.lumps.get(index)
     }
 
+    // W_CheckNumForName: the query is uppercased before the
+    // comparison (lump names in the WAD are uppercase, callers
+    // pass lowercase names like "demo1").
     pub fn find(&self, name: &[u8; 8]) -> Option<usize> {
+        let mut query: [u8; 8] = *name;
+        let mut i: usize = 0;
+        while i < 8 {
+            if query[i] >= b'a' && query[i] <= b'z' {
+                query[i] = query[i] - 32;
+            }
+            i = i + 1;
+        }
         let mut i: usize = 0;
         while i < self.lumps.len() {
-            if self.lumps[i].name == *name {
+            if self.lumps[i].name == query {
                 return Some(i);
             }
             i = i + 1;
@@ -234,7 +249,7 @@ mod tests {
 
     // WadError has no Debug (no derives in the guest), so tests
     // classify errors by code: 0 TooSmall, 1 BadMagic,
-    // 2 BadDirectory, 3 BadLump.
+    // 2 BadDirectory, 3 BadLump, 4 UnknownIwad.
     fn matches_error(r: &Result<Wad, WadError>, code: u32) -> bool {
         match r {
             Ok(_) => false,
@@ -243,6 +258,7 @@ mod tests {
                 WadError::BadMagic => code == 1,
                 WadError::BadDirectory => code == 2,
                 WadError::BadLump => code == 3,
+                WadError::UnknownIwad => code == 4,
             },
         }
     }

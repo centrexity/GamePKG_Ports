@@ -26,6 +26,11 @@ pub mod video;
 pub mod v_video;
 pub mod input;
 pub mod overlay;
+pub mod d_iwad;
+pub mod d_main;
+pub mod g_game;
+pub mod hu_stuff;
+pub mod m_menu;
 
 use video::{SCREEN_H, SCREEN_SIZE, SCREEN_W};
 

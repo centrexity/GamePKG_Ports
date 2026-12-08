@@ -1,0 +1,1148 @@
+// Game state machine and demo playback (g_game.c).
+//
+// This is the per-tic core: G_Ticker, G_BuildTiccmd, the
+// new-game / level-load / demo-play actions, and the event
+// responder. The play simulation (P_Ticker), status bar,
+// automap, intermission, finale and saves are later phases;
+// their G_Ticker branches are stubs that do nothing yet,
+// and the level load sets the player live with a cleared
+// framebuffer (the renderer is phase 4).
+//
+// Single player only (no netgame): ticdup is 1, the local
+// ticcmd is built from the held keys each tic and, while a
+// demo plays, replaced by the demo's ticcmd. The C code
+// builds the ticcmd in TryRunTics for the *next* tic and
+// G_Ticker consumes the previous one; the guest builds and
+// consumes in the same tic, so live input is one tic
+// fresher. Demo playback is unaffected (the demo overwrites
+// the built command).
+
+use crate::d_iwad::{
+    vanilla_version_code, GameMode, GameVersion, Skill, DOOM_191_VERSION,
+};
+use crate::doom::Doom;
+use crate::input;
+
+// One 35 Hz tic is 1/35 of a second; TICRATE is 35.
+pub const TICRATE: i32 = 35;
+pub const MAXPLAYERS: usize = 4;
+pub const BACKUPTICS: usize = 32;
+
+// Demo end marker (g_game.c DEMOMARKER).
+pub const DEMOMARKER: u8 = 0x80;
+
+// Ticcmd button bits (d_event.h buttoncode_t).
+pub const BT_ATTACK: u8 = 1;
+pub const BT_USE: u8 = 2;
+pub const BT_SPECIAL: u8 = 128;
+pub const BT_SPECIALMASK: u8 = 3;
+pub const BT_CHANGE: u8 = 4;
+pub const BT_WEAPONSHIFT: u8 = 3;
+pub const BTS_PAUSE: u8 = 1;
+pub const BTS_SAVEGAME: u8 = 2;
+pub const BTS_SAVESHIFT: u8 = 2;
+
+// G_BuildTiccmd constants (g_game.c).
+pub const FORWARDMOVE: [i32; 2] = [0x19, 0x32];
+pub const SIDEMOVE: [i32; 2] = [0x18, 0x28];
+pub const ANGLETURN: [i16; 3] = [640, 1280, 320];
+pub const SLOWTURNTICS: i32 = 6;
+pub const MAXPLMOVE: i32 = 0x32;
+pub const TURBOTHRESHOLD: i32 = 0x32;
+
+// Game state (doomdef.h gamestate_t).
+pub enum GameState {
+    Level,
+    Intermission,
+    Finale,
+    DemoScreen,
+}
+
+impl Clone for GameState {
+    fn clone(&self) -> GameState {
+        *self
+    }
+}
+
+impl Copy for GameState {}
+
+impl PartialEq for GameState {
+    fn eq(&self, other: &GameState) -> bool {
+        *self as u8 == *other as u8
+    }
+}
+
+impl Eq for GameState {}
+
+// Pending game action (doomdef.h gameaction_t).
+pub enum GameAction {
+    Nothing,
+    LoadLevel,
+    NewGame,
+    LoadGame,
+    SaveGame,
+    PlayDemo,
+    Completed,
+    Victory,
+    WorldDone,
+    Screenshot,
+}
+
+impl Clone for GameAction {
+    fn clone(&self) -> GameAction {
+        *self
+    }
+}
+
+impl Copy for GameAction {}
+
+impl PartialEq for GameAction {
+    fn eq(&self, other: &GameAction) -> bool {
+        *self as u8 == *other as u8
+    }
+}
+
+impl Eq for GameAction {}
+
+// Player state (d_player.h playerstate_t).
+pub enum PlayerState {
+    Live,
+    Dead,
+    Reborn,
+}
+
+impl Clone for PlayerState {
+    fn clone(&self) -> PlayerState {
+        *self
+    }
+}
+
+impl Copy for PlayerState {}
+
+impl PartialEq for PlayerState {
+    fn eq(&self, other: &PlayerState) -> bool {
+        *self as u8 == *other as u8
+    }
+}
+
+impl Eq for PlayerState {}
+
+// Sky texture for the current game (G_InitNew sets it once
+// per game, not per level — the vanilla "sky never changes"
+// behaviour). The texture itself is resolved by the renderer
+// in phase 4.
+pub enum SkyTexture {
+    Sky1,
+    Sky2,
+    Sky3,
+    Sky4,
+}
+
+impl Clone for SkyTexture {
+    fn clone(&self) -> SkyTexture {
+        *self
+    }
+}
+
+impl Copy for SkyTexture {}
+
+impl PartialEq for SkyTexture {
+    fn eq(&self, other: &SkyTexture) -> bool {
+        *self as u8 == *other as u8
+    }
+}
+
+impl Eq for SkyTexture {}
+
+// The data sampled per tick (d_ticcmd.h). Only the fields the
+// demo format and the build carry are kept; the Strife /
+// Heretic / Hexen tail fields are not used by DOOM.
+pub struct TicCmd {
+    pub forwardmove: i8,
+    pub sidemove: i8,
+    pub angleturn: i16,
+    pub chatchar: u8,
+    pub buttons: u8,
+    pub consistancy: u8,
+}
+
+impl TicCmd {
+    pub fn new() -> TicCmd {
+        TicCmd {
+            forwardmove: 0,
+            sidemove: 0,
+            angleturn: 0,
+            chatchar: 0,
+            buttons: 0,
+            consistancy: 0,
+        }
+    }
+}
+
+// Player state, phase-2 subset (d_player.h player_t). The
+// message is the HUD message slot (a fixed buffer + length;
+// the C code holds a char*). The mobj, health, ammo, weapons
+// and powers arrive with the play simulation in phase 3.
+pub struct GamePlayer {
+    pub cmd: TicCmd,
+    pub state: PlayerState,
+    pub message: [u8; 128],
+    pub message_len: usize,
+}
+
+impl GamePlayer {
+    pub fn new() -> GamePlayer {
+        GamePlayer {
+            cmd: TicCmd::new(),
+            state: PlayerState::Live,
+            message: [0u8; 128],
+            message_len: 0,
+        }
+    }
+}
+
+// All g_game / d_main loop state (doomstat.h + g_game.c
+// globals), owned by Doom.
+pub struct Game {
+    pub state: GameState,
+    pub action: GameAction,
+    pub old_state: GameState,
+    pub skill: Skill,
+    pub episode: i32,
+    pub map: i32,
+    pub players: [GamePlayer; 4],
+    pub player_in_game: [bool; 4],
+    pub console_player: usize,
+    pub display_player: usize,
+    pub level_start_tic: u32,
+    pub paused: bool,
+    pub send_pause: bool,
+    pub send_save: bool,
+    pub save_slot: i32,
+    pub usergame: bool,
+    pub netgame: bool,
+    pub deathmatch: i32,
+    pub netdemo: bool,
+    pub demo_playback: bool,
+    pub demo_recording: bool,
+    pub single_demo: bool,
+    pub single_demo_done: bool,
+    pub timing_demo: bool,
+    pub longtics: bool,
+    pub lowres_turn: bool,
+    pub demo_buffer: Vec<u8>,
+    pub demo_pos: usize,
+    pub demo_name: [u8; 8],
+    pub demo_hash: u32,
+    pub demo_tics: u32,
+    pub demo_version: u8,
+    pub respawn_monsters: bool,
+    pub respawn_parm: bool,
+    pub fast_parm: bool,
+    pub nomonsters: bool,
+    pub turn_held: i32,
+    pub turbo_detected: [bool; 4],
+    pub next_weapon: i32,
+    pub d_skill: Skill,
+    pub d_episode: i32,
+    pub d_map: i32,
+    pub demosequence: i32,
+    pub pagetic: i32,
+    pub pagename: [u8; 8],
+    pub advance_demo: bool,
+    pub wipe_state: Option<GameState>,
+    pub sky: SkyTexture,
+    pub automap_active: bool,
+    pub view_active: bool,
+    pub precache: bool,
+}
+
+impl Game {
+    pub fn new() -> Game {
+        Game {
+            state: GameState::DemoScreen,
+            action: GameAction::Nothing,
+            old_state: GameState::DemoScreen,
+            skill: Skill::Baby,
+            episode: 1,
+            map: 1,
+            players: [
+                GamePlayer::new(),
+                GamePlayer::new(),
+                GamePlayer::new(),
+                GamePlayer::new(),
+            ],
+            player_in_game: [true, false, false, false],
+            console_player: 0,
+            display_player: 0,
+            level_start_tic: 0,
+            paused: false,
+            send_pause: false,
+            send_save: false,
+            save_slot: 0,
+            usergame: false,
+            netgame: false,
+            deathmatch: 0,
+            netdemo: false,
+            demo_playback: false,
+            demo_recording: false,
+            single_demo: false,
+            single_demo_done: false,
+            timing_demo: false,
+            longtics: false,
+            lowres_turn: false,
+            demo_buffer: Vec::new(),
+            demo_pos: 0,
+            demo_name: [0u8; 8],
+            demo_hash: 0x811c9dc5,
+            demo_tics: 0,
+            demo_version: 109,
+            respawn_monsters: false,
+            respawn_parm: false,
+            fast_parm: false,
+            nomonsters: false,
+            turn_held: 0,
+            turbo_detected: [false; 4],
+            next_weapon: 0,
+            d_skill: Skill::Medium,
+            d_episode: 1,
+            d_map: 1,
+            demosequence: -1,
+            pagetic: 0,
+            pagename: [0u8; 8],
+            advance_demo: false,
+            wipe_state: Some(GameState::DemoScreen),
+            sky: SkyTexture::Sky1,
+            automap_active: false,
+            view_active: false,
+            precache: true,
+        }
+    }
+}
+
+// Player names for the turbo message (hu_stuff.c
+// player_names, HUSTR_PLR* in d_englsh.h).
+pub const PLAYER_NAMES: [&str; 4] = ["Green: ", "Indigo: ", "Brown: ", "Red: "];
+
+impl Doom {
+    // Set the console player's HUD message (players[i].message
+    // in the C code). Truncated to the buffer.
+    pub fn set_player_message(&mut self, player: usize, text: &str) {
+        let bytes = text.as_bytes();
+        let mut i: usize = 0;
+        while i < bytes.len() && i < 128 {
+            self.game.players[player].message[i] = bytes[i];
+            i = i + 1;
+        }
+        self.game.players[player].message_len = i;
+    }
+
+    // G_BuildTiccmd: build a ticcmd from the held keys. No
+    // mouse in the guest (mousex/mousey are 0); the gamepad
+    // is already folded into DoomKeys by the input pump.
+    // next_weapon is always 0 (the prev/next weapon keys are
+    // unbound in the default bindings).
+    pub fn build_ticcmd(&mut self) -> TicCmd {
+        let keys = &self.keys;
+        let mut cmd = TicCmd::new();
+        let strafe = keys.is_down(input::KEY_RALT);
+        let speed: usize = if keys.is_down(input::KEY_RSHIFT) { 1 } else { 0 };
+        // Two-stage accelerative turning on the keyboard.
+        if keys.is_down(input::KEY_RIGHTARROW) || keys.is_down(input::KEY_LEFTARROW) {
+            self.game.turn_held = self.game.turn_held + 1;
+        } else {
+            self.game.turn_held = 0;
+        }
+        let tspeed: usize = if self.game.turn_held < SLOWTURNTICS {
+            2
+        } else {
+            speed
+        };
+        let mut forward: i32 = 0;
+        let mut side: i32 = 0;
+        if strafe {
+            if keys.is_down(input::KEY_RIGHTARROW) {
+                side = side + SIDEMOVE[speed];
+            }
+            if keys.is_down(input::KEY_LEFTARROW) {
+                side = side - SIDEMOVE[speed];
+            }
+        } else {
+            if keys.is_down(input::KEY_RIGHTARROW) {
+                cmd.angleturn = cmd.angleturn.wrapping_sub(ANGLETURN[tspeed]);
+            }
+            if keys.is_down(input::KEY_LEFTARROW) {
+                cmd.angleturn = cmd.angleturn.wrapping_add(ANGLETURN[tspeed]);
+            }
+        }
+        if keys.is_down(input::KEY_UPARROW) {
+            forward = forward + FORWARDMOVE[speed];
+        }
+        if keys.is_down(input::KEY_DOWNARROW) {
+            forward = forward - FORWARDMOVE[speed];
+        }
+        if keys.is_down(input::KEY_STRAFE_L) {
+            side = side - SIDEMOVE[speed];
+        }
+        if keys.is_down(input::KEY_STRAFE_R) {
+            side = side + SIDEMOVE[speed];
+        }
+        // Chat character: HU_dequeueChatChar, no chat in phase 2.
+        cmd.chatchar = 0;
+        if keys.is_down(input::KEY_FIRE) {
+            cmd.buttons |= BT_ATTACK;
+        }
+        if keys.is_down(input::KEY_USE) {
+            cmd.buttons |= BT_USE;
+        }
+        // Weapon keys '1'..'8' (the first matching key wins).
+        let mut i: u8 = 0;
+        while i < 8 {
+            if keys.is_down(b'1' + i) {
+                cmd.buttons |= BT_CHANGE;
+                cmd.buttons |= i << BT_WEAPONSHIFT;
+                break;
+            }
+            i = i + 1;
+        }
+        // Clamp movement to MAXPLMOVE.
+        if forward > MAXPLMOVE {
+            forward = MAXPLMOVE;
+        } else if forward < -MAXPLMOVE {
+            forward = -MAXPLMOVE;
+        }
+        if side > MAXPLMOVE {
+            side = MAXPLMOVE;
+        } else if side < -MAXPLMOVE {
+            side = -MAXPLMOVE;
+        }
+        cmd.forwardmove = forward as i8;
+        cmd.sidemove = side as i8;
+        // Special buttons (pause / save) override the buttons.
+        if self.game.send_pause {
+            self.game.send_pause = false;
+            cmd.buttons = BT_SPECIAL | BTS_PAUSE;
+        }
+        if self.game.send_save {
+            self.game.send_save = false;
+            cmd.buttons = BT_SPECIAL | BTS_SAVEGAME | ((self.game.save_slot as u8) << BTS_SAVESHIFT);
+        }
+        // lowres_turn is false in phase 2 (only set when
+        // recording a longtics demo).
+        cmd
+    }
+
+    // FNV-1a step for the demo determinism hash: one demo
+    // ticcmd (4 bytes). The gametic is deliberately not
+    // hashed, so the same demo hashes identically no matter
+    // when it starts (attract loop vs --demo).
+    fn hash_demo_tic(&mut self, fwd: i8, side: i8, angle: i16, buttons: u8) {
+        let mut h = self.game.demo_hash;
+        let bytes: [u8; 5] = [
+            fwd as u8,
+            side as u8,
+            (angle & 0xff) as u8,
+            ((angle >> 8) & 0xff) as u8,
+            buttons,
+        ];
+        let mut i: usize = 0;
+        while i < bytes.len() {
+            h = (h ^ (bytes[i] as u32)).wrapping_mul(0x01000193);
+            i = i + 1;
+        }
+        self.game.demo_hash = h;
+        self.game.demo_tics = self.game.demo_tics.wrapping_add(1);
+    }
+
+    // G_ReadDemoTiccmd: replace the built command with the
+    // next demo ticcmd. A 0x80 marker byte (or a truncated
+    // buffer) ends the demo via G_CheckDemoStatus; the built
+    // command is then kept for this tic, as in the C code.
+    pub fn read_demo_ticcmd(&mut self, cmd: &mut TicCmd) {
+        let need: usize = if self.game.longtics { 5 } else { 4 };
+        if self.game.demo_pos >= self.game.demo_buffer.len()
+            || self.game.demo_buffer[self.game.demo_pos] == DEMOMARKER
+            || self.game.demo_pos + need > self.game.demo_buffer.len()
+        {
+            self.check_demo_status();
+            return;
+        }
+        let fwd = self.game.demo_buffer[self.game.demo_pos] as i8;
+        self.game.demo_pos = self.game.demo_pos + 1;
+        let side = self.game.demo_buffer[self.game.demo_pos] as i8;
+        self.game.demo_pos = self.game.demo_pos + 1;
+        let angle: i16;
+        if self.game.longtics {
+            let lo = self.game.demo_buffer[self.game.demo_pos] as i16;
+            self.game.demo_pos = self.game.demo_pos + 1;
+            let hi = self.game.demo_buffer[self.game.demo_pos] as i16;
+            self.game.demo_pos = self.game.demo_pos + 1;
+            angle = lo | (hi << 8);
+        } else {
+            let b = self.game.demo_buffer[self.game.demo_pos] as i16;
+            self.game.demo_pos = self.game.demo_pos + 1;
+            angle = b << 8;
+        }
+        let buttons = self.game.demo_buffer[self.game.demo_pos];
+        self.game.demo_pos = self.game.demo_pos + 1;
+        cmd.forwardmove = fwd;
+        cmd.sidemove = side;
+        cmd.angleturn = angle;
+        cmd.buttons = buttons;
+        self.hash_demo_tic(fwd, side, angle, buttons);
+    }
+
+    // G_CheckDemoStatus: end a demo that finished (marker or
+    // truncated buffer). Timing-demo and recording are never
+    // set in phase 2. A single demo quits (the guest has no
+    // host quit call, so the dev harness watches
+    // single_demo_done); the attract loop advances instead.
+    pub fn check_demo_status(&mut self) -> bool {
+        if self.game.demo_playback {
+            self.game.demo_playback = false;
+            self.game.netdemo = false;
+            self.game.netgame = false;
+            self.game.deathmatch = 0;
+            self.game.player_in_game[1] = false;
+            self.game.player_in_game[2] = false;
+            self.game.player_in_game[3] = false;
+            self.game.respawn_parm = false;
+            self.game.fast_parm = false;
+            self.game.nomonsters = false;
+            self.game.console_player = 0;
+            if self.game.single_demo {
+                self.game.single_demo_done = true;
+            } else {
+                self.advance_demo();
+            }
+            return true;
+        }
+        false
+    }
+
+    // G_DeferedPlayDemo: queue a demo to play on the next tic.
+    pub fn defer_play_demo(&mut self, name: &str) {
+        let mut n: [u8; 8] = [0u8; 8];
+        let b = name.as_bytes();
+        let mut i: usize = 0;
+        while i < 8 && i < b.len() {
+            n[i] = b[i];
+            i = i + 1;
+        }
+        self.game.demo_name = n;
+        self.game.action = GameAction::PlayDemo;
+    }
+
+    // G_DoPlayDemo: load the demo lump and start it. The lump
+    // is copied (the guest holds no borrowed slices into the
+    // WAD). A missing or short demo ends the attract step
+    // instead of erroring out, as the C code would.
+    pub fn do_play_demo(&mut self) {
+        self.game.action = GameAction::Nothing;
+        let name = self.game.demo_name;
+        let bytes: Vec<u8> = match self.wad.find(&name) {
+            Some(idx) => {
+                let lump = self.wad.data(idx);
+                let mut buf: Vec<u8> = Vec::new();
+                let mut i: usize = 0;
+                while i < lump.len() {
+                    buf.push(lump[i]);
+                    i = i + 1;
+                }
+                buf
+            }
+            None => Vec::new(),
+        };
+        if bytes.len() < 13 {
+            self.advance_demo();
+            return;
+        }
+        self.game.demo_buffer = bytes;
+        self.game.demo_pos = 0;
+        let version = self.game.demo_buffer[0];
+        self.game.demo_version = version;
+        self.game.demo_pos = 1;
+        if version == vanilla_version_code(self.identity.version) {
+            self.game.longtics = false;
+        } else if version == DOOM_191_VERSION {
+            self.game.longtics = true;
+        } else {
+            // "Demo is from a different game version!" — the C
+            // code prints the warning and plays it anyway.
+            self.game.longtics = false;
+        }
+        let skill = Skill::from_raw(self.game.demo_buffer[1] as i32);
+        let episode = self.game.demo_buffer[2] as i32;
+        let map = self.game.demo_buffer[3] as i32;
+        self.game.deathmatch = self.game.demo_buffer[4] as i32;
+        self.game.respawn_parm = self.game.demo_buffer[5] != 0;
+        self.game.fast_parm = self.game.demo_buffer[6] != 0;
+        self.game.nomonsters = self.game.demo_buffer[7] != 0;
+        self.game.console_player = self.game.demo_buffer[8] as usize;
+        let mut i: usize = 0;
+        while i < 4 {
+            self.game.player_in_game[i] = self.game.demo_buffer[9 + i] != 0;
+            i = i + 1;
+        }
+        if self.game.player_in_game[1] {
+            self.game.netgame = true;
+            self.game.netdemo = true;
+        }
+        self.game.demo_pos = 13;
+        self.game.precache = false;
+        self.init_new(skill, episode, map);
+        self.game.precache = true;
+        self.game.usergame = false;
+        self.game.demo_playback = true;
+        self.game.demo_hash = 0x811c9dc5;
+        self.game.demo_tics = 0;
+    }
+
+    // G_DeferedInitNew: queue a new game on the next tic.
+    pub fn defer_init_new(&mut self, skill: Skill, episode: i32, map: i32) {
+        self.game.d_skill = skill;
+        self.game.d_episode = episode;
+        self.game.d_map = map;
+        self.game.action = GameAction::NewGame;
+    }
+
+    // The sky for a game (G_InitNew): commercial maps use
+    // SKY1/2/3 by map number, Doom 1 by episode. Set once
+    // per game, not per level — the vanilla "sky never
+    // changes" behaviour.
+    fn sky_for(&self, episode: i32, map: i32) -> SkyTexture {
+        if self.identity.mode == GameMode::Commercial {
+            if map < 12 {
+                SkyTexture::Sky1
+            } else if map < 21 {
+                SkyTexture::Sky2
+            } else {
+                SkyTexture::Sky3
+            }
+        } else {
+            match episode {
+                2 => SkyTexture::Sky2,
+                3 => SkyTexture::Sky3,
+                4 => SkyTexture::Sky4,
+                _ => SkyTexture::Sky1,
+            }
+        }
+    }
+
+    // G_InitNew: set up a new game (skill / episode / map).
+    // The fastparm / nightmare state-table speedup touches
+    // the phase-3 state table, so only the flag is recorded
+    // here.
+    pub fn init_new(&mut self, skill: Skill, episode: i32, map: i32) {
+        let mut skill = skill;
+        let mut episode = episode;
+        let mut map = map;
+        if self.game.paused {
+            self.game.paused = false;
+        }
+        if skill > Skill::Nightmare {
+            skill = Skill::Nightmare;
+        }
+        if self.identity.version >= GameVersion::ExeUltimate {
+            if episode == 0 {
+                episode = 4;
+            }
+        } else {
+            if episode < 1 {
+                episode = 1;
+            }
+            if episode > 3 {
+                episode = 3;
+            }
+        }
+        if episode > 1 && self.identity.mode == GameMode::Shareware {
+            episode = 1;
+        }
+        if map < 1 {
+            map = 1;
+        }
+        if map > 9 && self.identity.mode != GameMode::Commercial {
+            map = 9;
+        }
+        self.random.clear();
+        if skill == Skill::Nightmare || self.game.respawn_parm {
+            self.game.respawn_monsters = true;
+        } else {
+            self.game.respawn_monsters = false;
+        }
+        let mut i: usize = 0;
+        while i < 4 {
+            self.game.players[i].state = PlayerState::Reborn;
+            i = i + 1;
+        }
+        self.game.usergame = true;
+        self.game.paused = false;
+        self.game.demo_playback = false;
+        self.game.automap_active = false;
+        self.game.view_active = true;
+        self.game.episode = episode;
+        self.game.map = map;
+        self.game.skill = skill;
+        self.game.sky = self.sky_for(episode, map);
+        self.do_load_level();
+    }
+
+    // G_DoNewGame: reset the multiplayer / demo flags, then
+    // start the queued new game.
+    pub fn do_new_game(&mut self) {
+        self.game.demo_playback = false;
+        self.game.netdemo = false;
+        self.game.netgame = false;
+        self.game.deathmatch = 0;
+        self.game.player_in_game[1] = false;
+        self.game.player_in_game[2] = false;
+        self.game.player_in_game[3] = false;
+        self.game.respawn_parm = false;
+        self.game.fast_parm = false;
+        self.game.nomonsters = false;
+        self.game.console_player = 0;
+        let skill = self.game.d_skill;
+        let episode = self.game.d_episode;
+        let map = self.game.d_map;
+        self.init_new(skill, episode, map);
+        self.game.action = GameAction::Nothing;
+    }
+
+    // G_DoLoadLevel, phase-2 stub: enter the level state.
+    // P_SetupLevel (phase 3) loads the map, things and
+    // player spawn; until then the console player is set
+    // live directly (P_SpawnPlayer does this in phase 3)
+    // and the framebuffer is cleared — the renderer is
+    // phase 4, so a level draws black for now.
+    pub fn do_load_level(&mut self) {
+        self.game.level_start_tic = self.tic;
+        // A level load forces a wipe in the C code (f_wipe,
+        // phase 5); track the state, no wipe runs.
+        if self.game.wipe_state == Some(GameState::Level) {
+            self.game.wipe_state = None;
+        }
+        self.game.state = GameState::Level;
+        let mut i: usize = 0;
+        while i < 4 {
+            self.game.turbo_detected[i] = false;
+            if self.game.player_in_game[i] && self.game.players[i].state == PlayerState::Dead {
+                self.game.players[i].state = PlayerState::Reborn;
+            }
+            i = i + 1;
+        }
+        let cp = self.game.console_player;
+        self.game.players[cp].state = PlayerState::Live;
+        self.game.display_player = cp;
+        self.video.clear(0);
+        self.hu_start();
+        self.game.action = GameAction::Nothing;
+        // The C code clears the held keys, mouse and joystick
+        // state here, but the guest's DoomKeys are the host's
+        // live state and the pump re-applies them every tick,
+        // so they are left alone.
+        self.game.send_pause = false;
+        self.game.send_save = false;
+        self.game.paused = false;
+    }
+
+    // G_Responder: feed one key-down edge into the game.
+    // The menu gets first refusal in the event pipeline
+    // (Doom::process_events); this runs for keys the menu
+    // did not eat. Returns true: key-down events are eaten
+    // (the held state is already in DoomKeys via the pump).
+    pub fn g_responder(&mut self, key: u8, _ch: u8) -> bool {
+        // Spy mode (F12) during a level, even during a demo.
+        if self.game.state == GameState::Level
+            && key == input::KEY_F12
+            && (self.game.single_demo || !self.game.netgame)
+        {
+            let mut dp = self.game.display_player;
+            loop {
+                dp = (dp + 1) % MAXPLAYERS;
+                if self.game.player_in_game[dp] || dp == self.game.console_player {
+                    break;
+                }
+            }
+            self.game.display_player = dp;
+            return true;
+        }
+        // Any other key pops up the menu if in demos.
+        if self.game.action == GameAction::Nothing
+            && !self.game.single_demo
+            && (self.game.demo_playback || self.game.state == GameState::DemoScreen)
+        {
+            self.start_control_panel();
+            return true;
+        }
+        if self.game.state == GameState::Level {
+            if self.hu_responder(key) {
+                return true;
+            }
+            // ST_Responder / AM_Responder are phase 5.
+        }
+        // Finale responder is phase 5.
+        // Pause: the key sets sendpause; the ticcmd carries it.
+        if key == input::KEY_PAUSE {
+            self.game.send_pause = true;
+        }
+        // next/prev weapon keys are unbound (0) in the
+        // default bindings.
+        true
+    }
+
+    // G_Ticker: one game tic. Runs the pending game action,
+    // builds the local ticcmd (overridden by the demo while
+    // one plays), checks the special buttons, then runs the
+    // per-state ticker. P_Ticker / ST_Ticker / AM_Ticker /
+    // WI_Ticker / F_Ticker are later phases.
+    pub fn g_ticker(&mut self) {
+        // Player reborns: G_DoReborn is phase 3. In phase 2
+        // the load stub sets the player live, so no player is
+        // ever reborn here; the check is kept for fidelity.
+        while self.game.action != GameAction::Nothing {
+            match self.game.action {
+                GameAction::LoadLevel => self.do_load_level(),
+                GameAction::NewGame => self.do_new_game(),
+                GameAction::LoadGame => self.game.action = GameAction::Nothing,
+                GameAction::SaveGame => self.game.action = GameAction::Nothing,
+                GameAction::PlayDemo => self.do_play_demo(),
+                GameAction::Completed => self.game.action = GameAction::Nothing,
+                GameAction::Victory => self.game.action = GameAction::Nothing,
+                GameAction::WorldDone => self.game.action = GameAction::Nothing,
+                GameAction::Screenshot => self.game.action = GameAction::Nothing,
+                GameAction::Nothing => break,
+            }
+        }
+        // Build the local command, then let the demo replace it.
+        let mut cmd = self.build_ticcmd();
+        if self.game.demo_playback {
+            self.read_demo_ticcmd(&mut cmd);
+        }
+        let cp = self.game.console_player;
+        self.game.players[cp].cmd = cmd;
+        // Turbo cheat check, per player in the game.
+        let mut i: usize = 0;
+        while i < MAXPLAYERS {
+            if self.game.player_in_game[i] {
+                if self.game.players[i].cmd.forwardmove as i32 > TURBOTHRESHOLD {
+                    self.game.turbo_detected[i] = true;
+                }
+                if (self.tic & 31) == 0
+                    && ((self.tic >> 5) % (MAXPLAYERS as u32)) as usize == i
+                    && self.game.turbo_detected[i]
+                {
+                    let name = PLAYER_NAMES[i];
+                    let mut msg: [u8; 32] = [0u8; 32];
+                    let nb = name.as_bytes();
+                    let mut k: usize = 0;
+                    while k < nb.len() && k < 32 {
+                        msg[k] = nb[k];
+                        k = k + 1;
+                    }
+                    let tail = b" is turbo!";
+                    let mut j: usize = 0;
+                    while j < tail.len() && k < 32 {
+                        msg[k] = tail[j];
+                        k = k + 1;
+                        j = j + 1;
+                    }
+                    let mut m: usize = 0;
+                    while m < k {
+                        self.game.players[cp].message[m] = msg[m];
+                        m = m + 1;
+                    }
+                    self.game.players[cp].message_len = k;
+                    self.game.turbo_detected[i] = false;
+                }
+            }
+            i = i + 1;
+        }
+        // Special buttons.
+        let mut i: usize = 0;
+        while i < MAXPLAYERS {
+            if self.game.player_in_game[i]
+                && self.game.players[i].cmd.buttons & BT_SPECIAL != 0
+            {
+                match self.game.players[i].cmd.buttons & BT_SPECIALMASK {
+                    BTS_PAUSE => {
+                        self.game.paused = !self.game.paused;
+                    }
+                    BTS_SAVEGAME => {
+                        self.game.save_slot =
+                            ((self.game.players[i].cmd.buttons & 0x1c) >> BTS_SAVESHIFT)
+                                as i32;
+                        self.game.action = GameAction::SaveGame;
+                    }
+                    _ => (),
+                }
+            }
+            i = i + 1;
+        }
+        // Leaving the intermission ends it (WI_End, phase 5).
+        self.game.old_state = self.game.state;
+        match self.game.state {
+            GameState::Level => {
+                // P_Ticker (phase 3), ST_Ticker / AM_Ticker
+                // (phase 5).
+                self.hu_ticker();
+            }
+            GameState::Intermission => (),
+            GameState::Finale => (),
+            GameState::DemoScreen => self.page_ticker(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::video::{read_test_wad, test_wad_from_bytes};
+    use crate::wad::Wad;
+
+    fn real_doom() -> Option<Doom> {
+        let bytes = read_test_wad()?;
+        let wad = test_wad_from_bytes(bytes);
+        let mut doom = Doom::from_wad(wad).ok()?;
+        doom.start_title();
+        Some(doom)
+    }
+
+    // A Doom without the title started (the -playdemo path):
+    // a demo deferred before the first tic is not clobbered
+    // by the attract advance.
+    fn real_doom_no_title() -> Option<Doom> {
+        let bytes = read_test_wad()?;
+        let wad = test_wad_from_bytes(bytes);
+        Doom::from_wad(wad).ok()
+    }
+
+    // Build a Doom directly from a Wad (Doom::from_wad is the
+    // testable half of Doom::new; see doom.rs).
+    fn demo_header(doom: &Doom, name: &str) -> [u8; 13] {
+        let idx = doom.wad.find_str(name).expect("demo lump");
+        let data = doom.wad.data(idx);
+        let mut h: [u8; 13] = [0u8; 13];
+        let mut i: usize = 0;
+        while i < 13 {
+            h[i] = data[i];
+            i = i + 1;
+        }
+        h
+    }
+
+    #[test]
+    fn demo_headers_match_the_wad() {
+        let doom = match real_doom() {
+            Some(d) => d,
+            None => return,
+        };
+        // DEMO1: v1.9, skill hard (3), E1M5, single player.
+        let h1 = demo_header(&doom, "DEMO1");
+        assert_eq!(h1[0], 109);
+        assert_eq!(h1[1], 3);
+        assert_eq!(h1[2], 1);
+        assert_eq!(h1[3], 5);
+        assert_eq!(h1[4], 0);
+        assert_eq!(h1[8], 0);
+        assert_eq!([h1[9], h1[10], h1[11], h1[12]], [1, 0, 0, 0]);
+        // DEMO2: E2M2. DEMO3: E3M5.
+        let h2 = demo_header(&doom, "DEMO2");
+        assert_eq!((h2[2], h2[3]), (2, 2));
+        let h3 = demo_header(&doom, "DEMO3");
+        assert_eq!((h3[2], h3[3]), (3, 5));
+    }
+
+    #[test]
+    fn build_ticcmd_moves_and_turns() {
+        let mut doom = match real_doom() {
+            Some(d) => d,
+            None => return,
+        };
+        // Forward only.
+        doom.keys.set(input::KEY_UPARROW, true);
+        let cmd = doom.build_ticcmd();
+        assert_eq!(cmd.forwardmove, 0x19);
+        assert_eq!(cmd.sidemove, 0);
+        assert_eq!(cmd.angleturn, 0);
+        assert_eq!(cmd.buttons, 0);
+        // Run (shift) doubles the move.
+        doom.keys.set(input::KEY_RSHIFT, true);
+        let cmd = doom.build_ticcmd();
+        assert_eq!(cmd.forwardmove, 0x32);
+        doom.keys.set(input::KEY_RSHIFT, false);
+        // Turning: left adds angleturn (slow turn first:
+        // ANGLETURN[2] = 320 while turnheld < 6).
+        doom.keys.set(input::KEY_UPARROW, false);
+        doom.keys.set(input::KEY_LEFTARROW, true);
+        let cmd = doom.build_ticcmd();
+        assert_eq!(cmd.angleturn, 320);
+        // Strafe + left moves sideways instead of turning.
+        doom.keys.set(input::KEY_RALT, true);
+        let cmd = doom.build_ticcmd();
+        assert_eq!(cmd.sidemove, -0x18);
+        assert_eq!(cmd.angleturn, 0);
+        doom.keys.set(input::KEY_RALT, false);
+        // Fire / use buttons.
+        doom.keys.set(input::KEY_LEFTARROW, false);
+        doom.keys.set(input::KEY_FIRE, true);
+        doom.keys.set(input::KEY_USE, true);
+        let cmd = doom.build_ticcmd();
+        assert_eq!(cmd.buttons & BT_ATTACK, BT_ATTACK);
+        assert_eq!(cmd.buttons & BT_USE, BT_USE);
+        // Weapon key '3' selects weapon 2 (0-based).
+        doom.keys.set(input::KEY_FIRE, false);
+        doom.keys.set(input::KEY_USE, false);
+        doom.keys.set(b'3', true);
+        let cmd = doom.build_ticcmd();
+        assert_eq!(cmd.buttons & BT_CHANGE, BT_CHANGE);
+        assert_eq!((cmd.buttons >> BT_WEAPONSHIFT) & 7, 2);
+    }
+
+    #[test]
+    fn turn_accelerates_after_slow_turn_tics() {
+        let mut doom = match real_doom() {
+            Some(d) => d,
+            None => return,
+        };
+        doom.keys.set(input::KEY_LEFTARROW, true);
+        // Tics 1..5: slow turn (320). Tic 6: full turn (640).
+        let mut i: i32 = 0;
+        while i < 5 {
+            let cmd = doom.build_ticcmd();
+            assert_eq!(cmd.angleturn, 320);
+            i = i + 1;
+        }
+        let cmd = doom.build_ticcmd();
+        assert_eq!(cmd.angleturn, 640);
+        // The counter only resets when no turn key is held:
+        // switching directly from left to right stays fast.
+        doom.keys.set(input::KEY_LEFTARROW, false);
+        doom.keys.set(input::KEY_RIGHTARROW, true);
+        let cmd = doom.build_ticcmd();
+        assert_eq!(cmd.angleturn, -640);
+        // Release both keys for one tic: the counter resets,
+        // so the next turn is slow again.
+        doom.keys.set(input::KEY_RIGHTARROW, false);
+        let _ = doom.build_ticcmd();
+        doom.keys.set(input::KEY_RIGHTARROW, true);
+        let cmd = doom.build_ticcmd();
+        assert_eq!(cmd.angleturn, -320);
+    }
+
+    #[test]
+    fn demo1_plays_and_ends_at_the_marker() {
+        let mut doom = match real_doom_no_title() {
+            Some(d) => d,
+            None => return,
+        };
+        doom.defer_play_demo("demo1");
+        // First tick: the demo starts (E1M5, skill hard).
+        doom.tick();
+        assert!(doom.game.demo_playback);
+        assert_eq!(doom.game.episode, 1);
+        assert_eq!(doom.game.map, 5);
+        assert!(doom.game.skill == Skill::Hard);;
+        assert!(doom.game.state == GameState::Level);;
+        // DEMO1 is 1710 tics; run past the end. The demo must
+        // end exactly at the marker and advance the attract
+        // sequence. This run has no title, so demosequence
+        // starts at -1 and the next step is TITLEPIC (0).
+        let mut n: u32 = 0;
+        while n < 1800 {
+            doom.tick();
+            n = n + 1;
+        }
+        assert!(!doom.game.demo_playback);
+        assert_eq!(doom.game.demosequence, 0);
+        assert!(doom.game.state == GameState::DemoScreen);;
+        assert_eq!(doom.game.pagename, [b'T', b'I', b'T', b'L', b'E', b'P', b'I', b'C']);
+        assert_eq!(doom.game.demo_tics, 1710);
+    }
+
+    #[test]
+    fn demo_playback_is_deterministic() {
+        let run = |mut doom: Doom, n: u32| -> (u32, u32) {
+            doom.defer_play_demo("demo1");
+            let mut i: u32 = 0;
+            while i < n {
+                doom.tick();
+                i = i + 1;
+            }
+            (doom.game.demo_hash, doom.game.demo_tics)
+        };
+        let a = match real_doom_no_title() {
+            Some(d) => run(d, 1800),
+            None => return,
+        };
+        let b = match real_doom_no_title() {
+            Some(d) => run(d, 1800),
+            None => return,
+        };
+        assert_eq!(a, b);
+        assert_eq!(a.1, 1710);
+    }
+
+    #[test]
+    fn attract_sequence_cycles_title_demo_credit() {
+        let mut doom = match real_doom() {
+            Some(d) => d,
+            None => return,
+        };
+        // Tick 1: the title screen (demosequence 0, TITLEPIC).
+        doom.tick();
+        assert_eq!(doom.game.demosequence, 0);
+        assert!(doom.game.state == GameState::DemoScreen);;
+        assert_eq!(doom.game.pagename, [b'T', b'I', b'T', b'L', b'E', b'P', b'I', b'C']);
+        // The title page counts 170 down to -1 (171 tics: the
+        // advance flag is consumed on the next tick), then
+        // demo1 starts.
+        let mut n: u32 = 0;
+        while n < 171 {
+            doom.tick();
+            n = n + 1;
+        }
+        assert!(doom.game.demo_playback);
+        assert_eq!(doom.game.demosequence, 1);
+        // Past the demo (1710 tics) + the 200-tic CREDIT page
+        // (201 tics by the same count), demo2 starts
+        // (demosequence 3).
+        let mut n: u32 = 0;
+        while n < 1710 + 201 + 1 {
+            doom.tick();
+            n = n + 1;
+        }
+        assert!(doom.game.demo_playback);
+        assert_eq!(doom.game.demosequence, 3);
+        assert_eq!(doom.game.map, 2);
+        assert_eq!(doom.game.episode, 2);
+    }
+
+    #[test]
+    fn pause_toggles_through_the_special_button() {
+        let mut doom = match real_doom() {
+            Some(d) => d,
+            None => return,
+        };
+        // A real new game (not a demo): at the title any key
+        // opens the menu instead of pausing. Tick once so the
+        // title is running, then defer the new game.
+        doom.tick();
+        doom.defer_init_new(Skill::Medium, 1, 1);
+        doom.tick();
+        assert!(doom.game.state == GameState::Level);;
+        assert!(!doom.game.paused);
+        doom.keys.set(input::KEY_PAUSE, true);
+        doom.tick();
+        assert!(doom.game.paused);
+        // The key is still held, but send_pause only fires on
+        // the key-down edge: the next tick stays paused.
+        doom.tick();
+        assert!(doom.game.paused);
+        // Release and press again: unpause.
+        doom.keys.set(input::KEY_PAUSE, false);
+        doom.tick();
+        doom.keys.set(input::KEY_PAUSE, true);
+        doom.tick();
+        assert!(!doom.game.paused);
+    }
+}

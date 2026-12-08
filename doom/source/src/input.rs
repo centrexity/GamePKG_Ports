@@ -104,10 +104,13 @@ const HID_ESCAPE: u32 = 0x29;
 const HID_BACKSPACE: u32 = 0x2a;
 const HID_TAB: u32 = 0x2b;
 const HID_SPACE: u32 = 0x2c;
+const HID_MINUS: u32 = 0x2d;
+const HID_EQUALS: u32 = 0x2e;
 const HID_COMMA: u32 = 0x36;
 const HID_PERIOD: u32 = 0x37;
 const HID_F1: u32 = 0x3a;
 const HID_F12: u32 = 0x45;
+const HID_PAUSE: u32 = 0x48;
 const HID_RIGHT: u32 = 0x4f;
 const HID_LEFT: u32 = 0x50;
 const HID_DOWN: u32 = 0x51;
@@ -115,10 +118,22 @@ const HID_UP: u32 = 0x52;
 const HID_LEFT_CTRL: u32 = 0xe0;
 const HID_LEFT_SHIFT: u32 = 0xe1;
 const HID_LEFT_ALT: u32 = 0xe2;
+// Letters a-z are HID usages 0x04-0x1d, digits 1-0 are 0x1e-0x27.
+const HID_A: u32 = 0x04;
+const HID_Z: u32 = 0x1d;
+const HID_1: u32 = 0x1e;
+const HID_0: u32 = 0x27;
 
-// USB HID usage -> DOOM key. Only the keys DOOM binds are mapped;
-// anything else (letters, digits, Backquote, modifiers on the
-// right hand) is None. F1-F12 are a contiguous HID range.
+// USB HID usage -> DOOM key. DOOM keys are the doomkeys.h values:
+// arrows / function / control keys are 0x80+scancode, digits are
+// their ASCII. Letters are lowercase ASCII: the SDL / doomgeneric
+// event stream carries lowercase letters (SDLK_y is 'y'), and the
+// menu's confirm / abort keys are lowercase 'y' / 'n'
+// (m_controls.c), so the guest must match. Letters and digits
+// are mapped because the menu needs them: 'y'/'n' confirm or
+// abort a message, digit keys select weapons, '='/'-' resize
+// the screen, and Pause pauses the game. F1-F12 are a contiguous
+// HID range.
 pub fn hid_to_doom_key(hid: u32) -> Option<u8> {
     match hid {
         HID_LEFT => Some(KEY_LEFTARROW),
@@ -132,6 +147,9 @@ pub fn hid_to_doom_key(hid: u32) -> Option<u8> {
         HID_BACKSPACE => Some(KEY_BACKSPACE),
         HID_COMMA => Some(KEY_COMMA),
         HID_PERIOD => Some(KEY_PERIOD),
+        HID_MINUS => Some(KEY_MINUS),
+        HID_EQUALS => Some(KEY_EQUALS),
+        HID_PAUSE => Some(KEY_PAUSE),
         HID_LEFT_CTRL => Some(KEY_CTRL),
         HID_LEFT_SHIFT => Some(KEY_SHIFT),
         HID_LEFT_ALT => Some(KEY_ALT),
@@ -142,6 +160,16 @@ pub fn hid_to_doom_key(hid: u32) -> Option<u8> {
                     KEY_F10, KEY_F11, KEY_F12,
                 ];
                 Some(f[(hid - HID_F1) as usize])
+            } else if hid >= HID_A && hid <= HID_Z {
+                // 'a' is HID 0x04; the DOOM key is lowercase.
+                Some(b'a' + (hid - HID_A) as u8)
+            } else if hid >= HID_1 && hid <= HID_0 {
+                // '1' is HID 0x1e; '0' is HID 0x27.
+                if hid == HID_0 {
+                    Some(b'0')
+                } else {
+                    Some(b'1' + (hid - HID_1) as u8)
+                }
             } else {
                 None
             }
@@ -366,13 +394,40 @@ mod tests {
     }
 
     #[test]
+    fn hid_to_doom_key_maps_letters_digits_and_punctuation() {
+        // Letters map to lowercase ASCII (the event stream
+        // carries lowercase; the menu confirm/abort keys are
+        // lowercase 'y'/'n').
+        assert_eq!(hid_to_doom_key(0x04), Some(b'a'));
+        assert_eq!(hid_to_doom_key(0x1d), Some(b'z'));
+        assert_eq!(hid_to_doom_key(0x10), Some(b'm'));
+        // 'y'/'n' are the menu confirm/abort keys.
+        assert_eq!(hid_to_doom_key(0x1c), Some(b'y'));
+        assert_eq!(hid_to_doom_key(0x11), Some(b'n'));
+        // 'q' quits a demo recording.
+        assert_eq!(hid_to_doom_key(0x14), Some(b'q'));
+        // Digits map to their ASCII ('1' is HID 0x1e, '0' is 0x27).
+        assert_eq!(hid_to_doom_key(0x1e), Some(b'1'));
+        assert_eq!(hid_to_doom_key(0x22), Some(b'5'));
+        assert_eq!(hid_to_doom_key(0x27), Some(b'0'));
+        // '-' and '=' are the screen-size keys.
+        assert_eq!(hid_to_doom_key(0x2d), Some(KEY_MINUS));
+        assert_eq!(hid_to_doom_key(0x2e), Some(KEY_EQUALS));
+        // Pause pauses the game.
+        assert_eq!(hid_to_doom_key(0x48), Some(KEY_PAUSE));
+    }
+
+    #[test]
     fn hid_to_doom_key_returns_none_for_unmapped() {
         assert_eq!(hid_to_doom_key(0x00), None);
-        assert_eq!(hid_to_doom_key(0x04), None);
         assert_eq!(hid_to_doom_key(0x35), None);
         assert_eq!(hid_to_doom_key(0xe3), None);
         assert_eq!(hid_to_doom_key(0x46), None);
         assert_eq!(hid_to_doom_key(0x100), None);
+        // Backquote, Caps Lock, right-hand modifiers: unmapped.
+        assert_eq!(hid_to_doom_key(0x39), None);
+        assert_eq!(hid_to_doom_key(0xe4), None);
+        assert_eq!(hid_to_doom_key(0xe5), None);
     }
 
     #[test]
@@ -388,7 +443,7 @@ mod tests {
         apply_key_event(&mut keys, 1, 0x52);
         assert!(!keys.is_down(KEY_UPARROW));
         // Unmapped codes are ignored.
-        apply_key_event(&mut keys, KEY_PRESS, 0x04);
+        apply_key_event(&mut keys, KEY_PRESS, 0x35);
         assert!(!keys.is_down(b'a'));
     }
 

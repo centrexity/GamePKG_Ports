@@ -1,0 +1,146 @@
+// Startup, the attract sequence and the display
+// (d_main.c, d_loop.c).
+//
+// D_DoomMain's startup is Doom::new (identify the WAD,
+// init the menu and HUD, start the title). The per-tic
+// loop is Doom::tick (process events, run the game tic,
+// tick the menu, display). The attract sequence is
+// D_StartTitle / D_AdvanceDemo / D_DoAdvanceDemo /
+// D_PageTicker / D_PageDrawer; D_Display draws the current
+// state and the menu on top.
+
+use crate::doom::Doom;
+use crate::g_game::{GameAction, GameState};
+use crate::v_video;
+
+impl Doom {
+    // D_StartTitle: begin the attract sequence.
+    pub fn start_title(&mut self) {
+        self.game.action = GameAction::Nothing;
+        self.game.demosequence = -1;
+        self.advance_demo();
+    }
+
+    // D_AdvanceDemo: queue the next attract step.
+    pub fn advance_demo(&mut self) {
+        self.game.advance_demo = true;
+    }
+
+    fn set_pagename(&mut self, name: &str) {
+        let mut n: [u8; 8] = [0u8; 8];
+        let b = name.as_bytes();
+        let mut i: usize = 0;
+        while i < 8 && i < b.len() {
+            n[i] = b[i];
+            i = i + 1;
+        }
+        self.game.pagename = n;
+    }
+
+    // D_DoAdvanceDemo: run the next attract step. The
+    // sequence cycles %6 for Doom 1 1.9 (Ultimate / Final
+    // have a 7th step, DEMO4): TITLEPIC, demo1, CREDIT,
+    // demo2, HELP2, demo3, then back to the title.
+    pub fn do_advance_demo(&mut self) {
+        let cp = self.game.console_player;
+        self.game.players[cp].state = crate::g_game::PlayerState::Live;
+        self.game.advance_demo = false;
+        self.game.usergame = false;
+        self.game.paused = false;
+        self.game.action = GameAction::Nothing;
+        let n: i32 = if self.identity.version == crate::d_iwad::GameVersion::ExeUltimate
+            || self.identity.version == crate::d_iwad::GameVersion::ExeFinal
+        {
+            7
+        } else {
+            6
+        };
+        self.game.demosequence = (self.game.demosequence + 1) % n;
+        match self.game.demosequence {
+            0 => {
+                if self.identity.mode == crate::d_iwad::GameMode::Commercial {
+                    self.game.pagetic = 35 * 11;
+                } else {
+                    self.game.pagetic = 170;
+                }
+                self.game.state = GameState::DemoScreen;
+                self.set_pagename("TITLEPIC");
+                // S_StartMusic(mus_intro) is phase 5.
+            }
+            1 => self.defer_play_demo("demo1"),
+            2 => {
+                self.game.pagetic = 200;
+                self.game.state = GameState::DemoScreen;
+                self.set_pagename("CREDIT");
+            }
+            3 => self.defer_play_demo("demo2"),
+            4 => {
+                self.game.state = GameState::DemoScreen;
+                if self.identity.mode == crate::d_iwad::GameMode::Commercial {
+                    self.game.pagetic = 35 * 11;
+                    self.set_pagename("TITLEPIC");
+                } else {
+                    self.game.pagetic = 200;
+                    if self.identity.mode == crate::d_iwad::GameMode::Retail {
+                        self.set_pagename("CREDIT");
+                    } else {
+                        self.set_pagename("HELP2");
+                    }
+                }
+            }
+            5 => self.defer_play_demo("demo3"),
+            _ => self.defer_play_demo("demo4"),
+        }
+    }
+
+    // D_PageTicker: count the attract page down; at -1 the
+    // next step starts.
+    pub fn page_ticker(&mut self) {
+        self.game.pagetic = self.game.pagetic - 1;
+        if self.game.pagetic < 0 {
+            self.advance_demo();
+        }
+    }
+
+    // D_PageDrawer: draw the current attract page full-screen.
+    pub fn page_drawer(&mut self) {
+        let name = self.game.pagename;
+        if let Some(idx) = self.wad.find(&name) {
+            let patch = self.wad.data(idx);
+            v_video::draw_patch(&mut self.video, 0, 0, patch);
+        }
+    }
+
+    // D_Display: draw the current state, the pause picture,
+    // and the menu on top. The border, status bar and
+    // renderer are later phases; the wipe (f_wipe) is phase
+    // 5 — a state change just draws the new state here.
+    pub fn display(&mut self) {
+        match self.game.state {
+            GameState::Level => {
+                if self.tic != 0 {
+                    self.hu_erase();
+                    // ST_Drawer / R_RenderPlayerView are phase
+                    // 4/5; AM_Drawer is phase 5.
+                    self.hu_drawer();
+                }
+            }
+            GameState::Intermission => (),
+            GameState::Finale => (),
+            GameState::DemoScreen => self.page_drawer(),
+        }
+        // The palette is (re)set on a state change in the C
+        // code; the guest loads palette 0 once at startup
+        // (phase 1).
+        if self.game.paused {
+            // M_PAUSE at (viewwindowx +
+            // (scaledviewwidth-68)/2, viewwindowy+4); the
+            // phase-2 view is the full screen.
+            self.draw_patch_named("M_PAUSE", 126, 4);
+        }
+        self.menu_drawer();
+        // Track the wipe state (the C code sets oldgamestate
+        // = wipegamestate = gamestate here).
+        self.game.wipe_state = Some(self.game.state);
+    }
+}

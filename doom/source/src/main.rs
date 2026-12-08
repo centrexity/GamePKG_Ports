@@ -11,11 +11,24 @@
 //       Run N ticks, print one hash per frame.
 //   doom-dev --wad /path/DOOM.WAD --frames 300
 //       Run N ticks, print only the final hash.
+//   doom-dev --wad /path/DOOM.WAD --demo demo1 [--frames 4000]
+//       Play one demo to the end (single-demo mode: the run
+//       stops when the demo ends), print the demo-state hash,
+//       the demo tic count, and the final frame hash.
+//   doom-dev --wad /path/DOOM.WAD --menu ESC,DOWN,ENTER
+//       Apply one scripted key per tic (down for that tic,
+//       up after), print the menu state and final frame hash.
+//   doom-dev --wad /path/DOOM.WAD --attract [--frames 5000]
+//       Run the attract loop, logging each state change
+//       (title -> demo -> credit ...), print the final hash.
 //
 // The hash is FNV-1a over the 320x200 paletted framebuffer plus
 // the frame counter, printed as 8 hex digits. Deterministic:
-// the same run twice prints the same hashes.
+// the same run twice prints the same hashes. The demo-state
+// hash is FNV-1a over the demo ticcmds plus the gametic; two
+// runs of the same demo print the same demo hash.
 
+use doom::input;
 use doom::video::{SCREEN_H, SCREEN_SIZE, SCREEN_W};
 use doom::Doom;
 
@@ -38,12 +51,82 @@ fn fnv1a(frame: &[u8; SCREEN_SIZE], counter: u64) -> u32 {
     h
 }
 
+// One script token -> a DOOM key code. Letters are lowercase
+// (the menu's shortcut / confirm keys are lowercase).
+fn script_key(token: &str) -> Option<u8> {
+    match token {
+        "ESC" => Some(input::KEY_ESCAPE),
+        "UP" => Some(input::KEY_UPARROW),
+        "DOWN" => Some(input::KEY_DOWNARROW),
+        "LEFT" => Some(input::KEY_LEFTARROW),
+        "RIGHT" => Some(input::KEY_RIGHTARROW),
+        "ENTER" => Some(input::KEY_ENTER),
+        "BACKSPACE" => Some(input::KEY_BACKSPACE),
+        "SPACE" => Some(input::KEY_SPACE),
+        "Y" => Some(b'y'),
+        "N" => Some(b'n'),
+        "F1" => Some(input::KEY_F1),
+        "F2" => Some(input::KEY_F2),
+        "F3" => Some(input::KEY_F3),
+        "F4" => Some(input::KEY_F4),
+        "F5" => Some(input::KEY_F5),
+        "F6" => Some(input::KEY_F6),
+        "F7" => Some(input::KEY_F7),
+        "F8" => Some(input::KEY_F8),
+        "F9" => Some(input::KEY_F9),
+        "F10" => Some(input::KEY_F10),
+        "F11" => Some(input::KEY_F11),
+        "F12" => Some(input::KEY_F12),
+        "EQUALS" => Some(input::KEY_EQUALS),
+        "MINUS" => Some(input::KEY_MINUS),
+        _ => {
+            let b = token.as_bytes();
+            if b.len() == 1 {
+                let c = b[0];
+                if c >= b'A' && c <= b'Z' {
+                    Some(c + 32)
+                } else if (c >= b'0' && c <= b'9') || c == b'=' || c == b'-' {
+                    Some(c)
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        }
+    }
+}
+
+fn state_name(doom: &Doom) -> &'static str {
+    match doom.game.state {
+        doom::g_game::GameState::Level => "LEVEL",
+        doom::g_game::GameState::Intermission => "INTERMISSION",
+        doom::g_game::GameState::Finale => "FINALE",
+        doom::g_game::GameState::DemoScreen => "DEMOSCREEN",
+    }
+}
+
+fn pagename(doom: &Doom) -> String {
+    let n = doom.game.pagename;
+    let mut s = String::new();
+    let mut i: usize = 0;
+    while i < 8 && n[i] != 0 {
+        s.push(n[i] as char);
+        i = i + 1;
+    }
+    s
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let mut wad_path: String = DEFAULT_WAD.to_string();
     let mut frames: u64 = 1;
+    let mut frames_given = false;
     let mut title = false;
     let mut framehash = false;
+    let mut demo: Option<String> = None;
+    let mut menu_script: Option<String> = None;
+    let mut attract = false;
     let mut i: usize = 1;
     while i < args.len() {
         if args[i] == "--wad" && i + 1 < args.len() {
@@ -51,11 +134,20 @@ fn main() {
             i = i + 1;
         } else if args[i] == "--frames" && i + 1 < args.len() {
             frames = args[i + 1].parse::<u64>().unwrap_or(1);
+            frames_given = true;
             i = i + 1;
         } else if args[i] == "--title" {
             title = true;
         } else if args[i] == "--framehash" {
             framehash = true;
+        } else if args[i] == "--demo" && i + 1 < args.len() {
+            demo = Some(args[i + 1].clone());
+            i = i + 1;
+        } else if args[i] == "--menu" && i + 1 < args.len() {
+            menu_script = Some(args[i + 1].clone());
+            i = i + 1;
+        } else if args[i] == "--attract" {
+            attract = true;
         }
         i = i + 1;
     }
@@ -66,16 +158,167 @@ fn main() {
             std::process::exit(2);
         }
     };
-    let mut doom = match Doom::new(bytes) {
-        Ok(d) => d,
-        Err(_) => {
-            eprintln!("doom-dev: cannot open WAD {}", wad_path);
-            std::process::exit(2);
+    // The --demo path skips the title (vanilla -playdemo:
+    // G_DeferedPlayDemo then D_DoomLoop, no D_StartTitle);
+    // every other mode boots to the title screen.
+    let mut doom = if demo.is_some() {
+        match Doom::new_no_title(bytes) {
+            Ok(d) => d,
+            Err(_) => {
+                eprintln!("doom-dev: cannot open WAD {}", wad_path);
+                std::process::exit(2);
+            }
+        }
+    } else {
+        match Doom::new(bytes) {
+            Ok(d) => d,
+            Err(_) => {
+                eprintln!("doom-dev: cannot open WAD {}", wad_path);
+                std::process::exit(2);
+            }
         }
     };
     if title {
         doom.render_title();
         println!("title framehash: {:08x}", fnv1a(&doom.video.frame, 0));
+        return;
+    }
+    if let Some(name) = demo {
+        // Single-demo mode: the run stops when the demo ends.
+        if !frames_given {
+            frames = 4000;
+        }
+        doom.game.single_demo = true;
+        doom.defer_play_demo(&name);
+        let mut f: u64 = 0;
+        while f < frames {
+            doom.tick();
+            if framehash {
+                println!("framehash frame={} hash={:08x}", f, fnv1a(&doom.video.frame, f));
+            }
+            f = f + 1;
+            if doom.game.single_demo_done {
+                break;
+            }
+        }
+        println!(
+            "demo {} ran {} tics ({} demo tics), demo_hash={:08x}, single_demo_done={}, state={}, final framehash: {:08x}",
+            name,
+            f,
+            doom.game.demo_tics,
+            doom.game.demo_hash,
+            doom.game.single_demo_done,
+            state_name(&doom),
+            fnv1a(&doom.video.frame, f)
+        );
+        return;
+    }
+    if let Some(script) = menu_script {
+        // One token per tic: the key is down for that tic,
+        // up after it. An idle tick runs after the release
+        // so the key-up reaches prev_keys: without it the
+        // next press of the same key has no down edge (the
+        // host pump runs every tick, so the guest always
+        // sees the release).
+        let tokens: Vec<&str> = script.split(',').collect();
+        let mut t: usize = 0;
+        while t < tokens.len() {
+            match script_key(tokens[t]) {
+                Some(k) => {
+                    doom.keys.set(k, true);
+                    doom.tick();
+                    doom.keys.set(k, false);
+                    doom.tick();
+                }
+                None => {
+                    eprintln!("doom-dev: unknown menu token {}", tokens[t]);
+                }
+            }
+            t = t + 1;
+        }
+        // A few idle tics to let the display settle.
+        let mut s: u64 = 0;
+        while s < 5 {
+            doom.tick();
+            s = s + 1;
+        }
+        let menu_name = match doom.menu.current {
+            doom::m_menu::MenuId::Main => "MAIN",
+            doom::m_menu::MenuId::Episode => "EPISODE",
+            doom::m_menu::MenuId::NewGame => "NEWGAME",
+            doom::m_menu::MenuId::Options => "OPTIONS",
+            doom::m_menu::MenuId::ReadThis1 => "READTHIS1",
+            doom::m_menu::MenuId::ReadThis2 => "READTHIS2",
+            doom::m_menu::MenuId::Sound => "SOUND",
+            doom::m_menu::MenuId::Load => "LOAD",
+            doom::m_menu::MenuId::Save => "SAVE",
+        };
+        println!(
+            "menu script {} ({} tokens): menu_active={}, menu={}, item_on={}, state={}, skill={}, episode={}, map={}, quit_requested={}, final framehash: {:08x}",
+            script,
+            tokens.len(),
+            doom.menu.active,
+            menu_name,
+            doom.menu.item_on,
+            state_name(&doom),
+            doom.game.skill.rank(),
+            doom.game.episode,
+            doom.game.map,
+            doom.menu.quit_requested,
+            fnv1a(&doom.video.frame, 2 * tokens.len() as u64 + 5)
+        );
+        return;
+    }
+    if attract {
+        if !frames_given {
+            frames = 5000;
+        }
+        // Log each attract state change.
+        let mut prev_state = state_name(&doom).to_string();
+        let mut prev_seq = doom.game.demosequence;
+        let mut prev_page = pagename(&doom);
+        let mut prev_demo = doom.game.demo_playback;
+        println!(
+            "tic 0: state={} demosequence={} pagename={} demo={}",
+            prev_state, prev_seq, prev_page, prev_demo
+        );
+        let mut f: u64 = 0;
+        while f < frames {
+            doom.tick();
+            if framehash {
+                println!("framehash frame={} hash={:08x}", f, fnv1a(&doom.video.frame, f));
+            }
+            let st = state_name(&doom);
+            let pg = pagename(&doom);
+            if st != prev_state
+                || doom.game.demosequence != prev_seq
+                || pg != prev_page
+                || doom.game.demo_playback != prev_demo
+            {
+                println!(
+                    "tic {}: state={} demosequence={} pagename={} demo={} (episode={}, map={}, demo_hash={:08x}, demo_tics={})",
+                    f + 1,
+                    st,
+                    doom.game.demosequence,
+                    pg,
+                    doom.game.demo_playback,
+                    doom.game.episode,
+                    doom.game.map,
+                    doom.game.demo_hash,
+                    doom.game.demo_tics
+                );
+                prev_state = st.to_string();
+                prev_seq = doom.game.demosequence;
+                prev_page = pg;
+                prev_demo = doom.game.demo_playback;
+            }
+            f = f + 1;
+        }
+        println!(
+            "attract ran {} tics, final framehash: {:08x}",
+            frames,
+            fnv1a(&doom.video.frame, frames)
+        );
         return;
     }
     let mut f: u64 = 0;
