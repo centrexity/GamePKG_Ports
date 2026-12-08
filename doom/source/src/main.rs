@@ -210,6 +210,83 @@ fn print_sim_state(doom: &Doom, label: &str) {
     );
 }
 
+// Per-tic player trace line (dev-only, t211 investigation):
+// leveltime, raw fixed x/y/z/momx/momy/momz/floorz, raw angle,
+// health, M_Random index, P_Random index — same columns as the
+// C harness trace.
+fn print_trace(doom: &Doom) {
+    let p = &doom.game.players[doom.game.console_player];
+    if let Some(m) = p.mo {
+        if m < doom.level.mobjs.len() {
+            let mo = &doom.level.mobjs[m];
+            println!(
+                "{} {} {} {} {} {} {} {} {} {} {} {}",
+                doom.level.leveltime,
+                mo.x,
+                mo.y,
+                mo.z,
+                mo.momx,
+                mo.momy,
+                mo.momz,
+                mo.floorz,
+                mo.angle,
+                p.health,
+                doom.random.index,
+                doom.random.p_index
+            );
+        }
+    }
+}
+
+// One-shot mobj dump (dev-only, t211 investigation): every live
+// mobj at the current leveltime, in the C harness format:
+// type x y z angle state health target (-1 if none).
+fn write_mobdump(doom: &Doom, path: &str) {
+    use std::io::Write;
+    let mut out = match std::fs::File::create(path) {
+        Ok(f) => f,
+        Err(e) => {
+            eprintln!("doom-dev: cannot write mobdump {}: {}", path, e);
+            return;
+        }
+    };
+    let _ = writeln!(
+        out,
+        "type x y z angle state health target tics movecount movedir reactiontime threshold lastlook"
+    );
+    let mut i: usize = 0;
+    while i < doom.level.mobjs.len() {
+        let mo = &doom.level.mobjs[i];
+        if !mo.removed {
+            let target = match mo.target {
+                Some(t) if t < doom.level.mobjs.len() => {
+                    doom.level.mobjs[t].mobj_type as i32
+                }
+                _ => -1,
+            };
+            let _ = writeln!(
+                out,
+                "{} {} {} {} {} {} {} {} {} {} {} {} {} {}",
+                mo.mobj_type as i32,
+                mo.x,
+                mo.y,
+                mo.z,
+                mo.angle,
+                mo.state as i32,
+                mo.health,
+                target,
+                mo.tics,
+                mo.movecount,
+                mo.movedir,
+                mo.reactiontime,
+                mo.threshold,
+                mo.lastlook
+            );
+        }
+        i = i + 1;
+    }
+}
+
 // Write the final framebuffer as raw 64,000 paletted bytes
 // (row-major, top row first, no header) — the pixel
 // comparison format. Exits 2 on a write failure.
@@ -250,6 +327,8 @@ fn main() {
     let mut map: i32 = 1;
     let mut attract = false;
     let mut dump: Option<String> = None;
+    let mut trace: Option<(u64, u64)> = None;
+    let mut mobdump: Option<(u64, String)> = None;
     let mut i: usize = 1;
     while i < args.len() {
         if args[i] == "--wad" && i + 1 < args.len() {
@@ -289,6 +368,25 @@ fn main() {
         } else if args[i] == "--dump" && i + 1 < args.len() {
             dump = Some(args[i + 1].clone());
             i = i + 1;
+        } else if args[i] == "--trace" && i + 2 < args.len() {
+            // Dev-only per-tic player trace for the t211
+            // investigation: --trace <t0> <t1> prints one line
+            // per leveltime in [t0, t1] in the same format as the
+            // C reference harness trace (raw fixed-point values).
+            trace = Some((
+                args[i + 1].parse::<u64>().unwrap_or(0),
+                args[i + 2].parse::<u64>().unwrap_or(0),
+            ));
+            i = i + 2;
+        } else if args[i] == "--mobdump" && i + 2 < args.len() {
+            // Dev-only one-shot mobj dump (t211 investigation):
+            // --mobdump <leveltime> <file> writes every live
+            // mobj at that leveltime in the C harness format.
+            mobdump = Some((
+                args[i + 1].parse::<u64>().unwrap_or(0),
+                args[i + 2].clone(),
+            ));
+            i = i + 2;
         }
         i = i + 1;
     }
@@ -336,8 +434,21 @@ fn main() {
         doom.game.single_demo = true;
         doom.defer_play_demo(&name);
         let mut f: u64 = 0;
+        let mut mobdump_done = false;
         while f < frames {
             doom.tick();
+            if let Some((t0, t1)) = trace {
+                let lt = doom.level.leveltime as u64;
+                if lt >= t0 && lt <= t1 {
+                    print_trace(&doom);
+                }
+            }
+            if let Some((mt, mpath)) = &mobdump {
+                if !mobdump_done && doom.level.leveltime as u64 == *mt {
+                    write_mobdump(&doom, mpath);
+                    mobdump_done = true;
+                }
+            }
             if framehash {
                 println!("framehash frame={} hash={:08x}", f, fnv1a(&doom.video.frame, f));
             }

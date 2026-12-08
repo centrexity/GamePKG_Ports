@@ -537,6 +537,24 @@ pub fn a_look(doom: &mut Doom, idx: usize) {
         return;
     }
     // Go into chase state.
+    // Vanilla A_Look picks the seesound variant with the sim RNG
+    // (sfx_posit1+P_Random()%3 / sfx_bgsit1+P_Random()%2), so the
+    // pick consumes one P_Random call. Reproduce the consumption
+    // here even though the sound itself is wired by the sound
+    // branch: omitting it desyncs the sim RNG from vanilla at
+    // the first monster sighting (t211: tick 175->176), and the
+    // offset then flips a later P_CheckMissileRange (t210).
+    // Sound ids are the sfx enum indices from sounds.h:
+    // posit1/2/3 = 36/37/38, bgsit1/2 = 39/40.
+    let seesound = info_of(doom, idx).seesound;
+    if seesound == 36
+        || seesound == 37
+        || seesound == 38
+        || seesound == 39
+        || seesound == 40
+    {
+        doom.random.next_p();
+    }
     // sound: phase 5 (seesound, with the posit/bgsit random
     // pick and the full-volume spider/cyborg case).
     let seestate = info_of(doom, idx).seestate;
@@ -853,10 +871,26 @@ pub fn a_pain(doom: &mut Doom, idx: usize) {
     }
 }
 
-pub fn a_scream(_doom: &mut Doom, _idx: usize) {
-    // The death sound is picked from the mobjinfo deathsound
-    // (podth/bgdth random pick, full volume for spider /
-    // cyborg). sound: phase 5.
+pub fn a_scream(doom: &mut Doom, idx: usize) {
+    // Vanilla A_Scream picks the death-sound variant with the sim
+    // RNG (sfx_podth1+P_Random()%3 / sfx_bgdth1+P_Random()%2), so
+    // the pick consumes one P_Random call. Reproduce the
+    // consumption here even though the sound itself is wired by
+    // the sound branch: omitting it desyncs the sim RNG from
+    // vanilla at the first monster death (t211 follow-up: the
+    // t400 divergence). Sound ids are the sfx enum indices from
+    // sounds.h: podth1/2/3 = 59/60/61, bgdth1/2 = 62/63.
+    let deathsound = info_of(doom, idx).deathsound;
+    if deathsound == 59
+        || deathsound == 60
+        || deathsound == 61
+        || deathsound == 62
+        || deathsound == 63
+    {
+        doom.random.next_p();
+    }
+    // sound: phase 5 (death sound, full volume for spider /
+    // cyborg).
 }
 
 pub fn a_xscream(_doom: &mut Doom, _idx: usize) {

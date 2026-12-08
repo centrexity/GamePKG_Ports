@@ -1218,11 +1218,14 @@ mod tests {
         // demo_hash hashes only the demo ticcmd bytes, so it
         // must not move when the sim lands (Phase 2 baseline).
         assert_eq!(a.0, 0x050fe17d);
-        // sim_hash is the sim-remediation baseline: it pins
-        // the live sim state at the end of DEMO1 (the demo
-        // player dies at tic 626, reborns at 629, and dies
-        // again before the end).
-        assert_eq!(a.2, 0x3b0b7062);
+        // sim_hash is the sim baseline: it pins the live sim
+        // state at the end of DEMO1. The sight fix (BSP
+        // P_CheckSight, t970) moved it from 0x95979807:
+        // the demo now follows vanilla's P_Random stream
+        // for the full 1710 tics, so the demo player dies
+        // at tic 626, reborns at 629, and dies again
+        // before the end (health 0, armor 35, 18 kills).
+        assert_eq!(a.2, 0x49585b58);
     }
 
     // The --play script from doom-dev, driven through Doom
@@ -1321,23 +1324,26 @@ mod tests {
             }
             None => (0, 0),
         };
-        // Measured end state (sim-remediation pass): the
-        // player moved from (1056,-3616) to (1969,-2558),
-        // picked up the armor bonus, opened the courtyard
-        // door, fired 16 shots, killed one trooper, and
-        // took one hit (95 hp, the 1 armor point absorbed
-        // part of it).
+        // Measured end state (sight fix, BSP P_CheckSight):
+        // the player moved from (1056,-3616) to
+        // (1973,-2573), picked up the armor bonus, opened
+        // the courtyard door, fired 11 shots, killed one
+        // trooper, and took more damage than the old
+        // diverged sim (86 hp; the 1 armor point absorbed
+        // part of it). Monsters now see the player as
+        // vanilla does, so the combat plays out
+        // differently from the pre-fix 95 hp end state.
         assert_eq!(doom.level.leveltime, 742);
-        assert_eq!(x, 1969);
-        assert_eq!(y, -2558);
-        assert_eq!(p.health, 95);
+        assert_eq!(x, 1973);
+        assert_eq!(y, -2573);
+        assert_eq!(p.health, 86);
         assert_eq!(p.armorpoints, 0);
-        assert_eq!(p.ammo[0], 34);
+        assert_eq!(p.ammo[0], 39);
         assert_eq!(p.killcount, 1);
         assert_eq!(doom.level.totalkills, 6);
         assert_eq!(p.itemcount, 1);
         assert_eq!(doom.level.totalitems, 37);
-        assert_eq!(doom.sim_hash(), 0x04a96cb2);
+        assert_eq!(doom.sim_hash(), 0xd99ace1c);
     }
 
     #[test]
