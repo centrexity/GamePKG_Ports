@@ -534,6 +534,32 @@ are the `GameState` cell and `const` tables.
     `d99ace1c`, attract 5000 `70af2b25`; cargo test 263
     passed, build clean zero warnings, hostcheck 0 errors,
     check_catalog.py passes, 0 derives, no unsafe.
+  - E1M1 exit DONE live 2026-12-08 (no cheats): a real walk
+    to the exit switch (linedef 330, special 11, x=2912,
+    y -4800..-4736; USE from ~(2952,-4782) facing west),
+    LEVEL -> INTERMISSION -> LEVEL on E1M2. The intermission
+    advances only on ATTACK/USE button edges (only those set
+    acceleratestage in `wi_check_for_accelerate`); the UP key
+    alone never advances it. Pinned as lib test
+    `g_game::tests::e1m1_exit_to_e1m2` (intermission at
+    leveltime 1187, kills 1/6, items 2/37; E1M2 at leveltime
+    69, pos (-32,521), health 40, sim_hash 0x4fb79c79).
+    Evidence: `doom-phase6-play-e1m1-e1m2.log` (drive26).
+  - E1M2 route (from WAD sector analysis, not yet driven):
+    red keycard (1136,352, sector 62, floor 248) via the east
+    staircase first, then the red-key door ld 527/528
+    (special 28, x=-720, y 320..448), up the west staircase
+    (sectors 150-162, 143, 142) to floor 248, lift ld 178
+    (special 62) down to floor 0, north, down the north
+    staircase (sectors 128-52) to floor -144, doors ld 854/865
+    (special 1), lifts ld 869 (special 88) and ld 939
+    (special 62) into the exit room (sector 48), exit switch
+    ld 873 (special 11, x=-256, y 2304..2368). The direct
+    west-side A* route is a corner leak (ld 410/407 vertex);
+    the sector-BFS route above is the real one. The exit
+    room is reached only via the lift ld 939 (static step
+    80, gap 48); grid A* `blocked()` must not be trusted
+    for doors/lifts (closed door sectors have gap 0).
 
 ## Verification bar (same as TM2/Blast)
 

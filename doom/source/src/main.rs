@@ -172,14 +172,15 @@ fn play_keys(token: &str) -> Option<u8> {
         "TAB" => Some(input::KEY_TAB),
         "MAP" => Some(input::KEY_TAB),
         _ => {
-            // Single letters (A-Z -> lowercase) so a play
-            // script can type cheats and automap keys.
+            // Single letters (A-Z -> lowercase) and digits
+            // so a play script can type cheats (idclev + 2
+            // digits) and automap keys.
             let b = token.as_bytes();
             if b.len() == 1 {
                 let c = b[0];
                 if c >= b'A' && c <= b'Z' {
                     Some(c + 32)
-                } else if c >= b'a' && c <= b'z' {
+                } else if (c >= b'a' && c <= b'z') || (c >= b'0' && c <= b'9') {
                     Some(c)
                 } else {
                     None
@@ -211,7 +212,7 @@ fn monsters_alive(doom: &Doom) -> usize {
 // ammo and counts, plus monsters alive and the sim hash.
 fn print_sim_state(doom: &Doom, label: &str) {
     let p = &doom.game.players[doom.game.console_player];
-    let (x, y, z, angle) = match p.mo {
+    let (x, y, z, angle, zraw, floorz) = match p.mo {
         Some(m) if m < doom.level.mobjs.len() => {
             let mo = &doom.level.mobjs[m];
             (
@@ -219,18 +220,24 @@ fn print_sim_state(doom: &Doom, label: &str) {
                 mo.y / doom::fixed::FRACUNIT,
                 mo.z / doom::fixed::FRACUNIT,
                 ((mo.angle as u64 * 360) >> 32) as u32,
+                mo.z,
+                mo.floorz,
             )
         }
-        _ => (0, 0, 0, 0),
+        _ => (0, 0, 0, 0, 0, 0),
     };
     println!(
-        "{}: state={} leveltime={} pos=({},{},{}) angle={} health={} armor={} cheats={} ammo=[{},{},{},{}] kills={}/{} items={}/{} secrets={}/{} monsters_alive={} sim_hash={:08x}",
+        "{}: state={} episode={} map={} leveltime={} pos=({},{},{}) zraw={} floorz={} angle={} health={} armor={} cheats={} ammo=[{},{},{},{}] kills={}/{} items={}/{} secrets={}/{} monsters_alive={} sim_hash={:08x}",
         label,
         state_name(doom),
+        doom.game.episode,
+        doom.game.map,
         doom.level.leveltime,
         x,
         y,
         z,
+        zraw,
+        floorz,
         angle,
         p.health,
         p.armorpoints,

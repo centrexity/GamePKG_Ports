@@ -1538,6 +1538,146 @@ mod tests {
         assert_eq!(doom.sim_hash(), 0xd99ace1c);
     }
 
+    // E1M1 exit -> intermission -> E1M2, driven by the
+    // --play script from doom-dev (drive26). Pins the live
+    // level completion: a real walk to the exit switch
+    // (linedef 330, special 11), USEd from the exit room,
+    // the intermission tallying the level totals, then
+    // FIRE taps accelerating StatCount -> ShowNextLoc ->
+    // NoState -> WorldDone and the player running north
+    // in E1M2. No cheats.
+    #[test]
+    fn e1m1_exit_to_e1m2() {
+        fn play_keys(token: &str) -> Option<u8> {
+            match token {
+                "UP" => Some(input::KEY_UPARROW),
+                "DOWN" => Some(input::KEY_DOWNARROW),
+                "LEFT" => Some(input::KEY_LEFTARROW),
+                "RIGHT" => Some(input::KEY_RIGHTARROW),
+                "FIRE" => Some(input::KEY_FIRE),
+                "USE" => Some(input::KEY_USE),
+                "RUN" => Some(input::KEY_RSHIFT),
+                "STRAFE" => Some(input::KEY_RALT),
+                "STRAFE_L" => Some(input::KEY_STRAFE_L),
+                "STRAFE_R" => Some(input::KEY_STRAFE_R),
+                _ => None,
+            }
+        }
+        fn run_script(doom: &mut Doom, script: &str) {
+            let mut si: usize = 0;
+            while si < script.len() {
+                let mut comma: usize = si;
+                while comma < script.len() && script.as_bytes()[comma] != b',' {
+                    comma = comma + 1;
+                }
+                let seg = &script[si..comma];
+                let mut colon: usize = 0;
+                while colon < seg.len() && seg.as_bytes()[colon] != b':' {
+                    colon = colon + 1;
+                }
+                let keys = &seg[..colon];
+                let mut count: u32 = 0;
+                let mut ci: usize = colon + 1;
+                while ci < seg.len() {
+                    count = count * 10 + (seg.as_bytes()[ci] - b'0') as u32;
+                    ci = ci + 1;
+                }
+                let mut ki: usize = 0;
+                while ki < keys.len() {
+                    let mut plus: usize = ki;
+                    while plus < keys.len() && keys.as_bytes()[plus] != b'+' {
+                        plus = plus + 1;
+                    }
+                    if let Some(k) = play_keys(&keys[ki..plus]) {
+                        doom.keys.set(k, true);
+                    }
+                    ki = plus + 1;
+                }
+                let mut t: u32 = 0;
+                while t < count {
+                    doom.tick();
+                    t = t + 1;
+                }
+                let mut ki: usize = 0;
+                while ki < keys.len() {
+                    let mut plus: usize = ki;
+                    while plus < keys.len() && keys.as_bytes()[plus] != b'+' {
+                        plus = plus + 1;
+                    }
+                    if let Some(k) = play_keys(&keys[ki..plus]) {
+                        doom.keys.set(k, false);
+                    }
+                    ki = plus + 1;
+                }
+                doom.tick();
+                si = comma + 1;
+            }
+        }
+        let mut doom = match real_doom_no_title() {
+            Some(d) => d,
+            None => return,
+        };
+        doom.defer_init_new(Skill::Medium, 1, 1);
+        doom.tick();
+        assert!(doom.game.state == GameState::Level);
+        // Part 1: the walk to the exit switch and USE it.
+        // Ends in the exit room facing west; the final
+        // USE triggers the exit.
+        run_script(
+            &mut doom,
+            "UP:130,LEFT:29,UP:12,RIGHT:29,DOWN:10,RIGHT:29,UP:40,LEFT:29,UP:60,UP:10,RIGHT:28,UP+RUN:30,USE:2,UP+RUN:40,RIGHT:28,UP+RUN:7,LEFT:28,UP+RUN:60,UP+RUN:6,RIGHT:28,UP+RUN:6,LEFT:28,UP+RUN:15,RIGHT:28,STRAFE_R+UP+RUN:25,UP+RUN:40,UP+RUN:30,LEFT:28,UP+RUN:15,RIGHT:28,UP+RUN:35,USE:2,UP+RUN:45,FIRE:80,UP+RUN:25,USE:2,UP+RUN:35,RIGHT:28,UP:4,USE:2,UP:8,USE:2",
+        );
+        assert!(doom.game.state == GameState::Intermission);
+        assert_eq!(doom.game.episode, 1);
+        assert_eq!(doom.game.map, 1);
+        assert_eq!(doom.level.leveltime, 1187);
+        let p = &doom.game.players[doom.game.console_player];
+        assert_eq!(p.health, 40);
+        assert_eq!(p.killcount, 1);
+        assert_eq!(doom.level.totalkills, 6);
+        assert_eq!(p.itemcount, 2);
+        assert_eq!(doom.level.totalitems, 37);
+        // Part 2: FIRE taps accelerate the intermission
+        // (the UP key alone does not: only ATTACK/USE
+        // edges set acceleratestage), then the player runs
+        // north in E1M2.
+        run_script(
+            &mut doom,
+            "FIRE:2,UP:30,FIRE:2,UP:30,FIRE:2,UP:30,UP+RUN:40",
+        );
+        let mut t: u32 = 0;
+        while t < 5 {
+            doom.tick();
+            t = t + 1;
+        }
+        assert!(doom.game.state == GameState::Level);
+        assert_eq!(doom.game.episode, 1);
+        assert_eq!(doom.game.map, 2);
+        assert_eq!(doom.level.leveltime, 69);
+        let p = &doom.game.players[doom.game.console_player];
+        let (x, y) = match p.mo {
+            Some(m) => {
+                let mo = &doom.level.mobjs[m];
+                (
+                    mo.x / crate::fixed::FRACUNIT,
+                    mo.y / crate::fixed::FRACUNIT,
+                )
+            }
+            None => (0, 0),
+        };
+        assert_eq!(x, -32);
+        assert_eq!(y, 521);
+        assert_eq!(p.health, 40);
+        assert_eq!(p.armorpoints, 0);
+        assert_eq!(p.ammo[0], 44);
+        assert_eq!(p.ammo[1], 8);
+        assert_eq!(p.killcount, 0);
+        assert_eq!(doom.level.totalkills, 41);
+        assert_eq!(p.itemcount, 0);
+        assert_eq!(doom.level.totalitems, 42);
+        assert_eq!(doom.sim_hash(), 0x4fb79c79);
+    }
+
     #[test]
     fn attract_sequence_cycles_title_demo_credit() {
         let mut doom = match real_doom() {
