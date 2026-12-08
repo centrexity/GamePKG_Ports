@@ -195,8 +195,62 @@ pub fn patch_height(patch: &[u8]) -> Option<usize> {
     }
 }
 
+// A patch's draw offsets (leftoffset, topoffset) from its
+// header (i16 at bytes 4 and 6). (0, 0) when the header is
+// short.
+pub fn patch_offsets(patch: &[u8]) -> (i32, i32) {
+    let lo = match read_i16(patch, 4) {
+        Some(v) => v as i32,
+        None => 0,
+    };
+    let to = match read_i16(patch, 6) {
+        Some(v) => v as i32,
+        None => 0,
+    };
+    (lo, to)
+}
+
 pub fn draw_patch_flipped(video: &mut Video, x: i32, y: i32, patch: &[u8]) {
     draw_patch_inner(video, x, y, patch, true);
+}
+
+// Draw one column of a patch (F_DrawPatchCol): patch
+// column `src_col` at screen column `dst_x`, from the
+// patch's top offset down. Used by the episode-3 bunny
+// scroll, which takes each screen column from one of two
+// full-screen patches.
+pub fn draw_patch_col(video: &mut Video, patch: &[u8], src_col: usize, dst_x: i32) {
+    let info = match parse_header(patch) {
+        Some(i) => i,
+        None => return,
+    };
+    if !patch_valid(patch, &info) {
+        return;
+    }
+    if dst_x < 0 || dst_x >= SCREEN_W as i32 || src_col >= info.width {
+        return;
+    }
+    let oy = 0i32.wrapping_sub(info.top);
+    let mut pos = match column_offset(patch, src_col) {
+        Some(p) => p,
+        None => return,
+    };
+    loop {
+        let topdelta = patch[pos];
+        if topdelta == 0xff {
+            break;
+        }
+        let length = patch[pos + 1] as usize;
+        let mut k: usize = 0;
+        while k < length {
+            let dy = oy.wrapping_add(topdelta as i32).wrapping_add(k as i32);
+            if dy >= 0 && dy < SCREEN_H as i32 {
+                video.frame[dy as usize * SCREEN_W + dst_x as usize] = patch[pos + 3 + k];
+            }
+            k = k + 1;
+        }
+        pos = pos + 4 + length;
+    }
 }
 
 // Raw block copy (V_DrawBlock): `src` is `w` * `h` bytes,

@@ -283,7 +283,7 @@ fn give_card(doom: &mut Doom, player: usize, card: CardType) {
 //
 // P_GivePower
 //
-fn give_power(doom: &mut Doom, player: usize, power: PowerType) -> bool {
+pub fn give_power(doom: &mut Doom, player: usize, power: PowerType) -> bool {
     let pi = power.as_usize();
     if power == PowerType::Invulnerability {
         doom.game.players[player].powers[pi] = INVULNTICS;

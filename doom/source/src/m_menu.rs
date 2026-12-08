@@ -8,16 +8,20 @@
 //
 // Sounds (sfx_swtchx / sfx_pstop / sfx_stnmnt / sfx_oof /
 // sfx_pistol) and the palette gamma are phase 5; the menu
-// works without them. Saves are phase 5 too, so the load /
-// save slots are all "empty slot" and disabled until then —
-// the save-name string input works (it is just text), but
-// M_DoSave does not persist anything yet.
+// works without them. Saves persist through the tick-save
+// blob (p_saveg.rs): the load slots show the stored names
+// and load restores the saved state; the save-name string
+// input names the slot. The Controls menu (m_controls) lets
+// the player rebind the keyboard keys; a binding takes
+// effect as soon as it is captured, and the config is
+// persisted with the blob.
 
 use crate::d_iwad::{logical_mission, GameMission, GameMode, GameVersion, Skill};
 use crate::doom::Doom;
-use crate::g_game::GameState;
+use crate::g_game::{GameAction, GameState};
 use crate::hu_stuff;
 use crate::input;
+use crate::m_config::{binding_from_index, key_name, BINDING_LABELS, NUM_BINDINGS};
 use crate::sounds::{SfxId, QUIT_SOUNDS, QUIT_SOUNDS_COMMERCIAL};
 use crate::v_video;
 
@@ -115,6 +119,7 @@ pub enum MenuId {
     Sound,
     Load,
     Save,
+    Controls,
 }
 
 impl Clone for MenuId {
@@ -156,6 +161,9 @@ pub enum MenuRoutine {
     FinishReadThis,
     LoadSelect,
     SaveSelect,
+    Controls,
+    ControlBind,
+    ResetControls,
 }
 
 impl Clone for MenuRoutine {
@@ -261,7 +269,7 @@ const NEW_ITEMS: [MenuItem; 5] = [
     MenuItem { status: 1, name: "M_NMARE", routine: Some(MenuRoutine::ChooseSkill), alpha: b'n' },
 ];
 
-const OPT_ITEMS: [MenuItem; 8] = [
+const OPT_ITEMS: [MenuItem; 9] = [
     MenuItem { status: 1, name: "M_ENDGAM", routine: Some(MenuRoutine::EndGame), alpha: b'e' },
     MenuItem { status: 1, name: "M_MESSG", routine: Some(MenuRoutine::ChangeMessages), alpha: b'm' },
     MenuItem { status: 1, name: "M_DETAIL", routine: Some(MenuRoutine::ChangeDetail), alpha: b'd' },
@@ -270,6 +278,28 @@ const OPT_ITEMS: [MenuItem; 8] = [
     MenuItem { status: 2, name: "M_MSENS", routine: Some(MenuRoutine::ChangeSensitivity), alpha: b'm' },
     MenuItem { status: -1, name: "", routine: None, alpha: 0 },
     MenuItem { status: 1, name: "M_SOUND", routine: Some(MenuRoutine::Sound), alpha: b's' },
+    // Controls (m_controls): a text row drawn by the
+    // Options drawer (there is no M_CNTRLS patch).
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::Controls), alpha: b'c' },
+];
+
+// The Controls menu (m_controls.c): one row per rebindable
+// key plus a reset row. The rows are drawn as text by the
+// drawer (label + current key name); the binding items
+// have no shortcut key.
+const CONTROLS_ITEMS: [MenuItem; 12] = [
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::ControlBind), alpha: 0 },
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::ControlBind), alpha: 0 },
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::ControlBind), alpha: 0 },
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::ControlBind), alpha: 0 },
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::ControlBind), alpha: 0 },
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::ControlBind), alpha: 0 },
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::ControlBind), alpha: 0 },
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::ControlBind), alpha: 0 },
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::ControlBind), alpha: 0 },
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::ControlBind), alpha: 0 },
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::ControlBind), alpha: 0 },
+    MenuItem { status: 1, name: "", routine: Some(MenuRoutine::ResetControls), alpha: b'r' },
 ];
 
 const READ1_ITEMS: [MenuItem; 1] = [MenuItem {
@@ -320,20 +350,21 @@ const OPT_MESSAGES: usize = 1;
 const OPT_DETAIL: usize = 2;
 const OPT_SCRNSIZE: usize = 3;
 const OPT_MOUSENS: usize = 5;
+const OPT_CONTROLS: usize = 8;
 // Item indices in the Sound menu.
 const SND_SFXVOL: usize = 0;
 const SND_MUSVOL: usize = 2;
 
 // Initial lastOn per menu (Main 0, Episode 0, NewGame 2
 // = hurt me, the rest 0).
-const INITIAL_LAST_ON: [usize; 9] = [0, 0, 2, 0, 0, 0, 0, 0, 0];
+const INITIAL_LAST_ON: [usize; 10] = [0, 0, 2, 0, 0, 0, 0, 0, 0, 0];
 
 // All menu state (m_menu.c globals), owned by Doom.
 pub struct Menu {
     pub active: bool,
     pub current: MenuId,
     pub item_on: usize,
-    pub last_on: [usize; 9],
+    pub last_on: [usize; 10],
     pub which_skull: i32,
     pub skull_counter: i32,
     pub message_to_print: bool,
@@ -368,6 +399,10 @@ pub struct Menu {
     pub savegame_strings: [[u8; SAVESTRINGSIZE]; 6],
     pub savegame_lens: [usize; 6],
     pub load_status: [i32; 6],
+    // Binding capture (m_controls): Some(binding index)
+    // while the controls menu waits for the next key press
+    // to rebind that action. None otherwise.
+    pub binding_capture: Option<usize>,
 }
 
 impl Menu {
@@ -411,6 +446,7 @@ impl Menu {
             savegame_strings: [[0u8; SAVESTRINGSIZE]; 6],
             savegame_lens: [0; 6],
             load_status: [0; 6],
+            binding_capture: None,
         }
     }
 }
@@ -457,6 +493,7 @@ impl Doom {
             MenuId::Sound => MenuDef { items: &SOUND_ITEMS, prev: Some(MenuId::Options), x: 80, y: 64 },
             MenuId::Load => MenuDef { items: &LOAD_ITEMS, prev: Some(MenuId::Main), x: 80, y: 54 },
             MenuId::Save => MenuDef { items: &SAVE_ITEMS, prev: Some(MenuId::Main), x: 80, y: 54 },
+            MenuId::Controls => MenuDef { items: &CONTROLS_ITEMS, prev: Some(MenuId::Options), x: 40, y: 8 },
         }
     }
 
@@ -503,6 +540,61 @@ impl Doom {
             m.epi_items = 3;
         }
         self.menu = m;
+    }
+
+    // Config <-> menu sync (m_config / default.cfg). The
+    // menu fields are the UI working copy; the config is
+    // the persisted record. screen_size is the menu's 0..8
+    // slider; screenblocks is screen_size + 3 (7 -> 10).
+    pub fn apply_config_to_menu(&mut self) {
+        let cfg = self.config;
+        self.menu.mouse_sensitivity = cfg.mouse_sensitivity;
+        self.menu.sfx_volume = cfg.sfx_volume;
+        self.menu.music_volume = cfg.music_volume;
+        self.menu.screenblocks = cfg.screenblocks;
+        let mut size = cfg.screenblocks - 3;
+        if size < 0 {
+            size = 0;
+        }
+        if size > 8 {
+            size = 8;
+        }
+        self.menu.screen_size = size;
+        self.menu.show_messages = cfg.show_messages;
+        self.menu.detail_level = cfg.detail_level;
+        self.menu.usegamma = cfg.usegamma;
+        self.apply_view_size();
+    }
+
+    pub fn collect_menu_to_config(&self, cfg: &mut crate::m_config::Config) {
+        cfg.mouse_sensitivity = self.menu.mouse_sensitivity;
+        cfg.sfx_volume = self.menu.sfx_volume;
+        cfg.music_volume = self.menu.music_volume;
+        cfg.screenblocks = self.menu.screenblocks;
+        cfg.show_messages = self.menu.show_messages;
+        cfg.detail_level = self.menu.detail_level;
+        cfg.usegamma = self.menu.usegamma;
+    }
+
+    // Copy the menu scalars into the config and persist
+    // the config through the tick-save blob. Called after
+    // any menu change to a setting.
+    pub fn sync_config_from_menu(&mut self) {
+        let mut cfg = self.config;
+        self.collect_menu_to_config(&mut cfg);
+        self.config = cfg;
+        self.persist_config();
+    }
+
+    // Apply the menu's screen size / detail to the
+    // renderer (R_ExecuteSetViewSize, via setsizeneeded
+    // in vanilla; the guest applies it immediately).
+    pub fn apply_view_size(&mut self) {
+        crate::r_main::execute_set_view_size(
+            &mut self.render,
+            self.menu.screenblocks,
+            self.menu.detail_level,
+        );
     }
 
     // M_Ticker: animate the skull (10 tics on the first
@@ -595,8 +687,10 @@ impl Doom {
         }
     }
 
-    // M_ReadSaveStrings, phase 2: no saves exist yet
-    // (phase 5), so every slot is "empty slot" and disabled.
+    // M_ReadSaveStrings: read the slot names from the
+    // tick-save blob (p_saveg). A slot with a stored save
+    // shows its name and is loadable (status 1); an empty
+    // slot shows "empty slot" and is disabled (status 0).
     pub fn read_save_strings(&mut self) {
         let empty = EMPTYSTRING.as_bytes();
         let mut i: usize = 0;
@@ -608,6 +702,27 @@ impl Doom {
             }
             self.menu.savegame_lens[i] = empty.len();
             self.menu.load_status[i] = 0;
+            i = i + 1;
+        }
+        let blob = match &self.save_blob {
+            Some(b) => b.clone(),
+            None => return,
+        };
+        let index = match crate::p_saveg::parse_blob(&blob) {
+            Some(ix) => ix,
+            None => return,
+        };
+        let mut i: usize = 0;
+        while i < 6 {
+            if index.slots[i].is_some() {
+                let mut j: usize = 0;
+                while j < 24 {
+                    self.menu.savegame_strings[i][j] = index.names[i][j];
+                    j = j + 1;
+                }
+                self.menu.savegame_lens[i] = index.name_lens[i];
+                self.menu.load_status[i] = 1;
+            }
             i = i + 1;
         }
     }
@@ -664,14 +779,19 @@ impl Doom {
         self.start_message_parts(&[head, &name_buf[..name_len], tail], Some(MessageRoutine::QuickLoadResponse), true);
     }
 
-    // M_DoSave: persist slot (G_SaveGame is phase 5 — in
-    // phase 2 the save does not persist, the menu just
-    // closes) and remember the quicksave slot.
+    // M_DoSave: queue the save (G_SaveGame sets sendsave;
+    // the ticcmd carries BTS_SAVEGAME and G_DoSaveGame
+    // runs on the next tic) and remember the quicksave slot.
     pub fn do_save(&mut self, slot: usize) {
         self.clear_menus();
         if self.menu.quick_save_slot == -2 {
             self.menu.quick_save_slot = slot as i32;
         }
+        if !self.game.usergame || self.game.state != GameState::Level {
+            return;
+        }
+        self.game.save_slot = slot as i32;
+        self.game.send_save = true;
     }
 
     // The message routines (M_StartMessage's routine).
@@ -726,9 +846,10 @@ impl Doom {
             }
             MessageRoutine::QuickLoadResponse => {
                 if key == KEY_MENU_CONFIRM {
-                    // G_LoadGame is phase 5; the load slots
-                    // are all disabled until then, so this is
-                    // unreachable from the menu in phase 2.
+                    // G_LoadGame: queue the load; G_Ticker
+                    // runs it on the next tic.
+                    self.game.save_slot = self.menu.quick_save_slot;
+                    self.game.action = GameAction::LoadGame;
                     self.clear_menus();
                     self.s_start_sound(None, SfxId::Swtchx);
                 }
@@ -856,6 +977,7 @@ impl Doom {
                     self.set_player_message(cp, MSGOFF);
                 }
                 self.hu.message_dontfuckwithme = true;
+                self.sync_config_from_menu();
             }
             MenuRoutine::ChangeSensitivity => {
                 if choice == 0 {
@@ -865,6 +987,7 @@ impl Doom {
                 } else if self.menu.mouse_sensitivity < 9 {
                     self.menu.mouse_sensitivity = self.menu.mouse_sensitivity + 1;
                 }
+                self.sync_config_from_menu();
             }
             MenuRoutine::SfxVol => {
                 if choice == 0 {
@@ -875,6 +998,7 @@ impl Doom {
                     self.menu.sfx_volume = self.menu.sfx_volume + 1;
                 }
                 self.set_sfx_volume(self.menu.sfx_volume * 8);
+                self.sync_config_from_menu();
             }
             MenuRoutine::MusicVol => {
                 if choice == 0 {
@@ -885,16 +1009,18 @@ impl Doom {
                     self.menu.music_volume = self.menu.music_volume + 1;
                 }
                 self.set_music_volume(self.menu.music_volume * 8);
+                self.sync_config_from_menu();
             }
             MenuRoutine::ChangeDetail => {
                 self.menu.detail_level = 1 - self.menu.detail_level;
-                // R_SetViewSize is phase 4.
+                self.apply_view_size();
                 let cp = self.game.console_player;
                 if self.menu.detail_level == 0 {
                     self.set_player_message(cp, DETAILHI);
                 } else {
                     self.set_player_message(cp, DETAILLO);
                 }
+                self.sync_config_from_menu();
             }
             MenuRoutine::SizeDisplay => {
                 if choice == 0 {
@@ -906,18 +1032,37 @@ impl Doom {
                     self.menu.screenblocks = self.menu.screenblocks + 1;
                     self.menu.screen_size = self.menu.screen_size + 1;
                 }
-                // R_SetViewSize is phase 4.
+                self.apply_view_size();
+                self.sync_config_from_menu();
             }
             MenuRoutine::Sound => {
                 self.setup_next_menu(MenuId::Sound);
+            }
+            MenuRoutine::Controls => {
+                self.setup_next_menu(MenuId::Controls);
+            }
+            MenuRoutine::ControlBind => {
+                // Start capturing the next key press for
+                // this binding (choice is the item index,
+                // 0..10). The responder assigns it.
+                if choice >= 0 && (choice as usize) < NUM_BINDINGS {
+                    self.menu.binding_capture = Some(choice as usize);
+                }
+            }
+            MenuRoutine::ResetControls => {
+                self.config = crate::m_config::Config::defaults();
+                self.apply_config_to_menu();
+                self.sync_config_from_menu();
             }
             MenuRoutine::FinishReadThis => {
                 self.setup_next_menu(MenuId::Main);
             }
             MenuRoutine::LoadSelect => {
-                // G_LoadGame is phase 5; the load slots are
-                // all disabled until then, so this is
-                // unreachable from the menu in phase 2.
+                // G_LoadGame: queue the load; G_Ticker runs
+                // it on the next tic. Disabled slots never
+                // reach here (their status is 0).
+                self.game.save_slot = choice;
+                self.game.action = GameAction::LoadGame;
                 self.clear_menus();
             }
             MenuRoutine::SaveSelect => {
@@ -1007,6 +1152,23 @@ impl Doom {
                         self.menu.savegame_lens[slot] = self.menu.save_char_index;
                     }
                 }
+            }
+            return true;
+        }
+        // Binding capture (m_controls): the controls menu
+        // waits for the next key press to rebind the
+        // selected action. Escape cancels; any other key
+        // becomes the new binding and is persisted.
+        if self.menu.binding_capture.is_some() && self.menu.current == MenuId::Controls {
+            let idx = self.menu.binding_capture.expect("capture");
+            if key == input::KEY_ESCAPE {
+                self.menu.binding_capture = None;
+                return true;
+            }
+            if let Some(id) = binding_from_index(idx) {
+                self.config.set_binding(id, key);
+                self.menu.binding_capture = None;
+                self.persist_config();
             }
             return true;
         }
@@ -1105,6 +1267,7 @@ impl Doom {
                 let msg = GAMMAMSG[self.menu.usegamma as usize];
                 self.set_player_message(cp, msg);
                 // The palette gamma (I_SetPalette) is phase 5.
+                self.sync_config_from_menu();
                 return true;
             }
         }
@@ -1312,6 +1475,42 @@ impl Doom {
                 self.draw_thermo(def.x, def.y + LINEHEIGHT * (OPT_MOUSENS as i32 + 1), 10, sens);
                 let size = self.menu.screen_size;
                 self.draw_thermo(def.x, def.y + LINEHEIGHT * (OPT_SCRNSIZE as i32 + 1), 9, size);
+                // The Controls item has no patch; draw its
+                // label as text on its row.
+                hu_stuff::draw_text(
+                    &mut self.video,
+                    &self.wad,
+                    def.x,
+                    def.y + LINEHEIGHT * OPT_CONTROLS as i32,
+                    b"CONTROLS",
+                );
+            }
+            MenuId::Controls => {
+                // One text row per binding (label + current
+                // key), then the reset row. While capturing,
+                // the row shows PRESS A KEY.
+                let def = self.menu_def(MenuId::Controls);
+                let mut i: usize = 0;
+                while i < NUM_BINDINGS {
+                    let label = BINDING_LABELS[i];
+                    let y = def.y + LINEHEIGHT * i as i32;
+                    hu_stuff::draw_text(&mut self.video, &self.wad, def.x, y, label.as_bytes());
+                    let val: &[u8] = if self.menu.binding_capture == Some(i) {
+                        b"PRESS A KEY"
+                    } else {
+                        let id = binding_from_index(i).expect("binding");
+                        key_name(self.config.binding(id)).as_bytes()
+                    };
+                    hu_stuff::draw_text(&mut self.video, &self.wad, def.x + 160, y, val);
+                    i = i + 1;
+                }
+                hu_stuff::draw_text(
+                    &mut self.video,
+                    &self.wad,
+                    def.x,
+                    def.y + LINEHEIGHT * NUM_BINDINGS as i32,
+                    b"RESET TO DEFAULTS",
+                );
             }
             MenuId::ReadThis1 => {
                 self.menu.in_help_screens = true;

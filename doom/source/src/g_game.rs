@@ -79,6 +79,20 @@ impl PartialEq for GameState {
 
 impl Eq for GameState {}
 
+// Manual Debug (no #[derive] in the guest): assert_eq in
+// tests needs it.
+impl std::fmt::Debug for GameState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let name = match self {
+            GameState::Level => "Level",
+            GameState::Intermission => "Intermission",
+            GameState::Finale => "Finale",
+            GameState::DemoScreen => "DemoScreen",
+        };
+        f.write_str(name)
+    }
+}
+
 // Pending game action (doomdef.h gameaction_t).
 pub enum GameAction {
     Nothing,
@@ -108,6 +122,26 @@ impl PartialEq for GameAction {
 }
 
 impl Eq for GameAction {}
+
+// Manual Debug (no #[derive] in the guest): assert_eq in
+// tests needs it.
+impl std::fmt::Debug for GameAction {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let name = match self {
+            GameAction::Nothing => "Nothing",
+            GameAction::LoadLevel => "LoadLevel",
+            GameAction::NewGame => "NewGame",
+            GameAction::LoadGame => "LoadGame",
+            GameAction::SaveGame => "SaveGame",
+            GameAction::PlayDemo => "PlayDemo",
+            GameAction::Completed => "Completed",
+            GameAction::Victory => "Victory",
+            GameAction::WorldDone => "WorldDone",
+            GameAction::Screenshot => "Screenshot",
+        };
+        f.write_str(name)
+    }
+}
 
 // Player state (d_player.h playerstate_t).
 pub enum PlayerState {
@@ -419,18 +453,43 @@ impl Doom {
         self.game.players[player].message_len = i;
     }
 
-    // G_BuildTiccmd: build a ticcmd from the held keys. No
-    // mouse in the guest (mousex/mousey are 0); the gamepad
-    // is already folded into DoomKeys by the input pump.
+    // The byte-slice form, for messages built at runtime
+    // (e.g. "Marked Spot 3").
+    pub fn set_player_message_buf(&mut self, player: usize, bytes: &[u8], len: usize) {
+        let mut i: usize = 0;
+        while i < len && i < bytes.len() && i < 128 {
+            self.game.players[player].message[i] = bytes[i];
+            i = i + 1;
+        }
+        self.game.players[player].message_len = i;
+    }
+
+    // G_BuildTiccmd: build a ticcmd from the held keys.
+    // The keys come from the config (m_config / default
+    // .cfg bindings), not hardcoded codes, so rebinding in
+    // the controls menu takes effect here. No mouse in the
+    // guest (mousex/mousey are 0); the gamepad is already
+    // folded into DoomKeys by the input pump.
     // next_weapon is always 0 (the prev/next weapon keys are
     // unbound in the default bindings).
     pub fn build_ticcmd(&mut self) -> TicCmd {
         let keys = &self.keys;
+        let cfg = self.config;
+        let key_up = cfg.key_up;
+        let key_down = cfg.key_down;
+        let key_left = cfg.key_left;
+        let key_right = cfg.key_right;
+        let key_strafe = cfg.key_strafe;
+        let key_speed = cfg.key_speed;
+        let key_strafe_l = cfg.key_strafe_left;
+        let key_strafe_r = cfg.key_strafe_right;
+        let key_fire = cfg.key_fire;
+        let key_use = cfg.key_use;
         let mut cmd = TicCmd::new();
-        let strafe = keys.is_down(input::KEY_RALT);
-        let speed: usize = if keys.is_down(input::KEY_RSHIFT) { 1 } else { 0 };
+        let strafe = keys.is_down(key_strafe);
+        let speed: usize = if keys.is_down(key_speed) { 1 } else { 0 };
         // Two-stage accelerative turning on the keyboard.
-        if keys.is_down(input::KEY_RIGHTARROW) || keys.is_down(input::KEY_LEFTARROW) {
+        if keys.is_down(key_right) || keys.is_down(key_left) {
             self.game.turn_held = self.game.turn_held + 1;
         } else {
             self.game.turn_held = 0;
@@ -443,38 +502,38 @@ impl Doom {
         let mut forward: i32 = 0;
         let mut side: i32 = 0;
         if strafe {
-            if keys.is_down(input::KEY_RIGHTARROW) {
+            if keys.is_down(key_right) {
                 side = side + SIDEMOVE[speed];
             }
-            if keys.is_down(input::KEY_LEFTARROW) {
+            if keys.is_down(key_left) {
                 side = side - SIDEMOVE[speed];
             }
         } else {
-            if keys.is_down(input::KEY_RIGHTARROW) {
+            if keys.is_down(key_right) {
                 cmd.angleturn = cmd.angleturn.wrapping_sub(ANGLETURN[tspeed]);
             }
-            if keys.is_down(input::KEY_LEFTARROW) {
+            if keys.is_down(key_left) {
                 cmd.angleturn = cmd.angleturn.wrapping_add(ANGLETURN[tspeed]);
             }
         }
-        if keys.is_down(input::KEY_UPARROW) {
+        if keys.is_down(key_up) {
             forward = forward + FORWARDMOVE[speed];
         }
-        if keys.is_down(input::KEY_DOWNARROW) {
+        if keys.is_down(key_down) {
             forward = forward - FORWARDMOVE[speed];
         }
-        if keys.is_down(input::KEY_STRAFE_L) {
+        if keys.is_down(key_strafe_l) {
             side = side - SIDEMOVE[speed];
         }
-        if keys.is_down(input::KEY_STRAFE_R) {
+        if keys.is_down(key_strafe_r) {
             side = side + SIDEMOVE[speed];
         }
         // Chat character: HU_dequeueChatChar, no chat in phase 2.
         cmd.chatchar = 0;
-        if keys.is_down(input::KEY_FIRE) {
+        if keys.is_down(key_fire) {
             cmd.buttons |= BT_ATTACK;
         }
-        if keys.is_down(input::KEY_USE) {
+        if keys.is_down(key_use) {
             cmd.buttons |= BT_USE;
         }
         // Weapon keys '1'..'8' (the first matching key wins).
@@ -790,6 +849,116 @@ impl Doom {
         self.game.action = GameAction::Nothing;
     }
 
+    // G_DoSaveGame (g_game.c): persist the live state
+    // into the queued slot (p_saveg) and tell the player.
+    // The slot name is the menu's save string for the slot.
+    pub fn do_save_game(&mut self) {
+        self.game.action = GameAction::Nothing;
+        let slot = self.game.save_slot as usize;
+        if self.save_game(slot) {
+            let cp = self.game.console_player;
+            self.set_player_message(cp, "game saved.");
+        }
+    }
+
+    // G_DoLoadGame (g_game.c): install the queued slot.
+    // A bad or empty slot leaves the game running (vanilla
+    // returns silently when the file cannot be opened).
+    pub fn do_load_game(&mut self) {
+        self.game.action = GameAction::Nothing;
+        let slot = self.game.save_slot as usize;
+        let _ = self.load_game(slot);
+    }
+
+    // G_PlayerFinishLevel (g_game.c): take away cards and
+    // powers at the end of a level, cancel invisibility /
+    // light / palette effects.
+    pub fn player_finish_level(&mut self, player: usize) {
+        let p = &mut self.game.players[player];
+        p.powers = [0; 6];
+        p.cards = [false; 6];
+        if let Some(mo) = p.mo {
+            if mo < self.level.mobjs.len() {
+                self.level.mobjs[mo].flags &= !crate::p_mobj::MF_SHADOW;
+            }
+        }
+        p.extralight = 0;
+        p.fixedcolormap = 0;
+        p.damagecount = 0;
+        p.bonuscount = 0;
+    }
+
+    // G_DoCompleted (g_game.c): the level is done. Finish
+    // the players, then either the victory (map 8 in Doom
+    // 1, map 5 in Chex) or the intermission (wi_stuff).
+    pub fn do_completed(&mut self) {
+        self.game.action = GameAction::Nothing;
+        let mut i: usize = 0;
+        while i < MAXPLAYERS {
+            if self.game.player_in_game[i] {
+                self.player_finish_level(i);
+            }
+            i = i + 1;
+        }
+        self.am_stop();
+        if self.identity.mode != GameMode::Commercial {
+            if self.identity.version == crate::d_iwad::GameVersion::ExeChex {
+                if self.game.map == 5 {
+                    self.game.action = GameAction::Victory;
+                    return;
+                }
+            } else if self.game.map == 8 {
+                self.game.action = GameAction::Victory;
+                return;
+            }
+            if self.game.map == 9 {
+                let mut i: usize = 0;
+                while i < MAXPLAYERS {
+                    self.game.players[i].didsecret = true;
+                    i = i + 1;
+                }
+            }
+        }
+        self.start_intermission();
+    }
+
+    // G_DoVictory (g_game.c): the episode is done — start
+    // the finale (f_finale).
+    pub fn do_victory(&mut self) {
+        self.game.action = GameAction::Nothing;
+        self.start_finale();
+    }
+
+    // G_WorldDone (g_game.c): the intermission called
+    // this when it finished. In commercial games some maps
+    // go to the finale instead of the next level.
+    pub fn world_done(&mut self) {
+        if self.game.secretexit {
+            let cp = self.game.console_player;
+            self.game.players[cp].didsecret = true;
+        }
+        if self.identity.mode == GameMode::Commercial {
+            let map = self.game.map;
+            let finale = map == 6 || map == 11 || map == 20 || map == 30
+                || ((map == 15 || map == 31) && self.game.secretexit);
+            if finale {
+                self.start_finale();
+                return;
+            }
+        }
+        self.game.action = GameAction::WorldDone;
+    }
+
+    // G_DoWorldDone (g_game.c): the intermission is done —
+    // load the next level (wminfo.next is 0-based).
+    pub fn do_world_done(&mut self) {
+        self.game.action = GameAction::Nothing;
+        self.end_intermission();
+        self.game.map = self.wi_next_level();
+        self.game.secretexit = false;
+        self.do_load_level();
+    }
+
     // G_DoReborn (g_game.c): single player reloads the
     // level; netgame reborns at a deathmatch start spot
     // (phase 5 — no netgame in phase 3, so a netgame reborn
@@ -865,6 +1034,9 @@ impl Doom {
         self.game.display_player = cp;
         self.video.clear(0);
         self.hu_start();
+        // ST_Start (st_stuff.c): (re)initialise the status
+        // bar for the new level.
+        self.st_start();
         self.game.action = GameAction::Nothing;
         // The C code clears the held keys, mouse and joystick
         // state here, but the guest's DoomKeys are the host's
@@ -880,7 +1052,7 @@ impl Doom {
     // (Doom::process_events); this runs for keys the menu
     // did not eat. Returns true: key-down events are eaten
     // (the held state is already in DoomKeys via the pump).
-    pub fn g_responder(&mut self, key: u8, _ch: u8) -> bool {
+    pub fn g_responder(&mut self, key: u8, ch: u8) -> bool {
         // Spy mode (F12) during a level, even during a demo.
         if self.game.state == GameState::Level
             && key == input::KEY_F12
@@ -908,9 +1080,24 @@ impl Doom {
             if self.hu_responder(key) {
                 return true;
             }
-            // ST_Responder / AM_Responder are phase 5.
+            // AM_Responder (phase 5): Tab toggles the
+            // automap; the toggles/mark keys work while it
+            // is up. Then the ST_Responder cheat half
+            // (phase 5): the character of the key-down event
+            // feeds the cheat sequences. It never consumes
+            // the key, so the result is ignored.
+            if self.am_responder(key) {
+                return true;
+            }
+            self.cheat_responder(ch);
         }
-        // Finale responder is phase 5.
+        // Finale responder (phase 5): during the cast, any
+        // key shows the death frame once.
+        if self.game.state == GameState::Finale
+            && self.finale.stage == crate::f_finale::FinaleStage::Cast
+        {
+            self.f_cast_responder();
+        }
         // Pause: the key sets sendpause; the ticcmd carries it.
         if key == input::KEY_PAUSE {
             self.game.send_pause = true;
@@ -941,12 +1128,12 @@ impl Doom {
             match self.game.action {
                 GameAction::LoadLevel => self.do_load_level(),
                 GameAction::NewGame => self.do_new_game(),
-                GameAction::LoadGame => self.game.action = GameAction::Nothing,
-                GameAction::SaveGame => self.game.action = GameAction::Nothing,
+                GameAction::LoadGame => self.do_load_game(),
+                GameAction::SaveGame => self.do_save_game(),
                 GameAction::PlayDemo => self.do_play_demo(),
-                GameAction::Completed => self.game.action = GameAction::Nothing,
-                GameAction::Victory => self.game.action = GameAction::Nothing,
-                GameAction::WorldDone => self.game.action = GameAction::Nothing,
+                GameAction::Completed => self.do_completed(),
+                GameAction::Victory => self.do_victory(),
+                GameAction::WorldDone => self.do_world_done(),
                 GameAction::Screenshot => self.game.action = GameAction::Nothing,
                 GameAction::Nothing => break,
             }
@@ -1023,10 +1210,12 @@ impl Doom {
                 // P_Ticker (phase 3), ST_Ticker / AM_Ticker
                 // (phase 5).
                 crate::p_tick::p_ticker(self);
+                self.st_ticker();
+                self.am_ticker();
                 self.hu_ticker();
             }
-            GameState::Intermission => (),
-            GameState::Finale => (),
+            GameState::Intermission => self.wi_ticker(),
+            GameState::Finale => self.f_ticker(),
             GameState::DemoScreen => self.page_ticker(),
         }
     }

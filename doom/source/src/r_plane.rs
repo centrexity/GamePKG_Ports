@@ -546,7 +546,7 @@ mod tests {
     fn draw_planes_draws_flat_and_is_deterministic() {
         let mut doom = load_doom();
         init_data(&mut doom);
-        doom.render = plane_render();
+        *doom.render = plane_render();
         // Real call order: clear first (sets the base
         // scales), then find the plane.
         clear_planes(&mut doom.render);
@@ -610,7 +610,7 @@ mod tests {
     fn draw_planes_skips_empty_and_unresolved() {
         let mut doom = load_doom();
         init_data(&mut doom);
-        doom.render = plane_render();
+        *doom.render = plane_render();
         // Empty plane (minx > maxx) draws nothing.
         let p = find_plane(&mut doom.render, 64 << FRACBITS, 0, 160);
         assert!(doom.render.visplanes[p].minx > doom.render.visplanes[p].maxx);

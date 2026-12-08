@@ -134,6 +134,19 @@ const HID_0: u32 = 0x27;
 // abort a message, digit keys select weapons, '='/'-' resize
 // the screen, and Pause pauses the game. F1-F12 are a contiguous
 // HID range.
+//
+// The action keys follow vanilla's i_input table (AT scancode
+// -> DOOM key), not the physical key's own code: Ctrl produces
+// KEY_FIRE, Space produces KEY_USE, Alt produces KEY_RALT
+// (strafe), ',' produces KEY_STRAFE_L and '.' produces
+// KEY_STRAFE_R. That is what G_BuildTiccmd compares against
+// (via the config bindings, whose defaults are those codes),
+// so a keyboard Ctrl/Space/Alt/,/. actually fires, uses,
+// strafes and sidesteps. The plain codes (KEY_CTRL,
+// KEY_SPACE, KEY_COMMA, KEY_PERIOD) are set alongside by
+// apply_key_event (see below) so the menu still sees a
+// space for "press a key" messages and ','/'.' can still be
+// typed into a save name.
 pub fn hid_to_doom_key(hid: u32) -> Option<u8> {
     match hid {
         HID_LEFT => Some(KEY_LEFTARROW),
@@ -143,16 +156,16 @@ pub fn hid_to_doom_key(hid: u32) -> Option<u8> {
         HID_ENTER => Some(KEY_ENTER),
         HID_ESCAPE => Some(KEY_ESCAPE),
         HID_TAB => Some(KEY_TAB),
-        HID_SPACE => Some(KEY_SPACE),
+        HID_SPACE => Some(KEY_USE),
         HID_BACKSPACE => Some(KEY_BACKSPACE),
-        HID_COMMA => Some(KEY_COMMA),
-        HID_PERIOD => Some(KEY_PERIOD),
+        HID_COMMA => Some(KEY_STRAFE_L),
+        HID_PERIOD => Some(KEY_STRAFE_R),
         HID_MINUS => Some(KEY_MINUS),
         HID_EQUALS => Some(KEY_EQUALS),
         HID_PAUSE => Some(KEY_PAUSE),
-        HID_LEFT_CTRL => Some(KEY_CTRL),
+        HID_LEFT_CTRL => Some(KEY_FIRE),
         HID_LEFT_SHIFT => Some(KEY_SHIFT),
-        HID_LEFT_ALT => Some(KEY_ALT),
+        HID_LEFT_ALT => Some(KEY_RALT),
         _ => {
             if hid >= HID_F1 && hid <= HID_F12 {
                 let f = [
@@ -177,18 +190,38 @@ pub fn hid_to_doom_key(hid: u32) -> Option<u8> {
     }
 }
 
+// The plain code set alongside the action code for the
+// keys whose physical code the menu / save-name input
+// still reads (space for "press a key", ','/'.' in save
+// names, Ctrl as KEY_CTRL). None when there is no second
+// code (or it equals the action code).
+pub fn hid_to_doom_key_secondary(hid: u32) -> Option<u8> {
+    match hid {
+        HID_SPACE => Some(KEY_SPACE),
+        HID_LEFT_CTRL => Some(KEY_CTRL),
+        HID_COMMA => Some(KEY_COMMA),
+        HID_PERIOD => Some(KEY_PERIOD),
+        _ => None,
+    }
+}
+
 // Host tick input-event kinds for physical keys (tick2d.rs).
 pub const KEY_PRESS: u32 = 5;
 pub const KEY_RELEASE: u32 = 6;
 
 // Apply one host key event: kind 5 sets the key down, kind 6
-// clears it, through hid_to_doom_key. Other kinds and unmapped
+// clears it, through hid_to_doom_key (plus the secondary
+// plain code, when one exists). Other kinds and unmapped
 // codes are ignored.
 pub fn apply_key_event(keys: &mut DoomKeys, kind: u32, code: u32) {
     if kind != KEY_PRESS && kind != KEY_RELEASE {
         return;
     }
     match hid_to_doom_key(code) {
+        Some(key) => keys.set(key, kind == KEY_PRESS),
+        None => (),
+    }
+    match hid_to_doom_key_secondary(code) {
         Some(key) => keys.set(key, kind == KEY_PRESS),
         None => (),
     }
@@ -381,16 +414,49 @@ mod tests {
         assert_eq!(hid_to_doom_key(0x28), Some(KEY_ENTER));
         assert_eq!(hid_to_doom_key(0x29), Some(KEY_ESCAPE));
         assert_eq!(hid_to_doom_key(0x2b), Some(KEY_TAB));
-        assert_eq!(hid_to_doom_key(0x2c), Some(KEY_SPACE));
+        // The action keys follow vanilla's i_input table:
+        // Space is USE, Ctrl is FIRE, Alt is RALT (strafe),
+        // ',' is STRAFE_L and '.' is STRAFE_R.
+        assert_eq!(hid_to_doom_key(0x2c), Some(KEY_USE));
         assert_eq!(hid_to_doom_key(0x2a), Some(KEY_BACKSPACE));
-        assert_eq!(hid_to_doom_key(0xe0), Some(KEY_CTRL));
+        assert_eq!(hid_to_doom_key(0xe0), Some(KEY_FIRE));
         assert_eq!(hid_to_doom_key(0xe1), Some(KEY_SHIFT));
-        assert_eq!(hid_to_doom_key(0xe2), Some(KEY_ALT));
-        assert_eq!(hid_to_doom_key(0x36), Some(KEY_COMMA));
-        assert_eq!(hid_to_doom_key(0x37), Some(KEY_PERIOD));
+        assert_eq!(hid_to_doom_key(0xe2), Some(KEY_RALT));
+        assert_eq!(hid_to_doom_key(0x36), Some(KEY_STRAFE_L));
+        assert_eq!(hid_to_doom_key(0x37), Some(KEY_STRAFE_R));
         assert_eq!(hid_to_doom_key(0x3a), Some(KEY_F1));
         assert_eq!(hid_to_doom_key(0x3d), Some(KEY_F4));
         assert_eq!(hid_to_doom_key(0x45), Some(KEY_F12));
+    }
+
+    #[test]
+    fn hid_to_doom_key_secondary_keeps_plain_codes() {
+        // The menu still sees a space for "press a key"
+        // messages, ','/'.' can still be typed into a save
+        // name, and Ctrl still sets KEY_CTRL.
+        assert_eq!(hid_to_doom_key_secondary(0x2c), Some(KEY_SPACE));
+        assert_eq!(hid_to_doom_key_secondary(0xe0), Some(KEY_CTRL));
+        assert_eq!(hid_to_doom_key_secondary(0x36), Some(KEY_COMMA));
+        assert_eq!(hid_to_doom_key_secondary(0x37), Some(KEY_PERIOD));
+        assert_eq!(hid_to_doom_key_secondary(0x52), None);
+        assert_eq!(hid_to_doom_key_secondary(0xe2), None);
+    }
+
+    #[test]
+    fn apply_key_event_sets_action_and_plain_codes() {
+        let mut keys = DoomKeys::new();
+        apply_key_event(&mut keys, KEY_PRESS, 0x2c);
+        assert!(keys.is_down(KEY_USE));
+        assert!(keys.is_down(KEY_SPACE));
+        apply_key_event(&mut keys, KEY_RELEASE, 0x2c);
+        assert!(!keys.is_down(KEY_USE));
+        assert!(!keys.is_down(KEY_SPACE));
+        apply_key_event(&mut keys, KEY_PRESS, 0xe0);
+        assert!(keys.is_down(KEY_FIRE));
+        assert!(keys.is_down(KEY_CTRL));
+        apply_key_event(&mut keys, KEY_PRESS, 0x36);
+        assert!(keys.is_down(KEY_STRAFE_L));
+        assert!(keys.is_down(KEY_COMMA));
     }
 
     #[test]

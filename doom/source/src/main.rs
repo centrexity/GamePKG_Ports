@@ -98,6 +98,8 @@ fn script_key(token: &str) -> Option<u8> {
         "ENTER" => Some(input::KEY_ENTER),
         "BACKSPACE" => Some(input::KEY_BACKSPACE),
         "SPACE" => Some(input::KEY_SPACE),
+        "TAB" => Some(input::KEY_TAB),
+        "MAP" => Some(input::KEY_TAB),
         "Y" => Some(b'y'),
         "N" => Some(b'n'),
         "F1" => Some(input::KEY_F1),
@@ -155,7 +157,25 @@ fn play_keys(token: &str) -> Option<u8> {
         "STRAFE" => Some(input::KEY_RALT),
         "STRAFE_L" => Some(input::KEY_STRAFE_L),
         "STRAFE_R" => Some(input::KEY_STRAFE_R),
-        _ => None,
+        "TAB" => Some(input::KEY_TAB),
+        "MAP" => Some(input::KEY_TAB),
+        _ => {
+            // Single letters (A-Z -> lowercase) so a play
+            // script can type cheats and automap keys.
+            let b = token.as_bytes();
+            if b.len() == 1 {
+                let c = b[0];
+                if c >= b'A' && c <= b'Z' {
+                    Some(c + 32)
+                } else if c >= b'a' && c <= b'z' {
+                    Some(c)
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        }
     }
 }
 
@@ -192,7 +212,7 @@ fn print_sim_state(doom: &Doom, label: &str) {
         _ => (0, 0, 0, 0),
     };
     println!(
-        "{}: state={} leveltime={} pos=({},{},{}) angle={} health={} armor={} ammo=[{},{},{},{}] kills={}/{} items={}/{} secrets={}/{} monsters_alive={} sim_hash={:08x}",
+        "{}: state={} leveltime={} pos=({},{},{}) angle={} health={} armor={} cheats={} ammo=[{},{},{},{}] kills={}/{} items={}/{} secrets={}/{} monsters_alive={} sim_hash={:08x}",
         label,
         state_name(doom),
         doom.level.leveltime,
@@ -202,6 +222,7 @@ fn print_sim_state(doom: &Doom, label: &str) {
         angle,
         p.health,
         p.armorpoints,
+        p.cheats,
         p.ammo[0],
         p.ammo[1],
         p.ammo[2],
@@ -424,6 +445,8 @@ fn main() {
     let mut trace: Option<(u64, u64)> = None;
     let mut mobdump: Option<(u64, String)> = None;
     let mut audio: Option<String> = None;
+    let mut quit = false;
+    let mut savetest = false;
     let mut i: usize = 1;
     while i < args.len() {
         if args[i] == "--wad" && i + 1 < args.len() {
@@ -460,6 +483,10 @@ fn main() {
             i = i + 1;
         } else if args[i] == "--attract" {
             attract = true;
+        } else if args[i] == "--quit" {
+            quit = true;
+        } else if args[i] == "--savetest" {
+            savetest = true;
         } else if args[i] == "--dump" && i + 1 < args.len() {
             dump = Some(args[i + 1].clone());
             i = i + 1;
@@ -499,7 +526,7 @@ fn main() {
     // -playdemo: G_DeferedPlayDemo then D_DoomLoop, no
     // D_StartTitle); every other mode boots to the title
     // screen.
-    let mut doom = if demo.is_some() || play_script.is_some() || idle.is_some() {
+    let mut doom = if demo.is_some() || play_script.is_some() || idle.is_some() || savetest {
         match Doom::new_no_title(bytes) {
             Ok(d) => d,
             Err(_) => {
@@ -605,6 +632,78 @@ fn main() {
         }
         return;
     }
+    if savetest {
+        // Save/load round-trip (phase 5): start E1M1, play
+        // a scripted run, save slot 0, record the sim hash,
+        // play on, load, and show the restored hash is
+        // identical to the save point — then replay the
+        // same input and show the continuation matches too.
+        doom.defer_init_new(skill, episode, map);
+        doom.tick();
+        doom.keys.set(input::KEY_UPARROW, true);
+        doom.keys.set(input::KEY_RSHIFT, true);
+        let mut c: u64 = 0;
+        while c < 35 {
+            doom.tick();
+            c = c + 1;
+        }
+        doom.keys.set(input::KEY_UPARROW, false);
+        doom.keys.set(input::KEY_RSHIFT, false);
+        doom.tick();
+        let saved_hash = doom.sim_hash();
+        let saved = doom.save_game(0);
+        println!(
+            "savetest save slot=0 saved={} sim_hash={:08x} leveltime={}",
+            saved,
+            saved_hash,
+            doom.level.leveltime
+        );
+        doom.keys.set(input::KEY_UPARROW, true);
+        let mut c: u64 = 0;
+        while c < 35 {
+            doom.tick();
+            c = c + 1;
+        }
+        doom.keys.set(input::KEY_UPARROW, false);
+        doom.tick();
+        let continued_hash = doom.sim_hash();
+        println!(
+            "savetest continued sim_hash={:08x} leveltime={}",
+            continued_hash,
+            doom.level.leveltime
+        );
+        let loaded = doom.load_game(0);
+        let loaded_hash = doom.sim_hash();
+        println!(
+            "savetest load slot=0 loaded={} sim_hash={:08x} match_save={}",
+            loaded,
+            loaded_hash,
+            loaded_hash == saved_hash
+        );
+        doom.keys.set(input::KEY_UPARROW, true);
+        let mut c: u64 = 0;
+        while c < 35 {
+            doom.tick();
+            c = c + 1;
+        }
+        doom.keys.set(input::KEY_UPARROW, false);
+        doom.tick();
+        let replay_hash = doom.sim_hash();
+        println!(
+            "savetest replay sim_hash={:08x} match_continued={} result={}",
+            replay_hash,
+            replay_hash == continued_hash,
+            if loaded && loaded_hash == saved_hash && replay_hash == continued_hash {
+                "PASS"
+            } else {
+                "FAIL"
+            }
+        );
+        if let Some(path) = &dump {
+            write_dump(path, &doom.video.frame);
+        }
+        return;
+    }
     if let Some(script) = play_script {
         // Start a new game directly (E1M1, Medium): no
         // title, no menu navigation — the script drives the
@@ -705,6 +804,16 @@ fn main() {
             doom.tick();
             s = s + 1;
         }
+        // I_Endoom (phase 5): --quit, or a menu script that
+        // ended in the quit confirmation, shows the end
+        // screen as the final frame.
+        if quit || doom.menu.quit_requested {
+            doom.endoom_drawer();
+            println!(
+                "endoom framehash: {:08x}",
+                fnv1a(&doom.video.frame, 2 * tokens.len() as u64 + 5)
+            );
+        }
         let menu_name = match doom.menu.current {
             doom::m_menu::MenuId::Main => "MAIN",
             doom::m_menu::MenuId::Episode => "EPISODE",
@@ -713,6 +822,7 @@ fn main() {
             doom::m_menu::MenuId::ReadThis1 => "READTHIS1",
             doom::m_menu::MenuId::ReadThis2 => "READTHIS2",
             doom::m_menu::MenuId::Sound => "SOUND",
+            doom::m_menu::MenuId::Controls => "CONTROLS",
             doom::m_menu::MenuId::Load => "LOAD",
             doom::m_menu::MenuId::Save => "SAVE",
         };
@@ -803,6 +913,13 @@ fn main() {
             println!("framehash frame={} hash={:08x}", f, fnv1a(&doom.video.frame, f));
         }
         f = f + 1;
+    }
+    if quit {
+        doom.endoom_drawer();
+        println!(
+            "endoom framehash: {:08x}",
+            fnv1a(&doom.video.frame, frames)
+        );
     }
     if !framehash {
         println!(

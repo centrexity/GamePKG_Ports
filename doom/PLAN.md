@@ -350,9 +350,10 @@ are the `GameState` cell and `const` tables.
   always set it); p_map.rs still has its own `point_to_angle2`
   copy; `raiseToTexture` is implemented per-C but unexercised by
   the pinned runs (only E2M2 and E3M2 in this WAD have a
-  special-30 line); status-bar rows are backscreen flat until
-  Phase 5 STBAR. (Resolved in Stage A: `P_CalcSwing` / weapon
-  bob, and p_inter's local `point_to_angle2` — now canonical.)
+  special-30 line). (Resolved in Stage A: `P_CalcSwing` /
+  weapon bob, and p_inter's local `point_to_angle2` — now
+  canonical. Resolved in Phase 5B: status-bar rows — E1M1 idle
+  is 100% full-frame vs the C reference.)
 - **Phase 5 — sound + music.** `s_sound` mixing through
   `audio_submit_stereo`; MUS/OPL music (reference in `music/`,
   ported, not copied). Saves through `save_read`/`save_write`.
@@ -387,9 +388,16 @@ are the `GameState` cell and `const` tables.
     buffer. `cargo test --release` 226 passed (was 211),
     hostcheck 0 errors, `check_catalog.py` passes,
     0 derives, no unsafe, no banned std in guest code.
-    Baselines unmoved: title `d42d8d33`; DEMO1 `3b0b7062`,
-    DEMO2 `592f58b9`, DEMO3 `99b91d43`; scripted play
-    `04a96cb2` (long script, end leveltime 742).
+    Baselines at the sound branch (pre-sight-fix): title
+    `d42d8d33`; DEMO1 `3b0b7062`, DEMO2 `592f58b9`, DEMO3
+    `99b91d43`; scripted play `04a96cb2` (long script, end
+    leveltime 742). The t970 sight fix (BSP P_CheckSight)
+    moved them to DEMO1 `49585b58`, DEMO2 `7212c867`,
+    DEMO3 `e4bc2184`, scripted play `d99ace1c` — the demo
+    now follows vanilla's P_Random stream for the full
+    1710 tics (per-tic trace matches on all 1612 shared
+    tics). Framehashes moved with the STBAR: DEMO1
+    `03640909`, DEMO2 `5ab43ab0`, DEMO3 `d9e5bca0`.
     Audio evidence (logs in staging, `doom-phase5-sound-*`):
     long scripted play 1,017,600 frames, peak 29020,
     RMS 3232.7, 979,510 non-silent, 27 SFX (pistol 19,
@@ -403,8 +411,13 @@ are the `GameState` cell and `const` tables.
     pistol 1, music intro (D_INTROA lump). Mix saturates
     (clamps, no wraparound): 53/4,693,028 samples at
     full scale in the loudest demo run (0.0011%), 0 in
-    idle. Sound never touches the sim RNG: random picks
-    (posit, bgsit, podth, bgdth) use a sound-local LCG.
+    idle. The seesound / death-sound variant picks DO
+    consume the sim P_Random (vanilla A_Look / A_Scream):
+    the variant follows from that same value. The sound
+    branch first used a sound-local LCG for these picks;
+    the merge replaced it with the sim P_Random because
+    the LCG desyncs the sim stream from vanilla (it is
+    exactly what caused the t210 divergence).
     Fidelity notes: OPL is an original reimplementation,
     not cycle-accurate Nuked OPL3 — envelope is a
     per-sample rate model, KSR/KSL/tremolo/vibrato are
@@ -425,9 +438,59 @@ are the `GameState` cell and `const` tables.
     blockbox is in block units — using it silenced every
     sector sound by distance; regression test
     `sector_sound_is_audible_at_the_sector`).
-    Remaining Phase 5: saves (`save_read`/`save_write`),
-    `f_finale`, `f_wipe`, `wi_stuff`, `st_stuff`, `am_map`,
-    `m_cheat`, `m_config`, `m_controls`, ENDOOM, STBAR.
+    Remaining Phase 5 after part A: saves
+    (`save_read`/`save_write`), `f_finale`, `f_wipe`,
+    `wi_stuff`, `st_stuff`, `am_map`, `m_cheat`,
+    `m_config`, `m_controls`, ENDOOM, STBAR — all landed
+    in part B below except the dedicated `m_controls`
+    module (bindings UI lives in `m_menu` instead).
+- **Phase 5B — saves/config + UI modules (done 2026-12-08,
+  branch `doom-phase5-savesui`).** `m_config` (default.cfg
+  record: 11 bindings, mouse buttons/sensitivity, volumes,
+  screenblocks, messages, detail, gamma; 64-byte `DOOMCFG1`
+  record) + `p_saveg` (vanilla save/load as original Rust; all
+  6 slots + config packed into the single 1 MiB tick-save blob:
+  header 260 B, magic `DOOMSVB1`; one played E1M1 save is
+  61,097 B, 6 slots + config = 366,906 B of 1,048,576 — fits,
+  no truncation). `m_menu` wires real save/load slots, a
+  Controls menu (12 rows, bindings take effect via
+  `build_ticcmd` + the HID remap Ctrl→FIRE / Space→USE /
+  Alt→RALT / comma-period→strafe). `st_stuff` (full STBAR:
+  health/armor/ammo/weapons/face/keys/frags, 13-colour palette
+  logic) — E1M1 idle is now 100% full-frame vs the C reference
+  at t001/t010/t035/t070 (was 84.01%, status-bar rows flat).
+  `wi_stuff` (intermission counts/time/par, next-level tally),
+  `f_finale` (episode texts, cast, bunny scroll), `f_wipe`
+  (melt, M_Random only, run synchronously in `display()` so
+  one gametic still yields one finished frame), `am_map`
+  (lines, player arrow, things as triangles at cheat 2,
+  follow/zoom/grid/marks), `m_cheat` (IDDQD/IDKFA/IDFA/IDCLIP/
+  IDDT/IDBEHOLD/IDCHOPPERS/IDCLEV/IDMUS/IDMYOS), `endoom`
+  (ENDOOM 80x25 rendered as 4x8 cells on quit, VGA colours
+  mapped to nearest PLAYPAL). `doom-dev --savetest` proves the
+  round-trip (save `50c08603` → load restores it exactly →
+  replay reproduces the continuation `169d85e4`). Demo
+  sim_hashes unchanged by part B itself (scripted
+  `04a96cb2`, DEMO1 `3b0b7062`, DEMO2 `592f58b9`, DEMO3
+  `99b91d43` on the pre-sight-fix base); the t970 sight
+  fix moved them to scripted `d99ace1c`, DEMO1
+  `49585b58`, DEMO2 `7212c867`, DEMO3 `e4bc2184`.
+  Title `d42d8d33` throughout.
+  Sounds (pistol/barexp/sgcock, intermission/victory/bunny
+  music, idmus mixer) are still Phase 5 sound work; cheats
+  are disabled during demo playback (documented deviation, to
+  keep demos deterministic). A live E1M1-exit intermission
+  demo was not achieved (blind scripted navigation never found
+  the exit switch); the wi_stuff tests cover the full
+  StatCount→ShowNextLoc→NoState→WorldDone advance to E1M2.
+  Merge note: landing parts A+B together overflowed the
+  8 MB test stack in the save/load round-trip test (it
+  holds two Dooms plus a third under construction). Root
+  cause: `Doom` was ~296 KB, mostly `Render` (~211 KB:
+  visplanes, light tables) held inline. Fix: `Doom.render`
+  is now `Box<Render>` (same fix as Blast Corps boxing
+  the framebuffer); `Doom` is ~85 KB, all 263 tests pass
+  on the default stack, no pixels or sim state changed.
 - **Phase 6 — finish.** Full playthrough check (E1M1–E1M9
   completable via demo/scripted input), determinism (demo hash
   twice byte-identical), frame times vs the 10 ms standard,
