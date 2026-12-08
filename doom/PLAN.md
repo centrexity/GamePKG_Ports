@@ -281,21 +281,78 @@ are the `GameState` cell and `const` tables.
   the sim_hashes, and the comparison should be re-run after.
   Phase 4 (renderer) is complete and verified; the remaining
   work is sim remediation, not rendering.
+  **Sim remediation — Stage A (2026-12-08, commit `2de5bda`).**
+  All three D2 sim gaps fixed, plus the p_inter angle: (1) `p_ticker`
+  runs all `Thinker::Player` first (thrust + P_CalcHeight/bob), then
+  all other thinkers — vanilla P_Ticker order; (2) `update_specials`
+  cycles `flattranslation`/`texturetranslation` per vanilla
+  P_UpdateSpecials, renderer applies `texturetranslation` in
+  wall/masked ranges; (3) `P_CalcSwing` — vanilla never calls it
+  anywhere in the reference tree; the real weapon-bob bug was Rust
+  passing fine angles to the full-angle `fine_sine`/`fine_cosine`
+  helpers (shift right by 19, always table index 0), fixed by
+  indexing FINESINE/FINECOSINE directly in `a_weapon_ready` and
+  `calc_swing`; (4) `p_inter` local `point_to_angle2` deleted, call
+  site uses canonical `r_bsp::point_to_angle2` (ANG90−1/ANG180−1/
+  ANG270−1). Stage A verification: build clean zero warnings, cargo
+  test 211 passed, hostcheck 0 errors, check_catalog.py passes,
+  0 derives, 0 unsafe, title hash `d42d8d33` unchanged, E1M1 idle
+  hashes unchanged.
+  **Stage B re-run (2026-12-08, no code changes; evidence in
+  `~/workspace/gamepkg-ports-staging/doom-d2/COMPARISON.md`,
+  dumps in `doom-d2/remed/`).** D2's comparison reproduced exactly
+  (same harness, tics, row ranges). Demo sim now synced with
+  vanilla through tic 210 (was diverging from tic 1): DEMO1 view
+  match t30/t50/t75/t200 100%, t10 99.9944%, t20 99.9981%, t100
+  99.9554% (D2: 53.41%), t150 99.9126%, t210 98.5268%. Static
+  scenes still pixel-exact (title 100%, E1M1 idle t1/t10/t35/t70
+  100%, E1M5 idle t1 100% in rows 0..167). E1M5 idle t10 now
+  53755/53760 (99.9907%) — the whole D2 difference (3369 view px)
+  is gone except 5 px, one slime-edge texel column (x 185..187,
+  y 85..90, palette 6 vs 7); the same edge column accounts for
+  every pre-split demo residual (t10 3 px, t20 1 px, t100 24 px,
+  t150 47 px, t210 792 px, growing as the player nears the pit).
+  Divergence onset is sharp at tic 211: the player walks off a
+  ledge at ~t206 and falls into the nukage pit (z 0 → −2 → −5 →
+  −9 → −14 → −16 floor); both players make the same kind of move
+  that tic (own-step change 70.20% Rust vs 70.35% C) but land a
+  few units apart — Rust t211 vs C t211 62.20%, no neighbour tic
+  (best other 29.92%) and no integer pixel shift recovers it.
+  Same room through t250 (40.79% at t220, 32.50% at t250, with
+  diverging pickup/damage history: Rust health 88 armor 95 vs C
+  98/55), different rooms by t300 (10.95%; t350 2.67%). Demo
+  player still dies — first death tic 626 (health 16 at t620, 2
+  at t622, 0 at t626; reborn/reload at 629, same recorded USE
+  press as D2's 533/629), second death tic 1243, no reborn before
+  demo end at 1710. Vanilla's demo player does not die in the
+  first 1100 tics, so a residual desync remains, now starting at
+  t211 instead of t1. New baselines (twice byte-identical):
+  scripted play sim_hash `04a96cb2` (was `70906d29`), end
+  (1969,−2558), final framehash `31b19b0b` (was `718436e4`);
+  DEMO1 sim_hash `3b0b7062` (was `abee76ae`), end (8,−488),
+  health 0, final `c09da1bb` (was `9d6d5f01`); DEMO2 sim_hash
+  `592f58b9` (was `aef09545`), end health 98 armor 48, final
+  `16493845` (was `aaefb837`); DEMO3 UNCHANGED sim_hash
+  `99b91d43`, final `8192532e`; attract 5000 `137f57f4` (was
+  `3f49380d`); E1M5 idle t10 `16edd4eb` (was `671c2154`); DEMO1
+  t100 `23f59d4b`, t400 `ec0a05a7`, t500 `1ef37187`, t1000
+  `bbac4d26` (all moved; t1000 still post-reborn, leveltime 372).
+  The Phase 4 / D2 baselines above are STALE and superseded by
+  these. Remaining gaps: the t211 ledge-drop split (airborne
+  friction/momentum step or ledge step-down timing — the leading
+  suspect) and the one-texel animated-NUKAGE edge column.
   Still open (carried forward): button revert timer (no
   `Level` button list — `change_switch_texture(use_again=true)`
   swaps immediately, 35-tic revert needs a `Level` button
-  list); P_CalcSwing (see above); secret sector (special 9)
-  sets a HUD message vanilla does not; `BT_WEAPONMASK` lives
-  in p_user only; `Game::new()` defaults skill to Baby
-  (inert — `init_new`/`do_play_demo` always set it);
-  p_inter keeps its local `point_to_angle2` (its cardinal
-  directions are off by one from canonical and the swap
-  moved the sim: scripted-play end x 1979 -> 1977; reverted,
-  hashes restored) and p_map.rs still has its own
-  `point_to_angle2` copy; `raiseToTexture` is implemented
-  per-C but unexercised by the pinned runs (only E2M2 and
-  E3M2 in this WAD have a special-30 line); status-bar rows
-  are backscreen flat until Phase 5 STBAR.
+  list); secret sector (special 9) sets a HUD message vanilla
+  does not; `BT_WEAPONMASK` lives in p_user only; `Game::new()`
+  defaults skill to Baby (inert — `init_new`/`do_play_demo`
+  always set it); p_map.rs still has its own `point_to_angle2`
+  copy; `raiseToTexture` is implemented per-C but unexercised by
+  the pinned runs (only E2M2 and E3M2 in this WAD have a
+  special-30 line); status-bar rows are backscreen flat until
+  Phase 5 STBAR. (Resolved in Stage A: `P_CalcSwing` / weapon
+  bob, and p_inter's local `point_to_angle2` — now canonical.)
 - **Phase 5 — sound + music.** `s_sound` mixing through
   `audio_submit_stereo`; MUS/OPL music (reference in `music/`,
   ported, not copied). Saves through `save_read`/`save_write`.
