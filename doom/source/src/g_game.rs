@@ -25,6 +25,8 @@ use crate::fixed::Fixed;
 use crate::info::WeaponType;
 use crate::input;
 use crate::p_pspr::Psprite;
+use crate::r_data::{flat_num_for_name, texture_num_for_name};
+use crate::r_defs::SKYFLATNAME;
 
 // One 35 Hz tic is 1/35 of a second; TICRATE is 35.
 pub const TICRATE: i32 = 35;
@@ -789,11 +791,47 @@ impl Doom {
     }
 
     // G_DoLoadLevel: P_SetupLevel loads the map, things and
-    // player spawn (phase 3); the renderer is phase 4, so a
-    // level draws black for now (the framebuffer is cleared
-    // and only the HUD messages draw on top of it).
+    // player spawn (phase 3); the renderer (phase 4) draws
+    // the level each tic through D_Display.
     pub fn do_load_level(&mut self) {
         self.game.level_start_tic = self.tic;
+        // Set the sky map (G_DoLoadLevel, first thing, before
+        // P_SetupLevel): skyflatnum is the F_SKY1 flat, and
+        // skytexture is the game's sky (set once per game in
+        // init_new — the vanilla "sky never changes" behaviour)
+        // except on commercial Final Doom / Chex, where the
+        // C code re-picks it per level by map number.
+        self.render.skyflatnum = flat_num_for_name(&self.rdata, &self.wad, &SKYFLATNAME);
+        let sky_name: [u8; 8] = if self.identity.mode == GameMode::Commercial
+            && (self.identity.version == GameVersion::ExeFinal2
+                || self.identity.version == GameVersion::ExeChex)
+        {
+            let mut n = [0u8; 8];
+            n[0] = b'S';
+            n[1] = b'K';
+            n[2] = b'Y';
+            n[3] = if self.game.map < 12 {
+                b'1'
+            } else if self.game.map < 21 {
+                b'2'
+            } else {
+                b'3'
+            };
+            n
+        } else {
+            let mut n = [0u8; 8];
+            n[0] = b'S';
+            n[1] = b'K';
+            n[2] = b'Y';
+            n[3] = match self.game.sky {
+                SkyTexture::Sky1 => b'1',
+                SkyTexture::Sky2 => b'2',
+                SkyTexture::Sky3 => b'3',
+                SkyTexture::Sky4 => b'4',
+            };
+            n
+        };
+        self.render.skytexture = texture_num_for_name(&self.rdata, &sky_name);
         // A level load forces a wipe in the C code (f_wipe,
         // phase 5); track the state, no wipe runs.
         if self.game.wipe_state == Some(GameState::Level) {

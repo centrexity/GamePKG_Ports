@@ -192,6 +192,12 @@ pub fn setup_level(doom: &mut Doom, episode: i32, map: i32, playermask: i32, ski
 
     spawn_specials(doom);
 
+    // Resolve the sidedef / sector texture and flat names
+    // to numbers for the renderer (r_data). Needs rdata
+    // initialised (init_data at startup); if it is not, the
+    // lookups return -1 and the level draws untextured.
+    crate::r_data::resolve_level_textures(doom);
+
     doom.level.leveltime = 0;
     doom.game.level_start_tic = doom.tic;
 }
@@ -239,6 +245,8 @@ fn load_sectors(doom: &mut Doom, lump: usize) {
             ceilingheight: lump_i16(data, base + 2) << FRACBITS,
             floorpic: lump_name(data, base + 4),
             ceilingpic: lump_name(data, base + 12),
+            floorpic_num: -1,
+            ceilingpic_num: -1,
             lightlevel: lump_i16(data, base + 20),
             special: lump_i16(data, base + 22),
             tag: lump_i16(data, base + 24),
@@ -278,6 +286,9 @@ fn load_sidedefs(doom: &mut Doom, lump: usize) {
             toptexture: lump_name(data, base + 4),
             bottomtexture: lump_name(data, base + 12),
             midtexture: lump_name(data, base + 20),
+            toptexture_num: -1,
+            bottomtexture_num: -1,
+            midtexture_num: -1,
             sector: sector_idx,
         });
         i = i + 1;

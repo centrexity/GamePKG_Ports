@@ -18,6 +18,8 @@ use crate::hu_stuff::Hu;
 use crate::input;
 use crate::m_menu::{key_char, Menu};
 use crate::p_mapdata::Level;
+use crate::r_defs::RData;
+use crate::r_main::Render;
 use crate::random;
 use crate::v_video;
 use crate::video;
@@ -38,6 +40,10 @@ pub struct Doom {
     pub hu: Hu,
     pub level: Level,
     pub prev_keys: [bool; 256],
+    // Renderer (phase 4): per-frame render state and the
+    // loaded render data (textures, flats, sprites).
+    pub render: Render,
+    pub rdata: RData,
 }
 
 impl Doom {
@@ -82,9 +88,17 @@ impl Doom {
             hu: Hu::new(),
             level: Level::new(),
             prev_keys: [false; 256],
+            render: Render::new(),
+            rdata: RData::new(),
         };
         doom.menu_init();
         doom.hu_init();
+        // R_Init (r_main.c): once at startup, before the
+        // first level loads — render data, sprite defs,
+        // light tables, sky map, translation tables, and
+        // the 320x168 view size. The WAD is open and the
+        // palette / colormap are loaded above.
+        crate::r_main::init_render(&mut doom);
         Ok(doom)
     }
 

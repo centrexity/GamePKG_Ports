@@ -147,7 +147,7 @@ use crate::g_game::{MAXPLAYERS, TICRATE};
 use crate::info::{MobjAction, MOBJINFO, NUMMOBJTYPES, STATES};
 use crate::p_tick::{add_thinker, Thinker};
 use crate::tables::{
-    fine_cosine, fine_sine, slope_div, ANG45, ANG90, ANG180, ANG270, TANTOANGLE,
+    fine_cosine, fine_sine, ANG45,
 };
 
 // p_local.h constants.
@@ -718,57 +718,6 @@ pub fn spawn_blood(doom: &mut Doom, x: Fixed, y: Fixed, z: Fixed, damage: i32) {
     }
 }
 
-// R_PointToAngle2 (r_main.c): the angle from (x1, y1) to
-// (x2, y2), via the octant table lookup on the slope.
-fn point_to_angle2(x1: Fixed, y1: Fixed, x2: Fixed, y2: Fixed) -> Angle {
-    let mut x = x2 - x1;
-    let mut y = y2 - y1;
-
-    if x == 0 && y == 0 {
-        return 0;
-    }
-
-    if x >= 0 {
-        if y >= 0 {
-            if x > y {
-                // Octant 0.
-                TANTOANGLE[slope_div(y as u32, x as u32) as usize]
-            } else {
-                // Octant 1.
-                ANG90 - 1 - TANTOANGLE[slope_div(x as u32, y as u32) as usize]
-            }
-        } else {
-            y = -y;
-            if x > y {
-                // Octant 8.
-                (0u32).wrapping_sub(TANTOANGLE[slope_div(y as u32, x as u32) as usize])
-            } else {
-                // Octant 7.
-                ANG270 + TANTOANGLE[slope_div(x as u32, y as u32) as usize]
-            }
-        }
-    } else {
-        x = -x;
-        if y >= 0 {
-            if x > y {
-                // Octant 3.
-                ANG180 - 1 - TANTOANGLE[slope_div(y as u32, x as u32) as usize]
-            } else {
-                // Octant 2.
-                ANG90 + TANTOANGLE[slope_div(x as u32, y as u32) as usize]
-            }
-        } else {
-            y = -y;
-            if x > y {
-                // Octant 4.
-                ANG180 + TANTOANGLE[slope_div(y as u32, x as u32) as usize]
-            } else {
-                // Octant 5.
-                ANG270 - 1 - TANTOANGLE[slope_div(x as u32, y as u32) as usize]
-            }
-        }
-    }
-}
 
 pub fn spawn_missile(doom: &mut Doom, source: usize, dest: usize, mtype: MobjType) -> Option<usize> {
     if source >= doom.level.mobjs.len() || dest >= doom.level.mobjs.len() {
@@ -784,7 +733,7 @@ pub fn spawn_missile(doom: &mut Doom, source: usize, dest: usize, mtype: MobjTyp
     doom.level.mobjs[th].target = Some(source);
     let dx = doom.level.mobjs[dest].x;
     let dy = doom.level.mobjs[dest].y;
-    let mut an = point_to_angle2(sx, sy, dx, dy);
+    let mut an = crate::r_bsp::point_to_angle2(sx, sy, dx, dy);
 
     // Fuzzy player.
     if (doom.level.mobjs[dest].flags & MF_SHADOW) != 0 {
@@ -1048,6 +997,8 @@ mod tests {
             ceilingheight: 128 * FRACUNIT,
             floorpic: [0u8; 8],
             ceilingpic: [0u8; 8],
+            floorpic_num: -1,
+            ceilingpic_num: -1,
             lightlevel: 160,
             special: 0,
             tag: 0,

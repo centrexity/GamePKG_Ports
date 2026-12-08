@@ -44,6 +44,15 @@ pub mod p_user;
 pub mod p_pspr;
 pub mod p_spec;
 pub mod p_setup;
+pub mod r_defs;
+pub mod r_main;
+pub mod r_data;
+pub mod r_draw;
+pub mod r_bsp;
+pub mod r_segs;
+pub mod r_plane;
+pub mod r_things;
+pub mod r_sky;
 
 use video::{SCREEN_H, SCREEN_SIZE, SCREEN_W};
 

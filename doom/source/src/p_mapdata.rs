@@ -100,6 +100,14 @@ pub struct Side {
     pub toptexture: [u8; 8],
     pub bottomtexture: [u8; 8],
     pub midtexture: [u8; 8],
+    // Texture numbers resolved from the names at level load
+    // (r_data::resolve_level_textures); -1 means no texture
+    // (the C code stores a 0 / "-" name, which resolves to
+    // texture 0 / -1 respectively — the guest uses -1 as the
+    // no-texture sentinel, matching r_data's lookup).
+    pub toptexture_num: i32,
+    pub bottomtexture_num: i32,
+    pub midtexture_num: i32,
     pub sector: usize,
 }
 
@@ -108,6 +116,10 @@ pub struct Sector {
     pub ceilingheight: Fixed,
     pub floorpic: [u8; 8],
     pub ceilingpic: [u8; 8],
+    // Flat numbers resolved from the names at level load
+    // (r_data::resolve_level_textures); -1 means unresolved.
+    pub floorpic_num: i32,
+    pub ceilingpic_num: i32,
     pub lightlevel: i32,
     pub special: i32,
     pub tag: i32,

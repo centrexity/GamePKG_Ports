@@ -77,9 +77,18 @@ const SOULSPHERE_HEALTH: i32 = 100;
 const MAX_SOULSPHERE: i32 = 200;
 const MEGASPHERE_HEALTH: i32 = 200;
 
-// R_PointToAngle2 (r_main.c), via the tables helpers: the
-// angle from (x1, y1) to (x2, y2). No guest module owns it
-// yet, so it lives here as a private helper.
+
+// R_PointToAngle2 (r_main.c), as transcribed in Phase 3:
+// NOTE this copy differs from the canonical renderer copy
+// (crate::r_bsp::point_to_angle2) on the cardinal
+// directions: due north is ANG90 (not ANG90-1), due west
+// is ANG180 (not ANG180-1), and the south-west octant is
+// ANG270 - tantoangle (not ANG270-1-tantoangle). The
+// Phase 4 integration swapped this call site onto the
+// canonical copy and the scripted-play / demo sim_hashes
+// moved (end x 1979 -> 1977), so the swap was reverted:
+// the sim pins this copy's values. Do not re-swap without
+// re-verifying the sim_hashes.
 fn point_to_angle2(x1: Fixed, y1: Fixed, x2: Fixed, y2: Fixed) -> Angle {
     if x2 > x1 {
         if y2 > y1 {

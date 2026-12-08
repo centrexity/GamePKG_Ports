@@ -31,6 +31,11 @@
 //       and the sim hash — the Phase 3 scripted-play
 //       evidence: move, fire, open a door in E1M1.
 //
+//   Any mode accepts --dump <path>: the final video.frame
+//   is written to <path> as raw 64,000 paletted bytes
+//   (row-major, top row first, no header) — the format the
+//   pixel comparison uses.
+//
 // The hash is FNV-1a over the 320x200 paletted framebuffer plus
 // the frame counter, printed as 8 hex digits. Deterministic:
 // the same run twice prints the same hashes. The demo-state
@@ -191,6 +196,19 @@ fn print_sim_state(doom: &Doom, label: &str) {
     );
 }
 
+// Write the final framebuffer as raw 64,000 paletted bytes
+// (row-major, top row first, no header) — the pixel
+// comparison format. Exits 2 on a write failure.
+fn write_dump(path: &str, frame: &[u8; SCREEN_SIZE]) {
+    match std::fs::write(path, frame) {
+        Ok(()) => println!("dumped {} ({} bytes)", path, SCREEN_SIZE),
+        Err(e) => {
+            eprintln!("doom-dev: cannot write dump {}: {}", path, e);
+            std::process::exit(2);
+        }
+    }
+}
+
 fn pagename(doom: &Doom) -> String {
     let n = doom.game.pagename;
     let mut s = String::new();
@@ -213,6 +231,7 @@ fn main() {
     let mut menu_script: Option<String> = None;
     let mut play_script: Option<String> = None;
     let mut attract = false;
+    let mut dump: Option<String> = None;
     let mut i: usize = 1;
     while i < args.len() {
         if args[i] == "--wad" && i + 1 < args.len() {
@@ -237,6 +256,9 @@ fn main() {
             i = i + 1;
         } else if args[i] == "--attract" {
             attract = true;
+        } else if args[i] == "--dump" && i + 1 < args.len() {
+            dump = Some(args[i + 1].clone());
+            i = i + 1;
         }
         i = i + 1;
     }
@@ -271,6 +293,9 @@ fn main() {
     if title {
         doom.render_title();
         println!("title framehash: {:08x}", fnv1a(&doom.video.frame, 0));
+        if let Some(path) = &dump {
+            write_dump(path, &doom.video.frame);
+        }
         return;
     }
     if let Some(name) = demo {
@@ -303,6 +328,9 @@ fn main() {
             fnv1a(&doom.video.frame, f)
         );
         print_sim_state(&doom, "demo end");
+        if let Some(path) = &dump {
+            write_dump(path, &doom.video.frame);
+        }
         return;
     }
     if let Some(script) = play_script {
@@ -368,6 +396,9 @@ fn main() {
             script,
             fnv1a(&doom.video.frame, doom.tic as u64)
         );
+        if let Some(path) = &dump {
+            write_dump(path, &doom.video.frame);
+        }
         return;
     }
     if let Some(script) = menu_script {
@@ -424,6 +455,9 @@ fn main() {
             doom.menu.quit_requested,
             fnv1a(&doom.video.frame, 2 * tokens.len() as u64 + 5)
         );
+        if let Some(path) = &dump {
+            write_dump(path, &doom.video.frame);
+        }
         return;
     }
     if attract {
@@ -476,6 +510,9 @@ fn main() {
             frames,
             fnv1a(&doom.video.frame, frames)
         );
+        if let Some(path) = &dump {
+            write_dump(path, &doom.video.frame);
+        }
         return;
     }
     let mut f: u64 = 0;
@@ -494,5 +531,8 @@ fn main() {
             SCREEN_H,
             fnv1a(&doom.video.frame, frames)
         );
+    }
+    if let Some(path) = &dump {
+        write_dump(path, &doom.video.frame);
     }
 }

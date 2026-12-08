@@ -34,8 +34,7 @@ use crate::p_inter::damage_mobj;
 use crate::p_map::{aim_line_attack, line_attack};
 use crate::p_mobj::{run_action, set_mobj_state, spawn_mobj, spawn_player_missile, MF_JUSTATTACKED};
 use crate::tables::{
-    fine_cosine, fine_sine, slope_div, Angle, ANG90, ANG180, ANG270, FINEANGLES, FINEMASK,
-    TANTOANGLE,
+    fine_cosine, fine_sine, Angle, ANG90, ANG180, FINEANGLES, FINEMASK,
 };
 
 pub const PS_WEAPON: usize = 0;
@@ -92,57 +91,6 @@ fn player_of(doom: &Doom, idx: usize) -> Option<usize> {
     }
 }
 
-// R_PointToAngle2 (r_main.c), reimplemented here from the
-// tables the contract provides: the angle from (x1, y1) to
-// (x2, y2). No renderer helper exists yet (Phase 4), and
-// A_Punch / A_Saw need it to turn the player to face a
-// target. Uses wrapping arithmetic, as the C code's
-// fixed_t subtraction does.
-fn point_to_angle2(x1: Fixed, y1: Fixed, x2: Fixed, y2: Fixed) -> Angle {
-    point_to_angle(x2.wrapping_sub(x1), y2.wrapping_sub(y1))
-}
-
-fn point_to_angle(x: Fixed, y: Fixed) -> Angle {
-    if x == 0 && y == 0 {
-        return 0;
-    }
-    if x >= 0 {
-        if y >= 0 {
-            if x > y {
-                TANTOANGLE[slope_div(y as u32, x as u32) as usize]
-            } else {
-                ANG90.wrapping_sub(1).wrapping_sub(TANTOANGLE[slope_div(x as u32, y as u32) as usize])
-            }
-        } else {
-            let ny = y.wrapping_neg();
-            if x > ny {
-                0u32.wrapping_sub(TANTOANGLE[slope_div(ny as u32, x as u32) as usize])
-            } else {
-                ANG270.wrapping_add(TANTOANGLE[slope_div(x as u32, ny as u32) as usize])
-            }
-        }
-    } else {
-        let nx = x.wrapping_neg();
-        if y >= 0 {
-            if nx > y {
-                ANG180
-                    .wrapping_sub(1)
-                    .wrapping_sub(TANTOANGLE[slope_div(y as u32, nx as u32) as usize])
-            } else {
-                ANG90.wrapping_add(TANTOANGLE[slope_div(nx as u32, y as u32) as usize])
-            }
-        } else {
-            let ny = y.wrapping_neg();
-            if nx > ny {
-                ANG180.wrapping_add(TANTOANGLE[slope_div(ny as u32, nx as u32) as usize])
-            } else {
-                ANG270
-                    .wrapping_sub(1)
-                    .wrapping_sub(TANTOANGLE[slope_div(nx as u32, ny as u32) as usize])
-            }
-        }
-    }
-}
 
 // P_BringUpWeapon: start bringing the pending weapon up
 // from the bottom of the screen.
@@ -546,7 +494,7 @@ pub fn a_punch(doom: &mut Doom, idx: usize) {
         // sound: phase 5 (sfx_punch)
         let tx = doom.level.mobjs[target].x;
         let ty = doom.level.mobjs[target].y;
-        doom.level.mobjs[idx].angle = point_to_angle2(mo_x, mo_y, tx, ty);
+        doom.level.mobjs[idx].angle = crate::r_bsp::point_to_angle2(mo_x, mo_y, tx, ty);
     }
 }
 
@@ -577,7 +525,7 @@ pub fn a_saw(doom: &mut Doom, idx: usize) {
     // sound: phase 5 (sfx_sawhit)
     let tx = doom.level.mobjs[target].x;
     let ty = doom.level.mobjs[target].y;
-    let target_angle = point_to_angle2(mo_x, mo_y, tx, ty);
+    let target_angle = crate::r_bsp::point_to_angle2(mo_x, mo_y, tx, ty);
     let cur_angle = doom.level.mobjs[idx].angle;
     let diff = target_angle.wrapping_sub(cur_angle);
     if diff > ANG180 {
@@ -815,6 +763,7 @@ mod tests {
     use super::*;
     use crate::doom::Doom;
     use crate::p_mobj::Mobj;
+    use crate::tables::ANG270;
     use crate::video::{read_test_wad, test_wad_from_bytes};
 
     fn real_doom() -> Option<Doom> {
@@ -854,17 +803,17 @@ mod tests {
 
     #[test]
     fn point_to_angle2_cardinal_directions() {
-        assert_eq!(point_to_angle2(0, 0, FRACUNIT, 0), 0);
+        assert_eq!(crate::r_bsp::point_to_angle2(0, 0, FRACUNIT, 0), 0);
         assert_eq!(
-            point_to_angle2(0, 0, 0, FRACUNIT),
+            crate::r_bsp::point_to_angle2(0, 0, 0, FRACUNIT),
             ANG90.wrapping_sub(1)
         );
-        assert_eq!(point_to_angle2(0, 0, -FRACUNIT, 0), ANG180.wrapping_sub(1));
+        assert_eq!(crate::r_bsp::point_to_angle2(0, 0, -FRACUNIT, 0), ANG180.wrapping_sub(1));
         assert_eq!(
-            point_to_angle2(0, 0, 0, -FRACUNIT),
+            crate::r_bsp::point_to_angle2(0, 0, 0, -FRACUNIT),
             ANG270.wrapping_add(0)
         );
-        assert_eq!(point_to_angle2(5 * FRACUNIT, 5 * FRACUNIT, 5 * FRACUNIT, 5 * FRACUNIT), 0);
+        assert_eq!(crate::r_bsp::point_to_angle2(5 * FRACUNIT, 5 * FRACUNIT, 5 * FRACUNIT, 5 * FRACUNIT), 0);
     }
 
     #[test]

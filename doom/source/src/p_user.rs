@@ -28,12 +28,8 @@
 //   "You found a secret area!". Vanilla sets no message
 //   here; the message is added per the Phase 3 task.
 // - P_DeathThink turns the view toward the killer with
-//   R_PointToAngle2. The renderer owns that function in
-//   Phase 4; until then the small table version below
-//   (`point_to_angle`, a direct transcription of
-//   R_PointToAngle) is used here. It should be replaced
-//   by the renderer's copy at integration if one lands
-//   first — do not keep two copies long-term.
+//   R_PointToAngle2, the canonical renderer copy
+//   (crate::r_bsp::point_to_angle) since Phase 4.
 // - `attackdown` is owned by p_pspr (A_WeaponReady sets
 //   it, exactly like the C code); P_PlayerThink never
 //   touches it. The use-button edge (`usedown`) is here.
@@ -45,8 +41,8 @@ use crate::g_game::{GameAction, PlayerState, BT_CHANGE, BT_SPECIAL, BT_USE, BT_W
 use crate::info::{PowerType, StateNum, WeaponType};
 use crate::p_mobj::{MF_JUSTATTACKED, MF_NOCLIP, MF_SHADOW};
 use crate::tables::{
-    fine_cosine, fine_sine, slope_div, Angle, ANG180, ANG270, ANG90, FINEANGLES, FINEMASK,
-    FINESINE, TANTOANGLE,
+    fine_cosine, fine_sine, Angle, ANG180, ANG90, FINEANGLES, FINEMASK,
+    FINESINE,
 };
 
 // Viewheight (d_player.h): 41*FRACUNIT. G_DoReborn / level
@@ -74,49 +70,6 @@ const ANG5: Angle = ANG90 / 18;
 // there, so the mask lives here.
 const BT_WEAPONMASK: u8 = 8 + 16 + 32;
 
-// R_PointToAngle (r_main.c), transcribed so P_DeathThink
-// can face the killer before the renderer lands in Phase
-// 4. x1/y1 is the viewpoint, x2/y2 the target. Uses the
-// tantoangle table via slope_div, exactly like the C code.
-fn point_to_angle(x1: Fixed, y1: Fixed, x2: Fixed, y2: Fixed) -> Angle {
-    let mut x: i64 = (x2 as i64) - (x1 as i64);
-    let mut y: i64 = (y2 as i64) - (y1 as i64);
-    if x == 0 && y == 0 {
-        return 0;
-    }
-    if x >= 0 {
-        if y >= 0 {
-            if x > y {
-                TANTOANGLE[slope_div(y as u32, x as u32) as usize]
-            } else {
-                ANG90.wrapping_sub(1).wrapping_sub(TANTOANGLE[slope_div(x as u32, y as u32) as usize])
-            }
-        } else {
-            y = -y;
-            if x > y {
-                0u32.wrapping_sub(TANTOANGLE[slope_div(y as u32, x as u32) as usize])
-            } else {
-                ANG270.wrapping_add(TANTOANGLE[slope_div(x as u32, y as u32) as usize])
-            }
-        }
-    } else {
-        x = -x;
-        if y >= 0 {
-            if x > y {
-                ANG180.wrapping_sub(1).wrapping_sub(TANTOANGLE[slope_div(y as u32, x as u32) as usize])
-            } else {
-                ANG90.wrapping_add(TANTOANGLE[slope_div(x as u32, y as u32) as usize])
-            }
-        } else {
-            y = -y;
-            if x > y {
-                ANG180.wrapping_add(TANTOANGLE[slope_div(y as u32, x as u32) as usize])
-            } else {
-                ANG270.wrapping_sub(1).wrapping_sub(TANTOANGLE[slope_div(x as u32, y as u32) as usize])
-            }
-        }
-    }
-}
 
 // The player's mobj index, or None when the player has no
 // mobj / the index is out of range.
@@ -277,7 +230,7 @@ pub fn death_think(doom: &mut Doom, player_idx: usize) {
     let attacker = doom.game.players[player_idx].attacker;
     let facing_killer = match attacker {
         Some(a) if a != mo_idx && a < doom.level.mobjs.len() => {
-            let angle = point_to_angle(
+            let angle = crate::r_bsp::point_to_angle(
                 doom.level.mobjs[mo_idx].x,
                 doom.level.mobjs[mo_idx].y,
                 doom.level.mobjs[a].x,
@@ -549,6 +502,7 @@ mod tests {
     use crate::g_game::GamePlayer;
     use crate::p_mapdata::{Level, Sector, Subsector};
     use crate::p_mobj::Mobj;
+    use crate::tables::ANG270;
     use crate::video::{read_test_wad, test_wad_from_bytes};
 
     fn real_doom() -> Option<Doom> {
@@ -569,6 +523,8 @@ mod tests {
             ceilingheight: 128 * FRACUNIT,
             floorpic: [0u8; 8],
             ceilingpic: [0u8; 8],
+            floorpic_num: -1,
+            ceilingpic_num: -1,
             lightlevel: 160,
             special: 0,
             tag: 0,

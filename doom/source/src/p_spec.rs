@@ -12,10 +12,9 @@
 //   — the renderer owns texture numbers (Phase 4); the sim only
 //   compares names (switches, floor pics). See p_mapdata.rs.
 // - raiseToTexture (EV_DoFloor): the C code takes the minimum
-//   bottom-texture height around the sector, but texture heights
-//   live with the renderer (Phase 4) and there is no texture
-//   table in the guest, so the destination is the current floor
-//   height (a no-op move). Do NOT invent texture tables.
+//   bottom-texture height around the sector, read from the
+//   renderer's texture table (r_data::texture_height) since
+//   Phase 4; see the RaiseToTexture arm of ev_do_floor.
 // - Buttons (P_StartButton / the 35-tic switch revert): the C
 //   buttonlist has no home in Level (p_mapdata.rs) or Doom, so
 //   change_switch_texture with use_again=true swaps the texture
@@ -71,6 +70,7 @@ use crate::p_map::{change_sector, teleport_move};
 use crate::p_mapdata::Level;
 use crate::p_mobj::{spawn_mobj, MF_MISSILE};
 use crate::p_tick::{add_thinker, Thinker};
+use crate::r_data::texture_height;
 use crate::tables::{fine_cosine, fine_sine};
 
 // Line flags (doomdata.h).
@@ -1367,10 +1367,43 @@ fn ev_do_floor_tag(
                     }
                 }
                 FloorType::RaiseToTexture => {
-                    // No texture heights in the guest (Phase 4
-                    // owns them); see the header note.
+                    // p_floor.c EV_DoFloor: the destination is
+                    // the floor height plus the smallest bottom
+                    // texture height on any two-sided line of
+                    // the sector (both sidenums). Texture
+                    // heights come from r_data (the renderer
+                    // owns the texture table); bottomtexture_num
+                    // -1 means no texture, 0 is a real texture.
+                    // With no such texture minsize stays
+                    // Fixed::MAX and the sum wraps, as the C
+                    // INT_MAX sum does in practice.
                     direction = 1;
-                    dest = floorheight;
+                    let mut minsize: Fixed = Fixed::MAX;
+                    let lines = doom.level.sectors[sec].lines.clone();
+                    let mut i: usize = 0;
+                    while i < lines.len() {
+                        if two_sided(&doom.level, sec, i) {
+                            let line_idx = lines[i];
+                            let mut s: usize = 0;
+                            while s < 2 {
+                                let sidenum =
+                                    doom.level.lines[line_idx].sidenum[s];
+                                if sidenum >= 0 {
+                                    let tex = doom.level.sides[sidenum as usize]
+                                        .bottomtexture_num;
+                                    if tex >= 0 {
+                                        let h = texture_height(&doom.rdata, tex);
+                                        if h < minsize {
+                                            minsize = h;
+                                        }
+                                    }
+                                }
+                                s = s + 1;
+                            }
+                        }
+                        i = i + 1;
+                    }
+                    dest = floorheight.wrapping_add(minsize);
                 }
                 FloorType::LowerAndChange => {
                     direction = -1;
@@ -3205,6 +3238,8 @@ mod tests {
             ceilingheight: ceilingheight,
             floorpic: [0u8; 8],
             ceilingpic: [0u8; 8],
+            floorpic_num: -1,
+            ceilingpic_num: -1,
             lightlevel: 160,
             special: special,
             tag: tag,
@@ -3225,6 +3260,9 @@ mod tests {
             toptexture: [0u8; 8],
             bottomtexture: [0u8; 8],
             midtexture: [0u8; 8],
+            toptexture_num: -1,
+            bottomtexture_num: -1,
+            midtexture_num: -1,
             sector: sector,
         }
     }

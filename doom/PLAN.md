@@ -182,21 +182,48 @@ are the `GameState` cell and `const` tables.
   Known gaps carried into Phase 4: button revert timer (no
   `Level` button list — `change_switch_texture(use_again=true)`
   swaps immediately, 35-tic revert needs a `Level` button
-  list); `raiseToTexture` is a no-op (no texture heights until
-  the renderer); duplicate `point_to_angle2` copies in
-  p_mobj/p_enemy/p_pspr/p_inter plus `point_to_angle` in
-  p_user — reconcile into one canonical copy when the renderer
-  owns it; `Game::new()` defaults skill to Baby (inert —
+  list); `Game::new()` defaults skill to Baby (inert —
   `init_new`/`do_play_demo` always set it); `P_CalcSwing` /
   swingx/swingy omitted; secret sector (special 9) sets a HUD
   message vanilla does not; `BT_WEAPONMASK` lives in p_user
-  only. The demo players' deaths (DEMO1 dies twice) are the
+  only. Resolved in Phase 4 (D1): `raiseToTexture` implemented
+  from the renderer texture heights; the duplicate
+  `point_to_angle2` copies reconciled onto `r_bsp` except
+  p_inter, whose cardinal directions differ by one from
+  canonical and whose swap moved the sim (kept local, see
+  Phase 4). The demo players' deaths (DEMO1 dies twice) are the
   recorded play per the angle/reborn sync check, but a
   vanilla-reference comparison is still open (Phase 4).
 - **Phase 4 — renderer.** `r_main` + `r_bsp` + `r_segs` + `r_plane` +
   `r_things` + `r_draw` + `r_data` + `r_sky` + `v_video` full.
-  Pixel comparison against a reference render (framehash of the
-  demo playback, twice byte-identical).
+  Integration (D1): the five `r_main` entry points implemented
+  (`render_player_view`, `setup_frame`, `execute_set_view_size`,
+  `init_render`, `init_light_tables`); masked segs wired into
+  `draw_sprite` / `draw_masked`; `render_player_view` + one
+  `fill_back_screen` on level entry in `display()`; `init_render`
+  at startup; sky set at level load (`do_load_level`, episode /
+  commercial map, Final Doom per-level override); `raiseToTexture`
+  implemented from `r_data::texture_height` (linedef specials 30
+  / 96 — only E2M2 and E3M2 in this WAD have one, so the pinned
+  sim runs do not exercise it); `point_to_angle2` / `point_to_angle`
+  reconciled onto `r_bsp` in p_mobj / p_enemy / p_pspr / p_user —
+  p_inter KEPT its local copy (its cardinal directions are off by
+  one from canonical and the swap moved the sim: scripted-play end
+  x 1979 -> 1977; reverted, hashes restored); `doom-dev --dump`
+  writes the final frame as raw 64,000 paletted bytes. E1M1
+  renders: spawn frame 53,657/53,760 view pixels nonzero, courtyard
+  frame shows walls / floor / ceiling / sky, a sergeant, pickups
+  and the pistol sprite (`doom-d1/e1m1-spawn.raw`,
+  `e1m1-courtyard.raw`). Sim unchanged: scripted play
+  `70906d29`, demos `abee76ae` / `aef09545` / `99b91d43`, title
+  `d42d8d33`. Framehashes moved because levels draw now (expected):
+  demo finals `9d6d5f01` / `aaefb837` / `8192532e`, attract 5000
+  `3f49380d` (was the black-frame `8e5cbb4c`). `cargo test
+  --release` 208 passed, hostcheck 0 errors, `check_catalog.py`
+  passes (11 entries), 0 derives, no unsafe, build clean, zero
+  warnings. Still open for D2: pixel comparison against a
+  reference render (framehash of the demo playback, twice
+  byte-identical).
 - **Phase 5 — sound + music.** `s_sound` mixing through
   `audio_submit_stereo`; MUS/OPL music (reference in `music/`,
   ported, not copied). Saves through `save_read`/`save_write`.

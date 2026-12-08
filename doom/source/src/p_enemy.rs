@@ -55,7 +55,7 @@ use crate::g_game::GameAction;
 use crate::info::{MobjInfo, MobjType, StateNum, MOBJINFO};
 use crate::p_mapdata::MAPBLOCKSHIFT;
 use crate::tables::{
-    fine_cosine, fine_sine, slope_div, Angle, ANG90, ANG180, ANG270, TANTOANGLE,
+    fine_cosine, fine_sine, Angle, ANG90, ANG180, ANG270,
 };
 
 // p_local.h constants.
@@ -113,48 +113,6 @@ fn info_of_type(mtype: MobjType) -> MobjInfo {
     MOBJINFO[mtype.as_usize()]
 }
 
-// R_PointToAngle2 (r_main.c): the angle from (x1, y1) to
-// (x2, y2), via the tantoangle table. No other module owns
-// it yet, so it lives here as a private helper.
-fn point_to_angle2(x1: Fixed, y1: Fixed, x2: Fixed, y2: Fixed) -> Angle {
-    let mut x = x2.wrapping_sub(x1);
-    let mut y = y2.wrapping_sub(y1);
-    if x == 0 && y == 0 {
-        return 0;
-    }
-    if x >= 0 {
-        if y >= 0 {
-            if x > y {
-                TANTOANGLE[slope_div(y as u32, x as u32) as usize]
-            } else {
-                ANG90 - 1 - TANTOANGLE[slope_div(x as u32, y as u32) as usize]
-            }
-        } else {
-            y = y.wrapping_neg();
-            if x > y {
-                (TANTOANGLE[slope_div(y as u32, x as u32) as usize]).wrapping_neg()
-            } else {
-                ANG270 + TANTOANGLE[slope_div(x as u32, y as u32) as usize]
-            }
-        }
-    } else {
-        x = x.wrapping_neg();
-        if y >= 0 {
-            if x > y {
-                ANG180 - 1 - TANTOANGLE[slope_div(y as u32, x as u32) as usize]
-            } else {
-                ANG90 + TANTOANGLE[slope_div(x as u32, y as u32) as usize]
-            }
-        } else {
-            y = y.wrapping_neg();
-            if x > y {
-                ANG180 + TANTOANGLE[slope_div(y as u32, x as u32) as usize]
-            } else {
-                ANG270 - 1 - TANTOANGLE[slope_div(x as u32, y as u32) as usize]
-            }
-        }
-    }
-}
 
 //
 // P_RecursiveSound / P_NoiseAlert
@@ -502,7 +460,7 @@ pub fn look_for_players(doom: &mut Doom, actor: usize, allaround: bool) -> bool 
             if !allaround {
                 let (ax, ay) = (doom.level.mobjs[actor].x, doom.level.mobjs[actor].y);
                 let (px, py) = (doom.level.mobjs[mo].x, doom.level.mobjs[mo].y);
-                let an = point_to_angle2(ax, ay, px, py)
+                let an = crate::r_bsp::point_to_angle2(ax, ay, px, py)
                     .wrapping_sub(doom.level.mobjs[actor].angle);
                 if an > ANG90 && an < ANG270 {
                     let dist = crate::p_maputl::aprox_distance(px - ax, py - ay);
@@ -532,7 +490,7 @@ fn face_target(doom: &mut Doom, actor: usize) {
     doom.level.mobjs[actor].flags &= !crate::p_mobj::MF_AMBUSH;
     let (ax, ay) = (doom.level.mobjs[actor].x, doom.level.mobjs[actor].y);
     let (tx, ty) = (doom.level.mobjs[target].x, doom.level.mobjs[target].y);
-    doom.level.mobjs[actor].angle = point_to_angle2(ax, ay, tx, ty);
+    doom.level.mobjs[actor].angle = crate::r_bsp::point_to_angle2(ax, ay, tx, ty);
     if doom.level.mobjs[target].flags & crate::p_mobj::MF_SHADOW != 0 {
         let spread = ((doom.random.next_p() as i32) - (doom.random.next_p() as i32)) << 21;
         let angle = doom.level.mobjs[actor].angle;
@@ -1288,7 +1246,7 @@ pub fn a_tracer(doom: &mut Doom, idx: usize) {
         return;
     }
     let (dx, dy) = (doom.level.mobjs[dest].x, doom.level.mobjs[dest].y);
-    let exact = point_to_angle2(ax, ay, dx, dy);
+    let exact = crate::r_bsp::point_to_angle2(ax, ay, dx, dy);
     let angle = doom.level.mobjs[idx].angle;
     if exact != angle {
         if exact.wrapping_sub(angle) > 0x80000000 {
@@ -1666,6 +1624,8 @@ mod tests {
             ceilingheight: 128 * FRACUNIT,
             floorpic: [0u8; 8],
             ceilingpic: [0u8; 8],
+            floorpic_num: -1,
+            ceilingpic_num: -1,
             lightlevel: 160,
             special: 0,
             tag: 0,
@@ -1716,13 +1676,13 @@ mod tests {
         // since tantoangle[0] is 0. The NE diagonal is octant 1
         // with tantoangle[2048] = ANG45, so ANG90-1-ANG45
         // = ANG45-1. East and south have no -1 (octants 0, 7).
-        assert_eq!(point_to_angle2(0, 0, FRACUNIT, 0), 0);
-        assert_eq!(point_to_angle2(0, 0, 0, FRACUNIT), ANG90 - 1);
-        assert_eq!(point_to_angle2(0, 0, -FRACUNIT, 0), ANG180 - 1);
-        assert_eq!(point_to_angle2(0, 0, 0, -FRACUNIT), ANG270);
-        assert_eq!(point_to_angle2(0, 0, FRACUNIT, FRACUNIT), ANG45 - 1);
+        assert_eq!(crate::r_bsp::point_to_angle2(0, 0, FRACUNIT, 0), 0);
+        assert_eq!(crate::r_bsp::point_to_angle2(0, 0, 0, FRACUNIT), ANG90 - 1);
+        assert_eq!(crate::r_bsp::point_to_angle2(0, 0, -FRACUNIT, 0), ANG180 - 1);
+        assert_eq!(crate::r_bsp::point_to_angle2(0, 0, 0, -FRACUNIT), ANG270);
+        assert_eq!(crate::r_bsp::point_to_angle2(0, 0, FRACUNIT, FRACUNIT), ANG45 - 1);
         // Same point: angle 0.
-        assert_eq!(point_to_angle2(5, 5, 5, 5), 0);
+        assert_eq!(crate::r_bsp::point_to_angle2(5, 5, 5, 5), 0);
     }
 
     #[test]

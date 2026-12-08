@@ -11,6 +11,8 @@
 
 use crate::doom::Doom;
 use crate::g_game::{GameAction, GameState};
+use crate::r_draw::fill_back_screen;
+use crate::r_main::render_player_view;
 use crate::v_video;
 
 impl Doom {
@@ -112,16 +114,38 @@ impl Doom {
     }
 
     // D_Display: draw the current state, the pause picture,
-    // and the menu on top. The border, status bar and
-    // renderer are later phases; the wipe (f_wipe) is phase
-    // 5 — a state change just draws the new state here.
+    // and the menu on top. The border and status bar are
+    // phase 5; the wipe (f_wipe) is phase 5 — a state change
+    // just draws the new state here.
     pub fn display(&mut self) {
+        // Entering a level (the previous display was not a
+        // level — wipe_state still holds the previous
+        // display's state here): draw the backscreen once,
+        // as C does (R_FillBackScreen when oldgamestate !=
+        // GS_LEVEL). It runs BEFORE the view is rendered:
+        // C draws the backscreen into a separate buffer, but
+        // the guest has one framebuffer, so the flat must go
+        // down first and the level render (rows 0..167) draws
+        // over it, leaving the backscreen in the status-bar
+        // rows 168..199.
+        if self.game.state == GameState::Level
+            && self.game.wipe_state != Some(GameState::Level)
+        {
+            fill_back_screen(
+                &mut self.render,
+                &mut self.video,
+                &self.wad,
+                &self.rdata,
+            );
+        }
         match self.game.state {
             GameState::Level => {
                 if self.tic != 0 {
                     self.hu_erase();
-                    // ST_Drawer / R_RenderPlayerView are phase
-                    // 4/5; AM_Drawer is phase 5.
+                    // C order (D_Display): R_RenderPlayerView,
+                    // then ST_Drawer (phase 5) / HU_Drawer on
+                    // top of the view.
+                    render_player_view(self);
                     self.hu_drawer();
                 }
             }
