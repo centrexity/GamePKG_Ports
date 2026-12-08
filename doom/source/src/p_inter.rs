@@ -7,8 +7,9 @@
 //
 // Deviations from the C source (contract wins where they
 // disagree):
-// - Sound (S_StartSound) is Phase 5: omitted, marked
-//   `// sound: phase 5`. The pickup / damage logic is complete.
+// - Sound (S_StartSound) is Phase 5: wired in (pickup
+//   sounds via the local `sound` variable, wpnup in
+//   give_weapon). The pickup / damage logic is complete.
 // - The unknown-sprite default in P_TouchSpecialThing calls
 //   I_Error in C (fatal). The guest has no fatal-error path in
 //   Phase 3, so an unknown gettable sprite is ignored (the
@@ -50,6 +51,7 @@ use crate::p_mobj::{
     MF_SHOOTABLE, MF_SKULLFLY, MF_SOLID, ONFLOORZ,
 };
 use crate::p_user::MAXHEALTH;
+use crate::sounds::SfxId;
 use crate::tables::{fine_cosine, fine_sine, ANG180};
 
 pub const MAXAMMO: [i32; 4] = [200, 50, 300, 50];
@@ -205,7 +207,9 @@ fn give_weapon(doom: &mut Doom, player: usize, weapon: WeaponType, dropped: bool
         let clips = if doom.game.deathmatch != 0 { 5 } else { 2 };
         give_ammo(doom, player, WEAPONINFO[weapon.as_usize()].ammo, clips);
         doom.game.players[player].pendingweapon = weapon;
-        // sound: phase 5
+        if player == doom.game.console_player {
+            doom.s_start_sound(None, SfxId::Wpnup);
+        }
         return false;
     }
 
@@ -322,7 +326,10 @@ pub fn touch_special_thing(doom: &mut Doom, special_idx: usize, toucher_idx: usi
         return;
     }
 
-    // sound: phase 5 (default sfx_itemup)
+    // The pickup sound: itemup by default, getpow for
+    // powerups, wpnup for weapons; played once at the end
+    // for the console player (p_inter.c).
+    let mut sound = SfxId::Itemup;
     let player_opt = doom.level.mobjs[toucher_idx].player;
     let player_idx = match player_opt {
         Some(p) => p,
@@ -387,7 +394,7 @@ pub fn touch_special_thing(doom: &mut Doom, special_idx: usize, toucher_idx: usi
                 doom.level.mobjs[mo_idx].health = health;
             }
             doom.set_player_message(player_idx, "Supercharge!");
-            // sound: phase 5 (sfx_getpow)
+            sound = SfxId::Getpow;
         }
         SpriteNum::Mega => {
             if doom.identity.mode != GameMode::Commercial {
@@ -400,7 +407,7 @@ pub fn touch_special_thing(doom: &mut Doom, special_idx: usize, toucher_idx: usi
             // We always give armor type 2 for the megasphere.
             give_armor(doom, player_idx, 2);
             doom.set_player_message(player_idx, "MegaSphere!");
-            // sound: phase 5 (sfx_getpow)
+            sound = SfxId::Getpow;
         }
 
         // Cards: leave cards for everyone in netgames.
@@ -486,7 +493,7 @@ pub fn touch_special_thing(doom: &mut Doom, special_idx: usize, toucher_idx: usi
                 return;
             }
             doom.set_player_message(player_idx, "Invulnerability!");
-            // sound: phase 5 (sfx_getpow)
+            sound = SfxId::Getpow;
         }
         SpriteNum::Pstr => {
             if !give_power(doom, player_idx, PowerType::Strength) {
@@ -496,35 +503,35 @@ pub fn touch_special_thing(doom: &mut Doom, special_idx: usize, toucher_idx: usi
             if doom.game.players[player_idx].readyweapon != WeaponType::Fist {
                 doom.game.players[player_idx].pendingweapon = WeaponType::Fist;
             }
-            // sound: phase 5 (sfx_getpow)
+            sound = SfxId::Getpow;
         }
         SpriteNum::Pins => {
             if !give_power(doom, player_idx, PowerType::Invisibility) {
                 return;
             }
             doom.set_player_message(player_idx, "Partial Invisibility");
-            // sound: phase 5 (sfx_getpow)
+            sound = SfxId::Getpow;
         }
         SpriteNum::Suit => {
             if !give_power(doom, player_idx, PowerType::Ironfeet) {
                 return;
             }
             doom.set_player_message(player_idx, "Radiation Shielding Suit");
-            // sound: phase 5 (sfx_getpow)
+            sound = SfxId::Getpow;
         }
         SpriteNum::Pmap => {
             if !give_power(doom, player_idx, PowerType::Allmap) {
                 return;
             }
             doom.set_player_message(player_idx, "Computer Area Map");
-            // sound: phase 5 (sfx_getpow)
+            sound = SfxId::Getpow;
         }
         SpriteNum::Pvis => {
             if !give_power(doom, player_idx, PowerType::Infrared) {
                 return;
             }
             doom.set_player_message(player_idx, "Light Amplification Visor");
-            // sound: phase 5 (sfx_getpow)
+            sound = SfxId::Getpow;
         }
 
         // Ammo.
@@ -604,7 +611,7 @@ pub fn touch_special_thing(doom: &mut Doom, special_idx: usize, toucher_idx: usi
                 return;
             }
             doom.set_player_message(player_idx, "You got the BFG9000!  Oh, yes.");
-            // sound: phase 5 (sfx_wpnup)
+            sound = SfxId::Wpnup;
         }
         SpriteNum::Mgun => {
             let dropped = doom.level.mobjs[special_idx].flags & MF_DROPPED != 0;
@@ -612,28 +619,28 @@ pub fn touch_special_thing(doom: &mut Doom, special_idx: usize, toucher_idx: usi
                 return;
             }
             doom.set_player_message(player_idx, "You got the chaingun!");
-            // sound: phase 5 (sfx_wpnup)
+            sound = SfxId::Wpnup;
         }
         SpriteNum::Csaw => {
             if !give_weapon(doom, player_idx, WeaponType::Chainsaw, false) {
                 return;
             }
             doom.set_player_message(player_idx, "A chainsaw!  Find some meat!");
-            // sound: phase 5 (sfx_wpnup)
+            sound = SfxId::Wpnup;
         }
         SpriteNum::Laun => {
             if !give_weapon(doom, player_idx, WeaponType::Missile, false) {
                 return;
             }
             doom.set_player_message(player_idx, "You got the rocket launcher!");
-            // sound: phase 5 (sfx_wpnup)
+            sound = SfxId::Wpnup;
         }
         SpriteNum::Plas => {
             if !give_weapon(doom, player_idx, WeaponType::Plasma, false) {
                 return;
             }
             doom.set_player_message(player_idx, "You got the plasma gun!");
-            // sound: phase 5 (sfx_wpnup)
+            sound = SfxId::Wpnup;
         }
         SpriteNum::Shot => {
             let dropped = doom.level.mobjs[special_idx].flags & MF_DROPPED != 0;
@@ -641,7 +648,7 @@ pub fn touch_special_thing(doom: &mut Doom, special_idx: usize, toucher_idx: usi
                 return;
             }
             doom.set_player_message(player_idx, "You got the shotgun!");
-            // sound: phase 5 (sfx_wpnup)
+            sound = SfxId::Wpnup;
         }
         SpriteNum::Sgn2 => {
             let dropped = doom.level.mobjs[special_idx].flags & MF_DROPPED != 0;
@@ -649,7 +656,7 @@ pub fn touch_special_thing(doom: &mut Doom, special_idx: usize, toucher_idx: usi
                 return;
             }
             doom.set_player_message(player_idx, "You got the super shotgun!");
-            // sound: phase 5 (sfx_wpnup)
+            sound = SfxId::Wpnup;
         }
 
         _ => {
@@ -667,7 +674,9 @@ pub fn touch_special_thing(doom: &mut Doom, special_idx: usize, toucher_idx: usi
     // (see the header note); the removal below is what does it.
     remove_mobj(doom, special_idx);
     doom.game.players[player_idx].bonuscount += BONUSADD;
-    // sound: phase 5
+    if player_idx == doom.game.console_player {
+        doom.s_start_sound(None, sound);
+    }
 }
 
 //
@@ -732,7 +741,9 @@ pub fn kill_mobj(doom: &mut Doom, source: Option<usize>, target: usize) {
     }
     doom.level.mobjs[target].tics = tics;
 
-    // sound: phase 5 (deathsound)
+    // No sound here in vanilla: the deathsound is played
+    // by the A_Scream / A_XScream / A_PlayerScream state
+    // actions (p_enemy.rs).
 
     // In Chex Quest, monsters don't drop items.
     if doom.identity.version == GameVersion::ExeChex {

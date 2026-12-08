@@ -45,7 +45,8 @@
 //   the guest leaves it alone.
 // - P_FindNextHighestFloor: no 22-adjoining-sector crash
 //   emulation; heights are collected in a Vec.
-// - Sound calls are Phase 5: omitted (// sound: phase 5).
+// - Sound calls are Phase 5: wired in (door / plat / floor /
+//   ceiling / switch / teleport sounds, per the C sources).
 //
 // Cross-module API (p_enemy.rs call sites): the enemy code
 // calls `do_door(doom, tag, DoorType::...)` and
@@ -74,6 +75,7 @@ use crate::p_mobj::{spawn_mobj, MF_MISSILE};
 use crate::p_tick::{add_thinker, Thinker};
 use crate::r_data::{flat_num_for_name, texture_height, texture_num_for_name};
 use crate::r_defs::Anim;
+use crate::sounds::SfxId;
 use crate::tables::{fine_cosine, fine_sine};
 
 // Line flags (doomdata.h).
@@ -1088,7 +1090,32 @@ pub fn do_door(doom: &mut Doom, tag: i32, kind: DoorType) -> bool {
                     direction = 1;
                 }
             }
-            // sound: phase 5
+            // Spawn sounds (p_doors.c EV_DoDoor): blaze doors
+            // close with bdcls / open with bdopn, normal doors
+            // with dorcls / doropn; opening sounds only play
+            // when the top is not already the ceiling.
+            let spawn_sound = match kind {
+                DoorType::BlazeClose => Some(SfxId::Bdcls),
+                DoorType::Close | DoorType::Close30ThenOpen => Some(SfxId::Dorcls),
+                DoorType::BlazeRaise | DoorType::BlazeOpen => {
+                    if top != doom.level.sectors[sec].ceilingheight {
+                        Some(SfxId::Bdopn)
+                    } else {
+                        None
+                    }
+                }
+                DoorType::Normal | DoorType::Open => {
+                    if top != doom.level.sectors[sec].ceilingheight {
+                        Some(SfxId::Doropn)
+                    } else {
+                        None
+                    }
+                }
+                DoorType::RaiseIn5Mins => None,
+            };
+            if let Some(sfx) = spawn_sound {
+                doom.s_start_sound_sector(sec, sfx);
+            }
             spawn_door(doom, sec, kind, top, speed, direction);
         }
         secnum = find_sector_from_tag(doom, tag, secnum);
@@ -1107,21 +1134,21 @@ fn ev_do_locked_door(doom: &mut Doom, line_idx: usize, kind: DoorType, thing_idx
         99 | 133 => {
             if !player_has_card(doom, player_idx, CardType::BlueCard, CardType::BlueSkull) {
                 doom.set_player_message(player_idx, "You need a blue key to activate this object");
-                // sound: phase 5
+                doom.s_start_sound(None, SfxId::Oof);
                 return false;
             }
         }
         134 | 135 => {
             if !player_has_card(doom, player_idx, CardType::RedCard, CardType::RedSkull) {
                 doom.set_player_message(player_idx, "You need a red key to activate this object");
-                // sound: phase 5
+                doom.s_start_sound(None, SfxId::Oof);
                 return false;
             }
         }
         136 | 137 => {
             if !player_has_card(doom, player_idx, CardType::YellowCard, CardType::YellowSkull) {
                 doom.set_player_message(player_idx, "You need a yellow key to activate this object");
-                // sound: phase 5
+                doom.s_start_sound(None, SfxId::Oof);
                 return false;
             }
         }
@@ -1149,7 +1176,7 @@ fn ev_vertical_door(doom: &mut Doom, line_idx: usize, thing_idx: usize) {
                 Some(p) => {
                     if !player_has_card(doom, p, CardType::BlueCard, CardType::BlueSkull) {
                         doom.set_player_message(p, "You need a blue key to open this door");
-                        // sound: phase 5
+                        doom.s_start_sound(None, SfxId::Oof);
                         return;
                     }
                 }
@@ -1161,7 +1188,7 @@ fn ev_vertical_door(doom: &mut Doom, line_idx: usize, thing_idx: usize) {
                 Some(p) => {
                     if !player_has_card(doom, p, CardType::YellowCard, CardType::YellowSkull) {
                         doom.set_player_message(p, "You need a yellow key to open this door");
-                        // sound: phase 5
+                        doom.s_start_sound(None, SfxId::Oof);
                         return;
                     }
                 }
@@ -1173,7 +1200,7 @@ fn ev_vertical_door(doom: &mut Doom, line_idx: usize, thing_idx: usize) {
                 Some(p) => {
                     if !player_has_card(doom, p, CardType::RedCard, CardType::RedSkull) {
                         doom.set_player_message(p, "You need a red key to open this door");
-                        // sound: phase 5
+                        doom.s_start_sound(None, SfxId::Oof);
                         return;
                     }
                 }
@@ -1239,7 +1266,13 @@ fn ev_vertical_door(doom: &mut Doom, line_idx: usize, thing_idx: usize) {
         }
     }
 
-    // sound: phase 5
+    // For proper sound (p_doors.c EV_VerticalDoor): blazing
+    // doors play bdopn, everything else doropn.
+    let vdoor_sound = match special {
+        117 | 118 => SfxId::Bdopn,
+        _ => SfxId::Doropn,
+    };
+    doom.s_start_sound_sector(sec, vdoor_sound);
 
     // New door thinker.
     let mut kind = DoorType::Normal;
@@ -1760,7 +1793,7 @@ fn ev_do_plat(doom: &mut Doom, line_idx: usize, kind: PlatType, amount: i32) -> 
                     wait = 0;
                     status = PlatStatus::Up;
                     doom.level.sectors[sec].special = 0;
-                    // sound: phase 5
+                    doom.s_start_sound_sector(sec, SfxId::Stnmov);
                 }
                 PlatType::RaiseAndChange => {
                     speed = PLATSPEED / 2;
@@ -1773,7 +1806,7 @@ fn ev_do_plat(doom: &mut Doom, line_idx: usize, kind: PlatType, amount: i32) -> 
                     high = floorheight + amount * FRACUNIT;
                     wait = 0;
                     status = PlatStatus::Up;
-                    // sound: phase 5
+                    doom.s_start_sound_sector(sec, SfxId::Stnmov);
                 }
                 PlatType::DownWaitUpStay => {
                     speed = PLATSPEED * 4;
@@ -1784,7 +1817,7 @@ fn ev_do_plat(doom: &mut Doom, line_idx: usize, kind: PlatType, amount: i32) -> 
                     high = floorheight;
                     wait = TICRATE * PLATWAIT;
                     status = PlatStatus::Down;
-                    // sound: phase 5
+                    doom.s_start_sound_sector(sec, SfxId::Pstart);
                 }
                 PlatType::BlazeDwus => {
                     speed = PLATSPEED * 8;
@@ -1795,7 +1828,7 @@ fn ev_do_plat(doom: &mut Doom, line_idx: usize, kind: PlatType, amount: i32) -> 
                     high = floorheight;
                     wait = TICRATE * PLATWAIT;
                     status = PlatStatus::Down;
-                    // sound: phase 5
+                    doom.s_start_sound_sector(sec, SfxId::Pstart);
                 }
                 PlatType::PerpetualRaise => {
                     speed = PLATSPEED;
@@ -1813,7 +1846,7 @@ fn ev_do_plat(doom: &mut Doom, line_idx: usize, kind: PlatType, amount: i32) -> 
                     } else {
                         status = PlatStatus::Down;
                     }
-                    // sound: phase 5
+                    doom.s_start_sound_sector(sec, SfxId::Pstart);
                 }
             }
             let tag = doom.level.lines[line_idx].tag;
@@ -1937,17 +1970,17 @@ fn ev_teleport(doom: &mut Doom, line_idx: usize, side: i32, thing_idx: usize) ->
                         + doom.game.players[p].viewheight;
                 }
                 // Spawn teleport fog at source and destination.
-                // sound: phase 5
-                spawn_mobj(doom, oldx, oldy, oldz, MobjType::Tfog);
+                let fog = spawn_mobj(doom, oldx, oldy, oldz, MobjType::Tfog);
+                doom.s_start_sound(Some(fog), SfxId::Telept);
                 let destz = doom.level.mobjs[thing_idx].z;
-                spawn_mobj(
+                let fog2 = spawn_mobj(
                     doom,
                     mx + 20 * fine_cosine(mangle),
                     my + 20 * fine_sine(mangle),
                     destz,
                     MobjType::Tfog,
                 );
-                // sound: phase 5
+                doom.s_start_sound(Some(fog2), SfxId::Telept);
                 // Don't move for a bit.
                 if player_idx.is_some() {
                     doom.level.mobjs[thing_idx].reactiontime = 18;
@@ -2975,20 +3008,30 @@ pub fn change_switch_texture(doom: &mut Doom, line_idx: usize, use_again: bool) 
     // The C loop checks, per switch-list entry in order, the top
     // texture, then the middle, then the bottom, and swaps the
     // first match to its pair (entry i^1).
+    // EXIT SWITCH? (p_switch.c P_ChangeSwitchTexture)
+    let switch_sound = if doom.level.lines[line_idx].special == 11 {
+        SfxId::Swtchx
+    } else {
+        SfxId::Swtchn
+    };
+    let switch_sector = doom.level.sides[side].sector;
     let mut i: usize = 0;
     while i < SWITCH_NAMES.len() {
         if SWITCH_NAMES[i] == tex_top {
+            doom.s_start_sound_sector(switch_sector, switch_sound);
             doom.level.sides[side].toptexture = SWITCH_NAMES[i ^ 1];
-            // sound: phase 5; P_StartButton(line, top, ...) when
-            // use_again — no button storage yet (see header).
+            // P_StartButton(line, top, ...) when use_again —
+            // no button storage yet (see header).
             return;
         } else if SWITCH_NAMES[i] == tex_mid {
+            doom.s_start_sound_sector(switch_sector, switch_sound);
             doom.level.sides[side].midtexture = SWITCH_NAMES[i ^ 1];
-            // sound: phase 5; P_StartButton(line, middle, ...).
+            // P_StartButton(line, middle, ...).
             return;
         } else if SWITCH_NAMES[i] == tex_bot {
+            doom.s_start_sound_sector(switch_sector, switch_sound);
             doom.level.sides[side].bottomtexture = SWITCH_NAMES[i ^ 1];
-            // sound: phase 5; P_StartButton(line, bottom, ...).
+            // P_StartButton(line, bottom, ...).
             return;
         }
         i = i + 1;
@@ -3010,13 +3053,17 @@ pub fn think_door(doom: &mut Doom, mut door: Door) -> Option<Door> {
             door.topcountdown -= 1;
             if door.topcountdown == 0 {
                 match door.kind {
-                    DoorType::BlazeRaise | DoorType::Normal => {
+                    DoorType::BlazeRaise => {
                         door.direction = -1;
-                        // sound: phase 5
+                        doom.s_start_sound_sector(door.sector, SfxId::Bdcls);
+                    }
+                    DoorType::Normal => {
+                        door.direction = -1;
+                        doom.s_start_sound_sector(door.sector, SfxId::Dorcls);
                     }
                     DoorType::Close30ThenOpen => {
                         door.direction = 1;
-                        // sound: phase 5
+                        doom.s_start_sound_sector(door.sector, SfxId::Doropn);
                     }
                     _ => {}
                 }
@@ -3030,7 +3077,7 @@ pub fn think_door(doom: &mut Doom, mut door: Door) -> Option<Door> {
                     DoorType::RaiseIn5Mins => {
                         door.direction = 1;
                         door.kind = DoorType::Normal;
-                        // sound: phase 5
+                        doom.s_start_sound_sector(door.sector, SfxId::Doropn);
                     }
                     _ => {}
                 }
@@ -3042,9 +3089,13 @@ pub fn think_door(doom: &mut Doom, mut door: Door) -> Option<Door> {
             let res = move_plane(doom, door.sector, door.speed, dest, false, 1, door.direction);
             if res == MoveResult::PastDest {
                 match door.kind {
-                    DoorType::BlazeRaise | DoorType::BlazeClose | DoorType::Normal | DoorType::Close => {
+                    DoorType::BlazeRaise | DoorType::BlazeClose => {
                         clear_specialdata(doom, door.sector);
-                        // sound: phase 5
+                        doom.s_start_sound_sector(door.sector, SfxId::Bdcls);
+                        return None;
+                    }
+                    DoorType::Normal | DoorType::Close => {
+                        clear_specialdata(doom, door.sector);
                         return None;
                     }
                     DoorType::Close30ThenOpen => {
@@ -3060,7 +3111,7 @@ pub fn think_door(doom: &mut Doom, mut door: Door) -> Option<Door> {
                     }
                     _ => {
                         door.direction = 1;
-                        // sound: phase 5
+                        doom.s_start_sound_sector(door.sector, SfxId::Doropn);
                     }
                 }
             }
@@ -3098,7 +3149,9 @@ pub fn think_floor(doom: &mut Doom, floor: Floor) -> Option<Floor> {
         0,
         floor.direction,
     );
-    // sound: phase 5 (stnmov every 8 tics while moving)
+    if doom.level.leveltime & 7 == 0 {
+        doom.s_start_sound_sector(floor.sector, SfxId::Stnmov);
+    }
     if res == MoveResult::PastDest {
         let sector = floor.sector;
         clear_specialdata(doom, sector);
@@ -3113,7 +3166,7 @@ pub fn think_floor(doom: &mut Doom, floor: Floor) -> Option<Floor> {
                 doom.level.sectors[sector].floorpic = floor.texture;
             }
         }
-        // sound: phase 5 (pstop)
+        doom.s_start_sound_sector(sector, SfxId::Pstop);
         return None;
     }
     Some(floor)
@@ -3128,7 +3181,11 @@ pub fn think_ceiling(doom: &mut Doom, mut ceiling: Ceiling) -> Option<Ceiling> {
         1 => {
             // UP
             let res = move_plane(doom, ceiling.sector, ceiling.speed, ceiling.topheight, false, 1, 1);
-            // sound: phase 5 (stnmov every 8 tics, except silent)
+            if doom.level.leveltime & 7 == 0
+                && ceiling.kind != CeilingType::SilentCrushAndRaise
+            {
+                doom.s_start_sound_sector(ceiling.sector, SfxId::Stnmov);
+            }
             if res == MoveResult::PastDest {
                 match ceiling.kind {
                     CeilingType::RaiseToHighest => {
@@ -3138,7 +3195,9 @@ pub fn think_ceiling(doom: &mut Doom, mut ceiling: Ceiling) -> Option<Ceiling> {
                     CeilingType::SilentCrushAndRaise
                     | CeilingType::FastCrushAndRaise
                     | CeilingType::CrushAndRaise => {
-                        // sound: phase 5 (pstop for silent)
+                        if ceiling.kind == CeilingType::SilentCrushAndRaise {
+                            doom.s_start_sound_sector(ceiling.sector, SfxId::Pstop);
+                        }
                         ceiling.direction = -1;
                     }
                     _ => {}
@@ -3156,11 +3215,17 @@ pub fn think_ceiling(doom: &mut Doom, mut ceiling: Ceiling) -> Option<Ceiling> {
                 1,
                 -1,
             );
-            // sound: phase 5 (stnmov every 8 tics, except silent)
+            if doom.level.leveltime & 7 == 0
+                && ceiling.kind != CeilingType::SilentCrushAndRaise
+            {
+                doom.s_start_sound_sector(ceiling.sector, SfxId::Stnmov);
+            }
             if res == MoveResult::PastDest {
                 match ceiling.kind {
                     CeilingType::SilentCrushAndRaise | CeilingType::CrushAndRaise => {
-                        // sound: phase 5 (pstop for silent)
+                        if ceiling.kind == CeilingType::SilentCrushAndRaise {
+                            doom.s_start_sound_sector(ceiling.sector, SfxId::Pstop);
+                        }
                         ceiling.speed = CEILSPEED;
                         ceiling.direction = 1;
                     }
@@ -3194,15 +3259,20 @@ pub fn think_plat(doom: &mut Doom, mut plat: Plat) -> Option<Plat> {
     match plat.status {
         PlatStatus::Up => {
             let res = move_plane(doom, plat.sector, plat.speed, plat.high, plat.crush, 0, 1);
-            // sound: phase 5 (stnmov every 8 tics for change plats)
+            if doom.level.leveltime & 7 == 0
+                && (plat.kind == PlatType::RaiseAndChange
+                    || plat.kind == PlatType::RaiseToNearestAndChange)
+            {
+                doom.s_start_sound_sector(plat.sector, SfxId::Stnmov);
+            }
             if res == MoveResult::Crushed && !plat.crush {
                 plat.count = plat.wait;
                 plat.status = PlatStatus::Down;
-                // sound: phase 5 (pstart)
+                doom.s_start_sound_sector(plat.sector, SfxId::Pstart);
             } else if res == MoveResult::PastDest {
                 plat.count = plat.wait;
                 plat.status = PlatStatus::Waiting;
-                // sound: phase 5 (pstop)
+                doom.s_start_sound_sector(plat.sector, SfxId::Pstop);
                 match plat.kind {
                     PlatType::BlazeDwus
                     | PlatType::DownWaitUpStay
@@ -3220,7 +3290,7 @@ pub fn think_plat(doom: &mut Doom, mut plat: Plat) -> Option<Plat> {
             if res == MoveResult::PastDest {
                 plat.count = plat.wait;
                 plat.status = PlatStatus::Waiting;
-                // sound: phase 5 (pstop)
+                doom.s_start_sound_sector(plat.sector, SfxId::Pstop);
             }
         }
         PlatStatus::Waiting => {
@@ -3231,7 +3301,7 @@ pub fn think_plat(doom: &mut Doom, mut plat: Plat) -> Option<Plat> {
                 } else {
                     plat.status = PlatStatus::Down;
                 }
-                // sound: phase 5 (pstart)
+                doom.s_start_sound_sector(plat.sector, SfxId::Pstart);
             }
         }
         PlatStatus::InStasis => {}

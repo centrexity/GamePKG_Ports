@@ -47,6 +47,7 @@ use crate::p_mobj::{
     MF_SKULLFLY, MF_SOLID, MF_SPECIAL, MF_TELEPORT,
 };
 use crate::p_sight::check_sight;
+use crate::sounds::SfxId;
 use crate::tables::{
     Angle, ANG180, ANGLETOFINESHIFT, FINECOSINE, FINESINE, TANTOANGLE, slope_div,
 };
@@ -778,8 +779,8 @@ pub fn use_lines(doom: &mut Doom, player_idx: usize) {
         if special == 0 {
             line_opening(doom, li);
             if doom.level.openrange <= 0 {
-                // sound: phase 5 (S_StartSound noway omitted)
-                // Can't use through a wall.
+                // Can't use through a wall (p_map.c P_UseLines).
+                doom.s_start_sound(Some(mo_idx), SfxId::Noway);
                 return;
             }
             i = i + 1;

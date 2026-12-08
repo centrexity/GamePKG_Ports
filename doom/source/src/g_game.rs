@@ -858,6 +858,9 @@ impl Doom {
         let map = self.game.map;
         let skill = self.game.skill;
         crate::p_setup::setup_level(self, episode, map, 0, skill);
+        // Level music (g_game.c G_DoLoadLevel / s_sound.c
+        // S_Start): D_E1M1 for episode 1 map 1, etc.
+        self.s_start_level_music();
         let cp = self.game.console_player;
         self.game.display_player = cp;
         self.video.clear(0);

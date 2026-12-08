@@ -53,6 +53,11 @@ pub mod r_segs;
 pub mod r_plane;
 pub mod r_things;
 pub mod r_sky;
+pub mod sounds;
+pub mod opl_tables;
+pub mod opl;
+pub mod s_mus;
+pub mod s_sound;
 
 use video::{SCREEN_H, SCREEN_SIZE, SCREEN_W};
 

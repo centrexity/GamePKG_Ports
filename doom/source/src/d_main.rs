@@ -11,6 +11,7 @@
 
 use crate::doom::Doom;
 use crate::g_game::{GameAction, GameState};
+use crate::sounds::MusicId;
 use crate::r_draw::fill_back_screen;
 use crate::r_main::render_player_view;
 use crate::v_video;
@@ -67,7 +68,8 @@ impl Doom {
                 }
                 self.game.state = GameState::DemoScreen;
                 self.set_pagename("TITLEPIC");
-                // S_StartMusic(mus_intro) is phase 5.
+                // Title music (d_main.c D_AdvanceDemo).
+                self.s_start_music(MusicId::Intro);
             }
             1 => self.defer_play_demo("demo1"),
             2 => {

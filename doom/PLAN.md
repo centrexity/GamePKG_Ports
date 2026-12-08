@@ -358,6 +358,76 @@ are the `GameState` cell and `const` tables.
   ported, not copied). Saves through `save_read`/`save_write`.
   `f_finale`, `f_wipe`, `wi_stuff`, `st_stuff`, `am_map`,
   `m_cheat`, `m_config`, `m_controls`, ENDOOM.
+  - **Phase 5 part A — sound + music (done 2026-12-08).**
+    New: `sounds.rs` (109 SFX / 68 music ids, vanilla
+    priorities, links, quit sounds), `opl_tables.rs`
+    (frequency curve 668, volume map 128, voice operators),
+    `opl.rs` (OPL2 operator/channel synth, original Rust),
+    `s_mus.rs` (GENMIDI parse, MUS parse with mus2mid
+    channel allocation, 9-voice sequencer), `s_sound.rs`
+    (8-channel SFX, DS lump loading, vanilla distance /
+    separation / steal rules, SFX+music mix to stereo
+    48 kHz PCM16, submit in <=800-frame chunks via
+    `gamepkg::audio_submit_stereo`, `sound_tick` from
+    `Doom::tick`). Wired into every `// sound: phase 5`
+    site: p_enemy (seesound random pick, attacks, pains,
+    screams, boss, vile, fire), p_mobj (teleport fogs,
+    missile seesounds, explode deathsound, hard-landing
+    oof, stop on removal), p_inter (pickup `sound`
+    variable: itemup/getpow/wpnup, console player only),
+    p_pspr (all weapon sounds), p_spec (doors, plats,
+    floors, ceilings, switches, teleports), p_map (noway),
+    g_game (level music on load), d_main (title music),
+    m_menu (volume routines apply sfx/music volume x8,
+    responder + F-key + message + quit sounds).
+    Dev harness: `--audio <path>` writes a 48 kHz stereo
+    s16 WAV of the submitted PCM plus a summary (frames,
+    peak, RMS, non-silent, submits, per-SFX counts, music
+    state); the shim records submits in a dev-only capture
+    buffer. `cargo test --release` 226 passed (was 211),
+    hostcheck 0 errors, `check_catalog.py` passes,
+    0 derives, no unsafe, no banned std in guest code.
+    Baselines unmoved: title `d42d8d33`; DEMO1 `3b0b7062`,
+    DEMO2 `592f58b9`, DEMO3 `99b91d43`; scripted play
+    `04a96cb2` (long script, end leveltime 742).
+    Audio evidence (logs in staging, `doom-phase5-sound-*`):
+    long scripted play 1,017,600 frames, peak 29020,
+    RMS 3232.7, 979,510 non-silent, 27 SFX (pistol 19,
+    doropn 1, dorcls 1, popain 2, itemup 1, posit1/2,
+    podth2), music e1m1 388 notes; idle E1M1 700 tics
+    960,000 frames, peak 12439, RMS 2173.1, 900,142
+    non-silent, 355 notes, 2 stolen; DEMO1 192 SFX
+    (pistol 23, shotgn 12, firsht/firxpl 22, doropn 2,
+    pldeth 1, podth1/3, posact 14, bgact 20), music e1m5;
+    menu ESC,DOWN,DOWN,ENTER gives swtchn 1, pstop 2,
+    pistol 1, music intro (D_INTROA lump). Mix saturates
+    (clamps, no wraparound): 53/4,693,028 samples at
+    full scale in the loudest demo run (0.0011%), 0 in
+    idle. Sound never touches the sim RNG: random picks
+    (posit, bgsit, podth, bgdth) use a sound-local LCG.
+    Fidelity notes: OPL is an original reimplementation,
+    not cycle-accurate Nuked OPL3 — envelope is a
+    per-sample rate model, KSR/KSL/tremolo/vibrato are
+    stored but do not modulate output, rhythm mode is
+    ignored (percussion plays as melodic voices, as the
+    reference does in OPL2 mode), output mono duplicated
+    to stereo, pan stored but not applied (reference
+    applies pan only in OPL3 mode). Pitch is exact: the
+    driver maps MIDI note 69 to 880 Hz (one octave above
+    the MIDI name — verified against music_opl.c
+    FrequencyForVoice and opl_synth.c phase math: the
+    sine table uses the low 10 bits of phase, so one
+    cycle is 2^19 phase units). Fixes made during the
+    pass: OPL operator array 22 (not 21 — operator 21
+    is a valid carrier index); MUS press-key byte masks
+    off the velocity bit; sector sound origins use the
+    vertex bbox centre in map coordinates (the stored
+    blockbox is in block units — using it silenced every
+    sector sound by distance; regression test
+    `sector_sound_is_audible_at_the_sector`).
+    Remaining Phase 5: saves (`save_read`/`save_write`),
+    `f_finale`, `f_wipe`, `wi_stuff`, `st_stuff`, `am_map`,
+    `m_cheat`, `m_config`, `m_controls`, ENDOOM, STBAR.
 - **Phase 6 — finish.** Full playthrough check (E1M1–E1M9
   completable via demo/scripted input), determinism (demo hash
   twice byte-identical), frame times vs the 10 ms standard,

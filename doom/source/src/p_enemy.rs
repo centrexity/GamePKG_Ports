@@ -5,9 +5,9 @@
 // contract (doom-phase3-contract.md) is the interface spec and
 // wins where it disagrees with the C source.
 //
-// Sound calls are Phase 5: every S_StartSound site is omitted
-// with a `// sound: phase 5` comment; the logic (damage, state
-// changes, spawning) stays.
+// Sound calls are Phase 5: wired in (see the s_start_sound
+// call sites). Random sound picks use the sound-local RNG,
+// never the sim RNG, so demo playback is unaffected.
 //
 // Borrow rule: mobjs are addressed by index only. Every helper
 // below copies the fields it needs into locals before calling
@@ -54,6 +54,7 @@ use crate::fixed::{fixed_mul, Fixed, FRACUNIT};
 use crate::g_game::GameAction;
 use crate::info::{MobjInfo, MobjType, StateNum, MOBJINFO};
 use crate::p_mapdata::MAPBLOCKSHIFT;
+use crate::sounds::SfxId;
 use crate::tables::{
     fine_cosine, fine_sine, Angle, ANG90, ANG180, ANG270,
 };
@@ -536,10 +537,32 @@ pub fn a_look(doom: &mut Doom, idx: usize) {
     if !seen && !look_for_players(doom, idx, false) {
         return;
     }
-    // Go into chase state.
-    // sound: phase 5 (seesound, with the posit/bgsit random
-    // pick and the full-volume spider/cyborg case).
-    let seestate = info_of(doom, idx).seestate;
+    // Go into chase state. The seesound: troopers pick one
+    // of posit1/2/3, imps one of bgsit1/2 (the pick uses the
+    // sound-local RNG, never the sim RNG), and the spider /
+    // cyborg play at full volume (p_enemy.c A_Look).
+    let info = info_of(doom, idx);
+    if info.seesound != 0 {
+        let mut sound = SfxId::from_raw(info.seesound);
+        if info.seesound == SfxId::Posit1.as_usize() as i32 {
+            sound = SfxId::from_usize(
+                SfxId::Posit1.as_usize() + (doom.sound.next_sound_random() % 3) as usize,
+            );
+        } else if info.seesound == SfxId::Bgsit1.as_usize() as i32
+            || info.seesound == SfxId::Bgsit2.as_usize() as i32
+        {
+            sound = SfxId::from_usize(
+                SfxId::Bgsit1.as_usize() + (doom.sound.next_sound_random() % 2) as usize,
+            );
+        }
+        let mtype = doom.level.mobjs[idx].mobj_type;
+        if mtype == MobjType::Spider || mtype == MobjType::Cyborg {
+            doom.s_start_sound(None, sound);
+        } else {
+            doom.s_start_sound(Some(idx), sound);
+        }
+    }
+    let seestate = info.seestate;
     crate::p_mobj::set_mobj_state(doom, idx, seestate);
 }
 
@@ -602,7 +625,9 @@ pub fn a_chase(doom: &mut Doom, idx: usize) {
     // Check for a melee attack.
     let info = info_of(doom, idx);
     if info.meleestate != StateNum::Null && check_melee_range(doom, idx) {
-        // sound: phase 5 (attacksound)
+        if info.attacksound != 0 {
+            doom.s_start_sound(Some(idx), SfxId::from_raw(info.attacksound));
+        }
         let meleestate = info.meleestate;
         crate::p_mobj::set_mobj_state(doom, idx, meleestate);
         return;
@@ -642,7 +667,7 @@ pub fn a_chase(doom: &mut Doom, idx: usize) {
     }
     // Make an active sound.
     if info.activesound != 0 && doom.random.next_p() < 3 {
-        // sound: phase 5 (activesound)
+        doom.s_start_sound(Some(idx), SfxId::from_raw(info.activesound));
     }
 }
 
@@ -657,7 +682,7 @@ pub fn a_pos_attack(doom: &mut Doom, idx: usize) {
     face_target(doom, idx);
     let angle = doom.level.mobjs[idx].angle;
     let slope = crate::p_map::aim_line_attack(doom, idx, angle, MISSILERANGE);
-    // sound: phase 5 (sfx_pistol)
+    doom.s_start_sound(Some(idx), SfxId::Pistol);
     let spread = ((doom.random.next_p() as i32) - (doom.random.next_p() as i32)) << 20;
     let angle = angle.wrapping_add(spread as u32);
     let damage = ((doom.random.next_p() as i32 % 5) + 1) * 3;
@@ -668,7 +693,7 @@ pub fn a_spos_attack(doom: &mut Doom, idx: usize) {
     if doom.level.mobjs[idx].target.is_none() {
         return;
     }
-    // sound: phase 5 (sfx_shotgn)
+    doom.s_start_sound(Some(idx), SfxId::Shotgn);
     face_target(doom, idx);
     let bangle = doom.level.mobjs[idx].angle;
     let slope = crate::p_map::aim_line_attack(doom, idx, bangle, MISSILERANGE);
@@ -686,7 +711,7 @@ pub fn a_cpos_attack(doom: &mut Doom, idx: usize) {
     if doom.level.mobjs[idx].target.is_none() {
         return;
     }
-    // sound: phase 5 (sfx_shotgn)
+    doom.s_start_sound(Some(idx), SfxId::Shotgn);
     face_target(doom, idx);
     let bangle = doom.level.mobjs[idx].angle;
     let slope = crate::p_map::aim_line_attack(doom, idx, bangle, MISSILERANGE);
@@ -740,7 +765,7 @@ pub fn a_troop_attack(doom: &mut Doom, idx: usize) {
     }
     face_target(doom, idx);
     if check_melee_range(doom, idx) {
-        // sound: phase 5 (sfx_claw)
+        doom.s_start_sound(Some(idx), SfxId::Claw);
         let damage = ((doom.random.next_p() as i32 % 8) + 1) * 3;
         damage_target(doom, idx, damage);
         return;
@@ -781,7 +806,7 @@ pub fn a_bruis_attack(doom: &mut Doom, idx: usize) {
         return;
     }
     if check_melee_range(doom, idx) {
-        // sound: phase 5 (sfx_claw)
+        doom.s_start_sound(Some(idx), SfxId::Claw);
         let damage = ((doom.random.next_p() as i32 % 8) + 1) * 10;
         damage_target(doom, idx, damage);
         return;
@@ -832,7 +857,7 @@ pub fn a_skel_whoosh(doom: &mut Doom, idx: usize) {
         return;
     }
     face_target(doom, idx);
-    // sound: phase 5 (sfx_skeswg)
+    doom.s_start_sound(Some(idx), SfxId::Skeswg);
 }
 
 pub fn a_skel_fist(doom: &mut Doom, idx: usize) {
@@ -842,31 +867,65 @@ pub fn a_skel_fist(doom: &mut Doom, idx: usize) {
     face_target(doom, idx);
     if check_melee_range(doom, idx) {
         let damage = ((doom.random.next_p() as i32 % 10) + 1) * 6;
-        // sound: phase 5 (sfx_skepch)
+        doom.s_start_sound(Some(idx), SfxId::Skepch);
         damage_target(doom, idx, damage);
     }
 }
 
 pub fn a_pain(doom: &mut Doom, idx: usize) {
     if info_of(doom, idx).painsound != 0 {
-        // sound: phase 5 (painsound)
+        doom.s_start_sound(Some(idx), SfxId::from_raw(info_of(doom, idx).painsound));
     }
 }
 
-pub fn a_scream(_doom: &mut Doom, _idx: usize) {
+pub fn a_scream(doom: &mut Doom, idx: usize) {
     // The death sound is picked from the mobjinfo deathsound
     // (podth/bgdth random pick, full volume for spider /
-    // cyborg). sound: phase 5.
+    // cyborg). The pick uses the sound-local RNG, never the
+    // sim RNG (p_enemy.c A_Scream).
+    let info = info_of(doom, idx);
+    let deathsound = info.deathsound;
+    if deathsound == 0 {
+        return;
+    }
+    let mut sound = SfxId::from_raw(deathsound);
+    if deathsound == SfxId::Podth1.as_usize() as i32
+        || deathsound == SfxId::Podth2.as_usize() as i32
+        || deathsound == SfxId::Podth3.as_usize() as i32
+    {
+        sound = SfxId::from_usize(
+            SfxId::Podth1.as_usize() + (doom.sound.next_sound_random() % 3) as usize,
+        );
+    } else if deathsound == SfxId::Bgdth1.as_usize() as i32
+        || deathsound == SfxId::Bgdth2.as_usize() as i32
+    {
+        sound = SfxId::from_usize(
+            SfxId::Bgdth1.as_usize() + (doom.sound.next_sound_random() % 2) as usize,
+        );
+    }
+    let mtype = doom.level.mobjs[idx].mobj_type;
+    if mtype == MobjType::Spider || mtype == MobjType::Cyborg {
+        doom.s_start_sound(None, sound);
+    } else {
+        doom.s_start_sound(Some(idx), sound);
+    }
 }
 
-pub fn a_xscream(_doom: &mut Doom, _idx: usize) {
-    // sound: phase 5 (sfx_slop)
+pub fn a_xscream(doom: &mut Doom, idx: usize) {
+    doom.s_start_sound(Some(idx), SfxId::Slop);
 }
 
-pub fn a_player_scream(_doom: &mut Doom, _idx: usize) {
+pub fn a_player_scream(doom: &mut Doom, idx: usize) {
     // Default death sound is sfx_pldeth; commercial games use
-    // sfx_pdiehi when the player dies below -50 health without
-    // gibbing. sound: phase 5.
+    // sfx_pdiehi when the player dies below -50 health
+    // (p_enemy.c A_PlayerScream).
+    let health = doom.level.mobjs[idx].health;
+    let sound = if doom.identity.mode == GameMode::Commercial && health < -50 {
+        SfxId::Pdiehi
+    } else {
+        SfxId::Pldeth
+    };
+    doom.s_start_sound(Some(idx), sound);
 }
 
 pub fn a_fall(doom: &mut Doom, idx: usize) {
@@ -993,17 +1052,17 @@ pub fn a_boss_death(doom: &mut Doom, idx: usize) {
 }
 
 pub fn a_hoof(doom: &mut Doom, idx: usize) {
-    // sound: phase 5 (sfx_hoof)
+    doom.s_start_sound(Some(idx), SfxId::Hoof);
     a_chase(doom, idx);
 }
 
 pub fn a_metal(doom: &mut Doom, idx: usize) {
-    // sound: phase 5 (sfx_metal)
+    doom.s_start_sound(Some(idx), SfxId::Metal);
     a_chase(doom, idx);
 }
 
 pub fn a_baby_metal(doom: &mut Doom, idx: usize) {
-    // sound: phase 5 (sfx_bspwlk)
+    doom.s_start_sound(Some(idx), SfxId::Bspwlk);
     a_chase(doom, idx);
 }
 
@@ -1016,11 +1075,11 @@ pub fn a_brain_awake(doom: &mut Doom, idx: usize) {
     // easy toggle (kept in its movecount) here.
     doom.level.mobjs[idx].lastlook = 0;
     doom.level.mobjs[idx].movecount = 0;
-    // sound: phase 5 (sfx_bossit, full volume)
+    doom.s_start_sound(None, SfxId::Bossit);
 }
 
-pub fn a_brain_pain(_doom: &mut Doom, _idx: usize) {
-    // sound: phase 5 (sfx_bospn, full volume)
+pub fn a_brain_pain(doom: &mut Doom, _idx: usize) {
+    doom.s_start_sound(None, SfxId::Bospn);
 }
 
 pub fn a_brain_scream(doom: &mut Doom, idx: usize) {
@@ -1039,7 +1098,7 @@ pub fn a_brain_scream(doom: &mut Doom, idx: usize) {
         doom.level.mobjs[th].tics = tics;
         x += FRACUNIT * 8;
     }
-    // sound: phase 5 (sfx_bosdth, full volume)
+    doom.s_start_sound(None, SfxId::Bosdth);
 }
 
 pub fn a_brain_explode(doom: &mut Doom, idx: usize) {
@@ -1112,11 +1171,11 @@ pub fn a_brain_spit(doom: &mut Doom, idx: usize) {
     } else {
         doom.level.mobjs[newmobj].reactiontime = 0;
     }
-    // sound: phase 5 (sfx_bospit, full volume)
+    doom.s_start_sound(None, SfxId::Bospit);
 }
 
 pub fn a_spawn_sound(doom: &mut Doom, idx: usize) {
-    // sound: phase 5 (sfx_boscub, travelling cube sound)
+    doom.s_start_sound(Some(idx), SfxId::Boscub);
     a_spawn_fly(doom, idx);
 }
 
@@ -1140,7 +1199,7 @@ pub fn a_spawn_fly(doom: &mut Doom, idx: usize) {
     );
     // First spawn teleport fog.
     let fog = crate::p_mobj::spawn_mobj(doom, tx, ty, tz, MobjType::Spawnfire);
-    // sound: phase 5 (sfx_telept, on the fog)
+    doom.s_start_sound(Some(fog), SfxId::Telept);
     let _ = fog;
     // Randomly select a monster to spawn, with decreasing
     // likelihood.
@@ -1209,12 +1268,12 @@ pub fn a_fire(doom: &mut Doom, idx: usize) {
 }
 
 pub fn a_fire_crackle(doom: &mut Doom, idx: usize) {
-    // sound: phase 5 (sfx_flame)
+    doom.s_start_sound(Some(idx), SfxId::Flame);
     a_fire(doom, idx);
 }
 
 pub fn a_start_fire(doom: &mut Doom, idx: usize) {
-    // sound: phase 5 (sfx_flamst)
+    doom.s_start_sound(Some(idx), SfxId::Flamst);
     a_fire(doom, idx);
 }
 
@@ -1361,7 +1420,7 @@ pub fn a_vile_chase(doom: &mut Doom, idx: usize) {
                             face_target(doom, idx);
                             doom.level.mobjs[idx].target = temp;
                             crate::p_mobj::set_mobj_state(doom, idx, StateNum::VileHeal1);
-                            // sound: phase 5 (sfx_slop, on the corpse)
+                            doom.s_start_sound(Some(thing), SfxId::Slop);
                             let info = info_of(doom, thing);
                             crate::p_mobj::set_mobj_state(doom, thing, info.raisestate);
                             doom.level.mobjs[thing].height <<= 2;
@@ -1381,8 +1440,8 @@ pub fn a_vile_chase(doom: &mut Doom, idx: usize) {
     a_chase(doom, idx);
 }
 
-pub fn a_vile_start(_doom: &mut Doom, _idx: usize) {
-    // sound: phase 5 (sfx_vilatk)
+pub fn a_vile_start(doom: &mut Doom, idx: usize) {
+    doom.s_start_sound(Some(idx), SfxId::Vilatk);
 }
 
 pub fn a_vile_target(doom: &mut Doom, idx: usize) {
@@ -1410,7 +1469,7 @@ pub fn a_vile_attack(doom: &mut Doom, idx: usize) {
     if !crate::p_sight::check_sight(doom, idx, target) {
         return;
     }
-    // sound: phase 5 (sfx_barexp)
+    doom.s_start_sound(Some(idx), SfxId::Barexp);
     crate::p_inter::damage_mobj(doom, target, Some(idx), Some(idx), 20);
     let mass = info_of(doom, target).mass;
     doom.level.mobjs[target].momz = 1000 * FRACUNIT / mass;
@@ -1428,7 +1487,7 @@ pub fn a_vile_attack(doom: &mut Doom, idx: usize) {
 
 pub fn a_fat_raise(doom: &mut Doom, idx: usize) {
     face_target(doom, idx);
-    // sound: phase 5 (sfx_manatk)
+    doom.s_start_sound(Some(idx), SfxId::Manatk);
 }
 
 pub fn a_fat_attack1(doom: &mut Doom, idx: usize) {
@@ -1511,7 +1570,9 @@ pub fn a_skull_attack(doom: &mut Doom, idx: usize) {
         None => return,
     };
     doom.level.mobjs[idx].flags |= crate::p_mobj::MF_SKULLFLY;
-    // sound: phase 5 (attacksound)
+    if info_of(doom, idx).attacksound != 0 {
+        doom.s_start_sound(Some(idx), SfxId::from_raw(info_of(doom, idx).attacksound));
+    }
     face_target(doom, idx);
     let an = doom.level.mobjs[idx].angle;
     doom.level.mobjs[idx].momx = fixed_mul(SKULLSPEED, fine_cosine(an));
