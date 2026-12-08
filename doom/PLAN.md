@@ -496,6 +496,44 @@ are the `GameState` cell and `const` tables.
   twice byte-identical), frame times vs the 10 ms standard,
   optimisation. Out of scope: multiplayer / netgame (`d_net`),
   extra WAD/mod loading, DeHackEd.
+  - **Frame-time measurement (done 2026-12-08, branch
+    `doom-phase6-frametimes`).** `doom-dev --frametimes
+    <scenario>` (main.rs only — the guest library is
+    untouched) times every `doom.tick()` in wall-clock
+    microseconds, one line per tic plus a summary (count,
+    mean, p50/p95/p99, worst frame with tic + leveltime,
+    count over 10 ms). Scenarios: title (170 tics), demo1/2/3
+    (full playback), attract (5000 tics), play (pinned E1M1
+    script), idle-e1m1 / idle-e1m5 (700 tics, skill 3 Hard),
+    heavy (idle E3M5, 1400 tics, skill 3). Logs in staging,
+    `doom-phase6-ft-*`.
+    Results (2 runs each; demo1/2/3, attract, heavy a 3rd):
+    steady state is far under budget everywhere — means
+    0.39–0.82 ms, p50 0.38–0.72 ms, p95 0.47–1.27 ms, p99
+    0.59–2.63 ms; worst steady frame 6.6 ms (heavy run 3,
+    tic 952). Title/play/idle: 0 frames over 10 ms in every
+    run. Demo/attract/heavy runs show isolated over-budget
+    spikes (12–55 ms: demo1 4/0/0, demo2 4/3/0, demo3 2/1/6,
+    attract 10/1/0, heavy 0/2/0) — but zero repeating
+    (scenario, tic) keys across runs, and the spike tics'
+    immediate neighbours sit at 0.7–1.3 ms (e.g. demo3 run 2
+    tic 3414 = 21.7 ms, neighbours 819/786 us; the 3100–3600
+    window means are 885/861/1148 us across the three runs),
+    so they are host scheduling noise on the shared VM, not
+    a systematic engine cost. The 10 ms standard is met in
+    the reproducible sense (same bar as Blast Corps 8K/8L);
+    no systematic over-budget cost exists, so no guest fix
+    was made and none is warranted. Caveat: the harness is
+    headless with no vsync and no host overhead, so these
+    are guest tick+render times, not real-package frame
+    times — the best available proxy, same method as the
+    other ports' dev-harness measurements. Baselines
+    re-verified after the change (main.rs only): title
+    `d42d8d33`, DEMO1 `49585b58`/`03640909`, DEMO2 `7212c867`/
+    `5ab43ab0`, DEMO3 `e4bc2184`/`d9e5bca0`, scripted play
+    `d99ace1c`, attract 5000 `70af2b25`; cargo test 263
+    passed, build clean zero warnings, hostcheck 0 errors,
+    check_catalog.py passes, 0 derives, no unsafe.
 
 ## Verification bar (same as TM2/Blast)
 
