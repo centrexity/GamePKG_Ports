@@ -28,7 +28,7 @@ download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0
 id = "com.gamepkg.doom"
 description = "Play the classic first-person shooter using your own compatible DOOM or DOOM II WAD. Select your game data once and return to the same files for later sessions."
 title = "PC - DOOM — requires your PC IWAD"
-version = "0.1.5"
+version = "0.2.0"
 requires_rom = true
 download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.6/doom.gamepkg"
 
