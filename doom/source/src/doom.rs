@@ -21,6 +21,7 @@ use crate::p_mapdata::Level;
 use crate::r_defs::RData;
 use crate::r_main::Render;
 use crate::random;
+use crate::s_sound::SoundSystem;
 use crate::v_video;
 use crate::video;
 use crate::wad;
@@ -44,6 +45,9 @@ pub struct Doom {
     // loaded render data (textures, flats, sprites).
     pub render: Render,
     pub rdata: RData,
+    // Sound (phase 5): SFX channels, the MUS/OPL music
+    // player, volumes and mix stats.
+    pub sound: SoundSystem,
 }
 
 impl Doom {
@@ -90,6 +94,7 @@ impl Doom {
             prev_keys: [false; 256],
             render: Render::new(),
             rdata: RData::new(),
+            sound: SoundSystem::new(),
         };
         doom.menu_init();
         doom.hu_init();
@@ -123,6 +128,10 @@ impl Doom {
         }
         self.g_ticker();
         self.menu_ticker();
+        // Sound: per-tic SFX update + mix + host submit.
+        // Runs after the game tic so this tic's sounds are
+        // mixed in the same tic they started.
+        self.sound_tick();
         self.display();
     }
 

@@ -2,7 +2,7 @@
 //
 // Original Rust reimplementation of the Chocolate DOOM
 // behaviour; no C pasted. Sound calls are Phase 5 and are
-// omitted (marked `// sound: phase 5`).
+// wired in (see the s_start_sound call sites).
 //
 // Guest rules: indices, never borrowed references; while
 // loops, no closures / function pointers. Psprite actions
@@ -46,6 +46,7 @@ use crate::p_enemy::noise_alert;
 use crate::p_inter::damage_mobj;
 use crate::p_map::{aim_line_attack, line_attack};
 use crate::p_mobj::{run_action, set_mobj_state, spawn_mobj, spawn_player_missile, MF_JUSTATTACKED};
+use crate::sounds::SfxId;
 use crate::tables::{ANG90, ANG180, FINEANGLES, FINECOSINE, FINEMASK, FINESINE};
 
 pub const PS_WEAPON: usize = 0;
@@ -145,7 +146,11 @@ fn bring_up_weapon(doom: &mut Doom, player_idx: usize) {
     if pending == WeaponType::NoChange {
         return;
     }
-    // sound: phase 5 (sfx_sawup for the chainsaw)
+    // The chainsaw revs as it comes up (p_pspr.c).
+    if pending == WeaponType::Chainsaw {
+        let mo = doom.game.players[player_idx].mo;
+        doom.s_start_sound(mo, SfxId::Sawup);
+    }
     let newstate = WEAPONINFO[pending as usize].upstate;
     doom.game.players[player_idx].pendingweapon = WeaponType::NoChange;
     doom.game.players[player_idx].psprites[PS_WEAPON].sy = WEAPONBOTTOM;
@@ -383,8 +388,13 @@ pub fn a_weapon_ready(doom: &mut Doom, idx: usize) {
     if mo_state == StateNum::PlayAtk1 || mo_state == StateNum::PlayAtk2 {
         set_mobj_state(doom, idx, StateNum::Play);
     }
-    // sound: phase 5 (sfx_sawidl when the chainsaw is idle
-    // in S_SAW)
+    // The chainsaw idles with a revving sound (p_pspr.c:
+    // A_WeaponReady, readyweapon chainsaw in state S_SAW).
+    if doom.game.players[player_idx].readyweapon == WeaponType::Chainsaw
+        && doom.game.players[player_idx].psprites[PS_WEAPON].state == StateNum::Saw
+    {
+        doom.s_start_sound(Some(idx), SfxId::Sawidl);
+    }
     // Check for change: if the player is dead, put the
     // weapon away.
     let pending = doom.game.players[player_idx].pendingweapon;
@@ -542,7 +552,7 @@ pub fn a_punch(doom: &mut Doom, idx: usize) {
     line_attack(doom, idx, angle, MELEERANGE, slope, damage);
     // Turn to face the target.
     if let Some(target) = doom.level.linetarget {
-        // sound: phase 5 (sfx_punch)
+        doom.s_start_sound(Some(idx), SfxId::Punch);
         let tx = doom.level.mobjs[target].x;
         let ty = doom.level.mobjs[target].y;
         doom.level.mobjs[idx].angle = crate::r_bsp::point_to_angle2(mo_x, mo_y, tx, ty);
@@ -569,11 +579,11 @@ pub fn a_saw(doom: &mut Doom, idx: usize) {
     let target = match doom.level.linetarget {
         Some(t) => t,
         None => {
-            // sound: phase 5 (sfx_sawful)
+            doom.s_start_sound(Some(idx), SfxId::Sawful);
             return;
         }
     };
-    // sound: phase 5 (sfx_sawhit)
+    doom.s_start_sound(Some(idx), SfxId::Sawhit);
     let tx = doom.level.mobjs[target].x;
     let ty = doom.level.mobjs[target].y;
     let target_angle = crate::r_bsp::point_to_angle2(mo_x, mo_y, tx, ty);
@@ -635,7 +645,7 @@ pub fn a_fire_pistol(doom: &mut Doom, idx: usize) {
         Some(p) => p,
         None => return,
     };
-    // sound: phase 5 (sfx_pistol)
+    doom.s_start_sound(Some(idx), SfxId::Pistol);
     set_mobj_state(doom, idx, StateNum::PlayAtk2);
     decrease_ammo(doom, player_idx, 1);
     let ready = doom.game.players[player_idx].readyweapon;
@@ -652,7 +662,7 @@ pub fn a_fire_shotgun(doom: &mut Doom, idx: usize) {
         Some(p) => p,
         None => return,
     };
-    // sound: phase 5 (sfx_shotgn)
+    doom.s_start_sound(Some(idx), SfxId::Shotgn);
     set_mobj_state(doom, idx, StateNum::PlayAtk2);
     decrease_ammo(doom, player_idx, 1);
     let ready = doom.game.players[player_idx].readyweapon;
@@ -672,7 +682,7 @@ pub fn a_fire_shotgun2(doom: &mut Doom, idx: usize) {
         Some(p) => p,
         None => return,
     };
-    // sound: phase 5 (sfx_dshtgn)
+    doom.s_start_sound(Some(idx), SfxId::Dshtgn);
     set_mobj_state(doom, idx, StateNum::PlayAtk2);
     decrease_ammo(doom, player_idx, 2);
     let ready = doom.game.players[player_idx].readyweapon;
@@ -700,7 +710,7 @@ pub fn a_fire_c_gun(doom: &mut Doom, idx: usize) {
         Some(p) => p,
         None => return,
     };
-    // sound: phase 5 (sfx_pistol)
+    doom.s_start_sound(Some(idx), SfxId::Pistol);
     let ready = doom.game.players[player_idx].readyweapon;
     let ammo_type = WEAPONINFO[ready as usize].ammo;
     if (ammo_type as usize) < NUMAMMO
@@ -792,20 +802,23 @@ pub fn a_bfg_spray(doom: &mut Doom, idx: usize) {
 }
 
 // A_BFGsound: sound only in the C code.
-// sound: phase 5 (sfx_bfg)
-pub fn a_bfg_sound(_doom: &mut Doom, _idx: usize) {}
+pub fn a_bfg_sound(doom: &mut Doom, idx: usize) {
+    doom.s_start_sound(Some(idx), SfxId::Bfg);
+}
 
 // A_OpenShotgun2: sound only in the C code.
-// sound: phase 5 (sfx_dbopn)
-pub fn a_open_shotgun2(_doom: &mut Doom, _idx: usize) {}
+pub fn a_open_shotgun2(doom: &mut Doom, idx: usize) {
+    doom.s_start_sound(Some(idx), SfxId::Dbopn);
+}
 
 // A_LoadShotgun2: sound only in the C code.
-// sound: phase 5 (sfx_dbload)
-pub fn a_load_shotgun2(_doom: &mut Doom, _idx: usize) {}
+pub fn a_load_shotgun2(doom: &mut Doom, idx: usize) {
+    doom.s_start_sound(Some(idx), SfxId::Dbload);
+}
 
 // A_CloseShotgun2: sound, then re-fire.
 pub fn a_close_shotgun2(doom: &mut Doom, idx: usize) {
-    // sound: phase 5 (sfx_dbcls)
+    doom.s_start_sound(Some(idx), SfxId::Dbcls);
     a_re_fire(doom, idx);
 }
 

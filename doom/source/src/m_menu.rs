@@ -18,6 +18,7 @@ use crate::doom::Doom;
 use crate::g_game::GameState;
 use crate::hu_stuff;
 use crate::input;
+use crate::sounds::{SfxId, QUIT_SOUNDS, QUIT_SOUNDS_COMMERCIAL};
 use crate::v_video;
 
 pub const LINEHEIGHT: i32 = 16;
@@ -614,6 +615,7 @@ impl Doom {
     // M_QuickSave.
     pub fn quick_save(&mut self) {
         if !self.game.usergame {
+            self.s_start_sound(None, SfxId::Oof);
             return;
         }
         if self.game.state != GameState::Level {
@@ -687,12 +689,24 @@ impl Doom {
                 if key != KEY_MENU_CONFIRM {
                     return;
                 }
-                // Quit sound + I_WaitVBL are phase 5. The
-                // guest has no host quit call (window_close
-                // is deliberately not injected for game_tick
-                // packages), so the request is recorded; the
-                // dev harness exits on it, the package ignores
-                // it (the host quits via Alt+F4).
+                // Quit sound (m_menu.c M_QuitResponse): one of
+                // the quit sounds, picked by (gametic >> 2) & 7
+                // (commercial uses the second set). I_WaitVBL
+                // is host-side. The guest has no host quit call
+                // (window_close is deliberately not injected
+                // for game_tick packages), so the request is
+                // recorded; the dev harness exits on it, the
+                // package ignores it (the host quits via
+                // Alt+F4).
+                if !self.game.netgame {
+                    let pick = ((self.tic >> 2) & 7) as usize;
+                    let sound = if self.identity.mode == GameMode::Commercial {
+                        QUIT_SOUNDS_COMMERCIAL[pick]
+                    } else {
+                        QUIT_SOUNDS[pick]
+                    };
+                    self.s_start_sound(None, sound);
+                }
                 self.menu.quit_requested = true;
             }
             MessageRoutine::VerifyNightmare => {
@@ -707,6 +721,7 @@ impl Doom {
                 if key == KEY_MENU_CONFIRM {
                     let slot = self.menu.quick_save_slot as usize;
                     self.do_save(slot);
+                    self.s_start_sound(None, SfxId::Swtchx);
                 }
             }
             MessageRoutine::QuickLoadResponse => {
@@ -715,6 +730,7 @@ impl Doom {
                     // are all disabled until then, so this is
                     // unreachable from the menu in phase 2.
                     self.clear_menus();
+                    self.s_start_sound(None, SfxId::Swtchx);
                 }
             }
         }
@@ -782,6 +798,7 @@ impl Doom {
             }
             MenuRoutine::EndGame => {
                 if !self.game.usergame {
+                    self.s_start_sound(None, SfxId::Oof);
                     return;
                 }
                 if self.game.netgame {
@@ -857,7 +874,7 @@ impl Doom {
                 } else if self.menu.sfx_volume < 15 {
                     self.menu.sfx_volume = self.menu.sfx_volume + 1;
                 }
-                // S_SetSfxVolume is phase 5.
+                self.set_sfx_volume(self.menu.sfx_volume * 8);
             }
             MenuRoutine::MusicVol => {
                 if choice == 0 {
@@ -867,7 +884,7 @@ impl Doom {
                 } else if self.menu.music_volume < 15 {
                     self.menu.music_volume = self.menu.music_volume + 1;
                 }
-                // S_SetMusicVolume is phase 5.
+                self.set_music_volume(self.menu.music_volume * 8);
             }
             MenuRoutine::ChangeDetail => {
                 self.menu.detail_level = 1 - self.menu.detail_level;
@@ -1008,6 +1025,7 @@ impl Doom {
             if let Some(r) = routine {
                 self.message_routine(r, key);
             }
+            self.s_start_sound(None, SfxId::Swtchx);
             self.menu.active = false;
             return true;
         }
@@ -1019,12 +1037,14 @@ impl Doom {
                     return false;
                 }
                 self.menu_routine(MenuRoutine::SizeDisplay, 0);
+                self.s_start_sound(None, SfxId::Stnmov);
                 return true;
             } else if key == KEY_MENU_INCSCREEN {
                 if self.game.automap_active || self.hu.chat_on {
                     return false;
                 }
                 self.menu_routine(MenuRoutine::SizeDisplay, 1);
+                self.s_start_sound(None, SfxId::Stnmov);
                 return true;
             } else if key == KEY_MENU_HELP {
                 self.start_control_panel();
@@ -1034,37 +1054,47 @@ impl Doom {
                     self.setup_next_menu(MenuId::ReadThis1);
                 }
                 self.menu.item_on = 0;
+                self.s_start_sound(None, SfxId::Swtchn);
                 return true;
             } else if key == KEY_MENU_SAVE {
                 self.start_control_panel();
                 self.menu_routine(MenuRoutine::SaveGame, 0);
+                self.s_start_sound(None, SfxId::Swtchn);
                 return true;
             } else if key == KEY_MENU_LOAD {
                 self.start_control_panel();
                 self.menu_routine(MenuRoutine::LoadGame, 0);
+                self.s_start_sound(None, SfxId::Swtchn);
                 return true;
             } else if key == KEY_MENU_VOLUME {
                 self.start_control_panel();
                 self.setup_next_menu(MenuId::Sound);
                 self.menu.item_on = SND_SFXVOL;
+                self.s_start_sound(None, SfxId::Swtchn);
                 return true;
             } else if key == KEY_MENU_DETAIL {
                 self.menu_routine(MenuRoutine::ChangeDetail, 0);
+                self.s_start_sound(None, SfxId::Swtchn);
                 return true;
             } else if key == KEY_MENU_QSAVE {
                 self.quick_save();
+                self.s_start_sound(None, SfxId::Swtchn);
                 return true;
             } else if key == KEY_MENU_ENDGAME {
                 self.menu_routine(MenuRoutine::EndGame, 0);
+                self.s_start_sound(None, SfxId::Swtchn);
                 return true;
             } else if key == KEY_MENU_MESSAGES {
                 self.menu_routine(MenuRoutine::ChangeMessages, 0);
+                self.s_start_sound(None, SfxId::Swtchn);
                 return true;
             } else if key == KEY_MENU_QLOAD {
                 self.quick_load();
+                self.s_start_sound(None, SfxId::Swtchn);
                 return true;
             } else if key == KEY_MENU_QUIT {
                 self.menu_routine(MenuRoutine::QuitDoom, 0);
+                self.s_start_sound(None, SfxId::Swtchn);
                 return true;
             } else if key == KEY_MENU_GAMMA {
                 self.menu.usegamma = self.menu.usegamma + 1;
@@ -1082,6 +1112,7 @@ impl Doom {
         if !self.menu.active {
             if key == KEY_MENU_ACTIVATE {
                 self.start_control_panel();
+                self.s_start_sound(None, SfxId::Swtchn);
                 return true;
             }
             return false;
@@ -1095,6 +1126,7 @@ impl Doom {
                 } else {
                     self.menu.item_on = self.menu.item_on + 1;
                 }
+                self.s_start_sound(None, SfxId::Pstop);
                 if self.menu_item(self.menu.current, self.menu.item_on).status != -1 {
                     break;
                 }
@@ -1108,6 +1140,7 @@ impl Doom {
                 } else {
                     self.menu.item_on = self.menu.item_on - 1;
                 }
+                self.s_start_sound(None, SfxId::Pstop);
                 if self.menu_item(self.menu.current, self.menu.item_on).status != -1 {
                     break;
                 }
@@ -1117,6 +1150,7 @@ impl Doom {
             let item = self.menu_item(self.menu.current, self.menu.item_on);
             if let Some(r) = item.routine {
                 if item.status == 2 {
+                    self.s_start_sound(None, SfxId::Stnmov);
                     self.menu_routine(r, 0);
                 }
             }
@@ -1125,6 +1159,7 @@ impl Doom {
             let item = self.menu_item(self.menu.current, self.menu.item_on);
             if let Some(r) = item.routine {
                 if item.status == 2 {
+                    self.s_start_sound(None, SfxId::Stnmov);
                     self.menu_routine(r, 1);
                 }
             }
@@ -1136,8 +1171,10 @@ impl Doom {
                     self.menu.last_on[self.menu.current as usize] = self.menu.item_on;
                     if item.status == 2 {
                         self.menu_routine(r, 1);
+                        self.s_start_sound(None, SfxId::Stnmov);
                     } else {
                         self.menu_routine(r, self.menu.item_on as i32);
+                        self.s_start_sound(None, SfxId::Pistol);
                     }
                 }
             }
@@ -1145,6 +1182,7 @@ impl Doom {
         } else if key == KEY_MENU_ACTIVATE {
             self.menu.last_on[self.menu.current as usize] = self.menu.item_on;
             self.clear_menus();
+            self.s_start_sound(None, SfxId::Swtchx);
             return true;
         } else if key == KEY_MENU_BACK {
             self.menu.last_on[self.menu.current as usize] = self.menu.item_on;
@@ -1152,6 +1190,7 @@ impl Doom {
             if let Some(prev) = def.prev {
                 self.menu.current = prev;
                 self.menu.item_on = self.menu.last_on[prev as usize];
+                self.s_start_sound(None, SfxId::Swtchn);
             }
             return true;
         }
@@ -1172,6 +1211,7 @@ impl Doom {
             while i < count {
                 if self.menu_item(self.menu.current, i).alpha == ch {
                     self.menu.item_on = i;
+                    self.s_start_sound(None, SfxId::Pstop);
                     return true;
                 }
                 i = i + 1;
@@ -1180,6 +1220,7 @@ impl Doom {
             while i <= self.menu.item_on {
                 if self.menu_item(self.menu.current, i).alpha == ch {
                     self.menu.item_on = i;
+                    self.s_start_sound(None, SfxId::Pstop);
                     return true;
                 }
                 i = i + 1;

@@ -9,6 +9,7 @@
 
 use crate::fixed::Fixed;
 use crate::info::{MobjType, SpriteNum, StateNum};
+use crate::sounds::SfxId;
 use crate::p_mapdata::MapThing;
 use crate::tables::Angle;
 
@@ -124,7 +125,9 @@ impl Mobj {
 //   the C code it runs from PIT_CheckThing inside P_TryMove
 //   (p_map.rs), not from the thinker.
 // - Sound calls (S_StartSound, S_StopSound) are Phase 5 and
-//   are omitted with a `// sound: phase 5` comment.
+//   are wired in (teleport fogs, missile seesounds,
+//   explode_missile deathsound, hard-landing oof, stop on
+//   removal).
 // - The lost-soul bounce test is `gameversion >=
 //   exe_ultimate` in C; the guest reads
 //   `doom.identity.version >= GameVersion::ExeUltimate`.
@@ -249,7 +252,7 @@ pub fn remove_mobj(doom: &mut Doom, idx: usize) {
     // Unlink from sector and block lists.
     crate::p_maputl::unset_thing_position(doom, idx);
 
-    // sound: phase 5 (S_StopSound)
+    doom.s_stop_sound(Some(idx));
 
     doom.level.mobjs[idx].removed = true;
     let thinker = doom.level.mobjs[idx].thinker;
@@ -576,7 +579,7 @@ pub fn z_movement(doom: &mut Doom, idx: usize) {
                     // Squat down: decrease viewheight for a
                     // moment after hitting the ground (hard).
                     doom.game.players[p].deltaviewheight = doom.level.mobjs[idx].momz >> 3;
-                    // sound: phase 5 (sfx_oof)
+                    doom.s_start_sound(Some(idx), SfxId::Oof);
                 }
             }
             doom.level.mobjs[idx].momz = 0;
@@ -641,13 +644,13 @@ fn nightmare_respawn(doom: &mut Doom, idx: usize) {
     let old_y = doom.level.mobjs[idx].y;
     let old_fog_z = sector_floorheight(doom, doom.level.mobjs[idx].subsector);
     let _fog = spawn_mobj(doom, old_x, old_y, old_fog_z, MobjType::Tfog);
-    // sound: phase 5 (sfx_telept)
+    doom.s_start_sound(Some(_fog), SfxId::Telept);
 
     // Spawn a teleport fog at the new spot.
     let ss = crate::p_mapdata::point_in_subsector(&doom.level, x, y);
     let new_fog_z = sector_floorheight(doom, ss);
     let _fog2 = spawn_mobj(doom, x, y, new_fog_z, MobjType::Tfog);
-    // sound: phase 5 (sfx_telept)
+    doom.s_start_sound(Some(_fog2), SfxId::Telept);
 
     // Spawn the new monster.
     let mtype = doom.level.mobjs[idx].mobj_type;
@@ -728,7 +731,10 @@ pub fn spawn_missile(doom: &mut Doom, source: usize, dest: usize, mtype: MobjTyp
     let sz = doom.level.mobjs[source].z;
     let th = spawn_mobj(doom, sx, sy, sz + 4 * 8 * FRACUNIT, mtype);
 
-    // sound: phase 5 (seesound)
+    let seesound = MOBJINFO[mtype as usize].seesound;
+    if seesound != 0 {
+        doom.s_start_sound(Some(th), SfxId::from_raw(seesound));
+    }
 
     doom.level.mobjs[th].target = Some(source);
     let dx = doom.level.mobjs[dest].x;
@@ -783,7 +789,10 @@ pub fn spawn_player_missile(doom: &mut Doom, source: usize, mtype: MobjType) {
 
     let th = spawn_mobj(doom, x, y, z, mtype);
 
-    // sound: phase 5 (seesound)
+    let seesound = MOBJINFO[mtype as usize].seesound;
+    if seesound != 0 {
+        doom.s_start_sound(Some(th), SfxId::from_raw(seesound));
+    }
 
     doom.level.mobjs[th].target = Some(source);
     doom.level.mobjs[th].angle = an;
@@ -813,7 +822,10 @@ pub fn explode_missile(doom: &mut Doom, idx: usize) {
 
     doom.level.mobjs[idx].flags &= !MF_MISSILE;
 
-    // sound: phase 5 (deathsound)
+    let deathsound = MOBJINFO[doom.level.mobjs[idx].mobj_type as usize].deathsound;
+    if deathsound != 0 {
+        doom.s_start_sound(Some(idx), SfxId::from_raw(deathsound));
+    }
 }
 
 pub fn check_missile_spawn(doom: &mut Doom, idx: usize) {
@@ -860,7 +872,7 @@ pub fn respawn_specials(doom: &mut Doom) {
     let ss = crate::p_mapdata::point_in_subsector(&doom.level, x, y);
     let fog_z = sector_floorheight(doom, ss);
     let _fog = spawn_mobj(doom, x, y, fog_z, MobjType::Ifog);
-    // sound: phase 5 (sfx_itmbk)
+    doom.s_start_sound(Some(_fog), SfxId::Itmbk);
 
     // Find which type to spawn.
     let mut i = 0;

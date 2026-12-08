@@ -49,6 +49,13 @@
 //   is written to <path> as raw 64,000 paletted bytes
 //   (row-major, top row first, no header) — the format the
 //   pixel comparison uses.
+//   Any mode accepts --audio <path>: the PCM the sound
+//   system submitted to the host is written to <path> as a
+//   48 kHz stereo s16 WAV, and an audio summary is printed
+//   (frames, peak, RMS, non-silent frames, submit calls,
+//   per-SFX trigger counts, music state). The shim's
+//   audio_submit_stereo drops samples in real runs; the
+//   dev sink in gamepkg.rs records them instead.
 //
 // The hash is FNV-1a over the 320x200 paletted framebuffer plus
 // the frame counter, printed as 8 hex digits. Deterministic:
@@ -290,6 +297,93 @@ fn write_mobdump(doom: &Doom, path: &str) {
 // Write the final framebuffer as raw 64,000 paletted bytes
 // (row-major, top row first, no header) — the pixel
 // comparison format. Exits 2 on a write failure.
+// Write the captured submitted audio as a 48 kHz stereo
+// s16 WAV and print the audio summary (dev-only: the
+// capture buffer lives in the gamepkg shim, never in the
+// guest library).
+fn write_audio(path: &str, doom: &Doom) {
+    let (samples, submits) = doom::gamepkg::audio_capture_take();
+    let frames = samples.len() / 2;
+    let mut peak: i32 = 0;
+    let mut sum_sq: f64 = 0.0;
+    let mut non_silent: u64 = 0;
+    let mut f: usize = 0;
+    while f < frames {
+        let l = samples[f * 2] as i32;
+        let r = samples[f * 2 + 1] as i32;
+        if l != 0 || r != 0 {
+            non_silent = non_silent + 1;
+        }
+        let al = if l < 0 { -l } else { l };
+        let ar = if r < 0 { -r } else { r };
+        if al > peak {
+            peak = al;
+        }
+        if ar > peak {
+            peak = ar;
+        }
+        sum_sq = sum_sq + (l as f64) * (l as f64) + (r as f64) * (r as f64);
+        f = f + 1;
+    }
+    let rms = if samples.len() > 0 {
+        (sum_sq / samples.len() as f64).sqrt()
+    } else {
+        0.0
+    };
+    // 44-byte WAV header, PCM16 stereo 48 kHz.
+    let data_bytes = (samples.len() * 2) as u32;
+    let mut wav: Vec<u8> = Vec::new();
+    wav.extend_from_slice(b"RIFF");
+    wav.extend_from_slice(&(36u32 + data_bytes).to_le_bytes());
+    wav.extend_from_slice(b"WAVE");
+    wav.extend_from_slice(b"fmt ");
+    wav.extend_from_slice(&16u32.to_le_bytes());
+    wav.extend_from_slice(&1u16.to_le_bytes());
+    wav.extend_from_slice(&2u16.to_le_bytes());
+    wav.extend_from_slice(&48000u32.to_le_bytes());
+    wav.extend_from_slice(&192000u32.to_le_bytes());
+    wav.extend_from_slice(&4u16.to_le_bytes());
+    wav.extend_from_slice(&16u16.to_le_bytes());
+    wav.extend_from_slice(b"data");
+    wav.extend_from_slice(&data_bytes.to_le_bytes());
+    for v in &samples {
+        wav.extend_from_slice(&v.to_le_bytes());
+    }
+    match std::fs::write(path, &wav) {
+        Ok(_) => {}
+        Err(e) => eprintln!("doom-dev: cannot write audio {}: {}", path, e),
+    }
+    println!(
+        "audio {}: frames={} peak={} rms={:.1} non_silent_frames={} submits={} sfx_started_total={} music_song={} music_notes_started={} music_notes_stolen={} music_loops={}",
+        path,
+        frames,
+        peak,
+        rms,
+        non_silent,
+        submits,
+        doom.sound.started_total,
+        if doom.sound.music_has_song {
+            doom::sounds::MUSIC_NAMES[doom.sound.music_id.as_usize()]
+        } else {
+            "none"
+        },
+        doom.sound.music.notes_started,
+        doom.sound.music.notes_stolen,
+        doom.sound.music.loops_done
+    );
+    let mut i: usize = 0;
+    while i < doom::sounds::NUMSFX {
+        let n = doom.sound.started[i];
+        if n > 0 {
+            println!(
+                "audio sfx {}: {}",
+                doom::sounds::SFX_INFO[i].name, n
+            );
+        }
+        i = i + 1;
+    }
+}
+
 fn write_dump(path: &str, frame: &[u8; SCREEN_SIZE]) {
     match std::fs::write(path, frame) {
         Ok(()) => println!("dumped {} ({} bytes)", path, SCREEN_SIZE),
@@ -329,6 +423,7 @@ fn main() {
     let mut dump: Option<String> = None;
     let mut trace: Option<(u64, u64)> = None;
     let mut mobdump: Option<(u64, String)> = None;
+    let mut audio: Option<String> = None;
     let mut i: usize = 1;
     while i < args.len() {
         if args[i] == "--wad" && i + 1 < args.len() {
@@ -387,6 +482,9 @@ fn main() {
                 args[i + 2].clone(),
             ));
             i = i + 2;
+        } else if args[i] == "--audio" && i + 1 < args.len() {
+            audio = Some(args[i + 1].clone());
+            i = i + 1;
         }
         i = i + 1;
     }
@@ -423,6 +521,9 @@ fn main() {
         println!("title framehash: {:08x}", fnv1a(&doom.video.frame, 0));
         if let Some(path) = &dump {
             write_dump(path, &doom.video.frame);
+        }
+                if let Some(path) = &audio {
+            write_audio(path, &doom);
         }
         return;
     }
@@ -472,6 +573,9 @@ fn main() {
         if let Some(path) = &dump {
             write_dump(path, &doom.video.frame);
         }
+                if let Some(path) = &audio {
+            write_audio(path, &doom);
+        }
         return;
     }
     if let Some(idle_tics) = idle {
@@ -495,6 +599,9 @@ fn main() {
         );
         if let Some(path) = &dump {
             write_dump(path, &doom.video.frame);
+        }
+                if let Some(path) = &audio {
+            write_audio(path, &doom);
         }
         return;
     }
@@ -564,6 +671,9 @@ fn main() {
         if let Some(path) = &dump {
             write_dump(path, &doom.video.frame);
         }
+                if let Some(path) = &audio {
+            write_audio(path, &doom);
+        }
         return;
     }
     if let Some(script) = menu_script {
@@ -623,6 +733,9 @@ fn main() {
         if let Some(path) = &dump {
             write_dump(path, &doom.video.frame);
         }
+                if let Some(path) = &audio {
+            write_audio(path, &doom);
+        }
         return;
     }
     if attract {
@@ -678,6 +791,9 @@ fn main() {
         if let Some(path) = &dump {
             write_dump(path, &doom.video.frame);
         }
+                if let Some(path) = &audio {
+            write_audio(path, &doom);
+        }
         return;
     }
     let mut f: u64 = 0;
@@ -699,5 +815,8 @@ fn main() {
     }
     if let Some(path) = &dump {
         write_dump(path, &doom.video.frame);
+    }
+    if let Some(path) = &audio {
+        write_audio(path, &doom);
     }
 }

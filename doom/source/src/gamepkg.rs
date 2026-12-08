@@ -163,7 +163,44 @@ pub fn save_write(_bytes: &[u8]) -> bool {
 // Stereo 48 kHz PCM16 submit (tick2d.rs audio_submit_stereo):
 // at most 1600 samples (800 frames) per call.
 pub fn audio_submit_stereo(_samples: &[i16]) -> bool {
+    // Dev-only capture: the shim has no host, so record
+    // what the guest would have submitted, so the dev
+    // harness can write it out as a WAV. The real host
+    // module replaces this whole file, so no capture code
+    // ships in a package. The buffer is capped (about 10
+    // minutes of audio) so a long run cannot grow it
+    // without bound.
+    if let Ok(mut cap) = AUDIO_CAPTURE.lock() {
+        if cap.len() < 60_000_000 {
+            cap.extend_from_slice(_samples);
+        }
+        if let Ok(mut n) = AUDIO_SUBMITS.lock() {
+            *n = n.wrapping_add(1);
+        }
+    }
     false
+}
+
+// Dev-only audio capture (see audio_submit_stereo).
+// Returns all captured samples so far and clears the
+// buffer; also returns the number of submit calls made.
+pub static AUDIO_CAPTURE: std::sync::Mutex<Vec<i16>> = std::sync::Mutex::new(Vec::new());
+pub static AUDIO_SUBMITS: std::sync::Mutex<u64> = std::sync::Mutex::new(0);
+
+pub fn audio_capture_take() -> (Vec<i16>, u64) {
+    let samples = match AUDIO_CAPTURE.lock() {
+        Ok(mut cap) => std::mem::take(&mut *cap),
+        Err(_) => Vec::new(),
+    };
+    let submits = match AUDIO_SUBMITS.lock() {
+        Ok(mut n) => {
+            let v = *n;
+            *n = 0;
+            v
+        }
+        Err(_) => 0,
+    };
+    (samples, submits)
 }
 
 // 2D tick draw (tick2d.rs draw_image): queue an RGBA image for
