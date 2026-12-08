@@ -92,9 +92,31 @@ are the `GameState` cell and `const` tables.
   video + patch drawing verified against the WAD: `doom-dev --title`
   renders TITLEPIC with the correct palette (framehash recorded).
   Input plumbing verified (keys reach `Doom.keys`).
-- **Phase 2 — game core.** `d_iwad` / `d_mode` / `d_main` startup,
-  `g_game` state machine, `m_menu`, `hu_stuff`, demo playback
-  (DEMO1/2/3) — boot to title, attract demo plays, menu works.
+- **Phase 2 — game core (done, 2026-12-08).** `d_iwad` /
+  `d_mode` / `d_main` startup, `g_game` state machine, `m_menu`,
+  `hu_stuff`, demo playback (DEMO1/2/3) — boot to title, attract
+  demo plays, menu works. `doom-dev --title` still `d42d8d33`.
+  Demos deterministic: DEMO1 1710 tics hash `050fe17d`, DEMO2
+  2347 tics `6fb3aaad`, DEMO3 3863 tics `6eff80b9` (same hash in
+  `--demo` and in the attract loop); attract 5000 tics final
+  framehash `8e5cbb4c`, byte-identical twice. Menu demonstrated
+  by script: new game E1M1 on Hurt Me, quit confirm, options
+  toggles, save-name input. `cargo test --release` 77 passed,
+  hostcheck 0 errors, `check_catalog.py` passes, 0 derives,
+  no unsafe, no banned std in guest code. Pushed.
+  Still open (later phases): renderer (a level draws black in
+  phase 2), sound/music, saves (slots all "empty slot"), the
+  palette gamma, the intermission/finale/status bar/automap.
+  Corrections made in phase 2: `wad.find` uppercases the query
+  (vanilla `W_CheckNumForName`); letter keys are lowercase
+  (the SDL/doomgeneric event stream carries lowercase, and the
+  menu confirm/abort keys are lowercase 'y'/'n'); menu
+  shortcuts only move the skull (they do not call the routine
+  or set lastOn); Save slots are always selectable, Load slots
+  take their status from `M_ReadSaveStrings`; opening the menu
+  does not pause (vanilla); `-playdemo` skips `D_StartTitle`
+  (a demo deferred before the first tic is otherwise clobbered
+  by the attract advance).
 - **Phase 3 — play simulation.** `p_setup` + `p_map` + `p_mobj` +
   `p_tick` + `p_user` + `p_enemy` + `p_inter` + `p_spec` (doors,
   floors, ceilings, plats, lights, switches, teleports) + `p_sight` +
