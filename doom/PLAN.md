@@ -350,14 +350,48 @@ are the `GameState` cell and `const` tables.
   always set it); p_map.rs still has its own `point_to_angle2`
   copy; `raiseToTexture` is implemented per-C but unexercised by
   the pinned runs (only E2M2 and E3M2 in this WAD have a
-  special-30 line); status-bar rows are backscreen flat until
-  Phase 5 STBAR. (Resolved in Stage A: `P_CalcSwing` / weapon
-  bob, and p_inter's local `point_to_angle2` — now canonical.)
+  special-30 line). (Resolved in Stage A: `P_CalcSwing` /
+  weapon bob, and p_inter's local `point_to_angle2` — now
+  canonical. Resolved in Phase 5B: status-bar rows — E1M1 idle
+  is 100% full-frame vs the C reference.)
 - **Phase 5 — sound + music.** `s_sound` mixing through
   `audio_submit_stereo`; MUS/OPL music (reference in `music/`,
   ported, not copied). Saves through `save_read`/`save_write`.
-  `f_finale`, `f_wipe`, `wi_stuff`, `st_stuff`, `am_map`,
-  `m_cheat`, `m_config`, `m_controls`, ENDOOM.
+- **Phase 5B — saves/config + UI modules (done 2026-12-08,
+  branch `doom-phase5-savesui`).** `m_config` (default.cfg
+  record: 11 bindings, mouse buttons/sensitivity, volumes,
+  screenblocks, messages, detail, gamma; 64-byte `DOOMCFG1`
+  record) + `p_saveg` (vanilla save/load as original Rust; all
+  6 slots + config packed into the single 1 MiB tick-save blob:
+  header 260 B, magic `DOOMSVB1`; one played E1M1 save is
+  61,097 B, 6 slots + config = 366,906 B of 1,048,576 — fits,
+  no truncation). `m_menu` wires real save/load slots, a
+  Controls menu (12 rows, bindings take effect via
+  `build_ticcmd` + the HID remap Ctrl→FIRE / Space→USE /
+  Alt→RALT / comma-period→strafe). `st_stuff` (full STBAR:
+  health/armor/ammo/weapons/face/keys/frags, 13-colour palette
+  logic) — E1M1 idle is now 100% full-frame vs the C reference
+  at t001/t010/t035/t070 (was 84.01%, status-bar rows flat).
+  `wi_stuff` (intermission counts/time/par, next-level tally),
+  `f_finale` (episode texts, cast, bunny scroll), `f_wipe`
+  (melt, M_Random only, run synchronously in `display()` so
+  one gametic still yields one finished frame), `am_map`
+  (lines, player arrow, things as triangles at cheat 2,
+  follow/zoom/grid/marks), `m_cheat` (IDDQD/IDKFA/IDFA/IDCLIP/
+  IDDT/IDBEHOLD/IDCHOPPERS/IDCLEV/IDMUS/IDMYOS), `endoom`
+  (ENDOOM 80x25 rendered as 4x8 cells on quit, VGA colours
+  mapped to nearest PLAYPAL). `doom-dev --savetest` proves the
+  round-trip (save `50c08603` → load restores it exactly →
+  replay reproduces the continuation `169d85e4`). Demo
+  sim_hashes unchanged (scripted `04a96cb2`, DEMO1 `3b0b7062`,
+  DEMO2 `592f58b9`, DEMO3 `99b91d43`); title `d42d8d33`.
+  Sounds (pistol/barexp/sgcock, intermission/victory/bunny
+  music, idmus mixer) are still Phase 5 sound work; cheats
+  are disabled during demo playback (documented deviation, to
+  keep demos deterministic). A live E1M1-exit intermission
+  demo was not achieved (blind scripted navigation never found
+  the exit switch); the wi_stuff tests cover the full
+  StatCount→ShowNextLoc→NoState→WorldDone advance to E1M2.
 - **Phase 6 — finish.** Full playthrough check (E1M1–E1M9
   completable via demo/scripted input), determinism (demo hash
   twice byte-identical), frame times vs the 10 ms standard,

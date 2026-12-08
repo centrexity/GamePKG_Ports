@@ -31,6 +31,15 @@ pub mod d_main;
 pub mod g_game;
 pub mod hu_stuff;
 pub mod m_menu;
+pub mod m_config;
+pub mod p_saveg;
+pub mod st_stuff;
+pub mod wi_stuff;
+pub mod f_finale;
+pub mod f_wipe;
+pub mod am_map;
+pub mod m_cheat;
+pub mod endoom;
 pub mod info;
 pub mod p_mapdata;
 pub mod p_mobj;
@@ -160,6 +169,11 @@ impl DoomLoop {
             Some(d) => d,
             None => return,
         };
+        // I_Endoom (phase 5): once the player has asked to
+        // quit, the end screen is the final frame.
+        if doom.menu.quit_requested && !doom.endoom_shown {
+            doom.endoom_drawer();
+        }
         doom.video.to_rgba(&mut self.rgba);
         let _ = gamepkg::draw_image(0.0, 40.0, 640.0, 400.0, SCREEN_W as u32, SCREEN_H as u32, &self.rgba);
         if self.stats_visible {

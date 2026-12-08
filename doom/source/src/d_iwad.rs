@@ -137,6 +137,22 @@ impl PartialEq for Skill {
 
 impl Eq for Skill {}
 
+// Manual Debug (no #[derive] in the guest): assert_eq in
+// tests needs it.
+impl std::fmt::Debug for Skill {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let name = match self {
+            Skill::NoItems => "NoItems",
+            Skill::Baby => "Baby",
+            Skill::Easy => "Easy",
+            Skill::Medium => "Medium",
+            Skill::Hard => "Hard",
+            Skill::Nightmare => "Nightmare",
+        };
+        f.write_str(name)
+    }
+}
+
 impl PartialOrd for Skill {
     fn partial_cmp(&self, other: &Skill) -> Option<std::cmp::Ordering> {
         Some(self.rank().cmp(&other.rank()))

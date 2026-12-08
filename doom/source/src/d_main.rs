@@ -114,10 +114,20 @@ impl Doom {
     }
 
     // D_Display: draw the current state, the pause picture,
-    // and the menu on top. The border and status bar are
-    // phase 5; the wipe (f_wipe) is phase 5 — a state change
-    // just draws the new state here.
+    // and the menu on top. The wipe (f_wipe) runs here:
+    // when the state changed since the last display, the
+    // old screen is captured, the new state is drawn and
+    // captured, and the melt runs to completion inside this
+    // call (as vanilla's D_Display loops wipe_ScreenWipe
+    // until done before returning).
     pub fn display(&mut self) {
+        // A state change (or a forced wipe: wipe_state
+        // None) starts a melt: capture the old screen
+        // before anything new is drawn.
+        let wiping = self.game.wipe_state != Some(self.game.state);
+        if wiping {
+            self.wipe_begin();
+        }
         // Entering a level (the previous display was not a
         // level — wipe_state still holds the previous
         // display's state here): draw the backscreen once,
@@ -142,20 +152,37 @@ impl Doom {
             GameState::Level => {
                 if self.tic != 0 {
                     self.hu_erase();
-                    // C order (D_Display): R_RenderPlayerView,
-                    // then ST_Drawer (phase 5) / HU_Drawer on
-                    // top of the view.
-                    render_player_view(self);
+                    // C order (D_Display): AM_Drawer instead
+                    // of R_RenderPlayerView while the automap
+                    // is up, then ST_Drawer (phase 5) /
+                    // HU_Drawer on top of the view.
+                    if self.game.automap_active {
+                        self.am_drawer();
+                    } else {
+                        render_player_view(self);
+                    }
+                    // ST_Drawer: fullscreen is screenblocks
+                    // 11 (320x200, no status bar).
+                    let fullscreen = self.menu.screenblocks >= 11;
+                    self.st_drawer(fullscreen);
                     self.hu_drawer();
                 }
             }
-            GameState::Intermission => (),
-            GameState::Finale => (),
+            GameState::Intermission => {
+                self.wi_drawer();
+            }
+            GameState::Finale => {
+                self.f_drawer();
+            }
             GameState::DemoScreen => self.page_drawer(),
         }
-        // The palette is (re)set on a state change in the C
-        // code; the guest loads palette 0 once at startup
-        // (phase 1).
+        // Leaving a level resets the palette (C sets
+        // PLAYPAL palette 0 on a state change away from
+        // GS_LEVEL).
+        if self.game.state != GameState::Level && self.st.palette != 0 {
+            self.video.set_palette(0);
+            self.st.palette = 0;
+        }
         if self.game.paused {
             // M_PAUSE at (viewwindowx +
             // (scaledviewwidth-68)/2, viewwindowy+4); the
@@ -163,6 +190,12 @@ impl Doom {
             self.draw_patch_named("M_PAUSE", 126, 4);
         }
         self.menu_drawer();
+        // The new state is drawn: capture it as the wipe's
+        // end screen, restore the start screen, and run
+        // the melt to completion.
+        if wiping {
+            self.wipe_end_and_step();
+        }
         // Track the wipe state (the C code sets oldgamestate
         // = wipegamestate = gamestate here).
         self.game.wipe_state = Some(self.game.state);

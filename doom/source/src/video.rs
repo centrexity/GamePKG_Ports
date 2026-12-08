@@ -21,6 +21,11 @@ pub const PALETTE_BYTES: usize = 256 * 3;
 pub struct Video {
     pub frame: [u8; SCREEN_SIZE],
     pub palette: [u8; 256 * 3],
+    // The whole PLAYPAL lump (14 palettes of 768 bytes),
+    // kept so set_palette can switch palettes (status-bar
+    // damage / bonus / radiation shifts). Empty when the
+    // lump was missing or short.
+    pub playpal: Vec<u8>,
     pub colormap: Vec<u8>,
 }
 
@@ -59,13 +64,15 @@ impl Video {
         Video {
             frame: [0u8; SCREEN_SIZE],
             palette: [0u8; 256 * 3],
+            playpal: Vec::new(),
             colormap: Vec::new(),
         }
     }
 
     // Read PLAYPAL palette 0 (the first 768 bytes of the lump)
-    // into self.palette. False when the lump is missing or short;
-    // the palette is left untouched in that case.
+    // into self.palette, and keep the whole lump in playpal
+    // for set_palette. False when the lump is missing or
+    // short; the palette is left untouched in that case.
     pub fn load_palette(&mut self, wad: &Wad) -> bool {
         match lump_data(wad, "PLAYPAL") {
             Some(data) if data.len() >= PALETTE_BYTES => {
@@ -74,9 +81,33 @@ impl Video {
                     self.palette[i] = data[i];
                     i = i + 1;
                 }
+                self.playpal.clear();
+                let mut j: usize = 0;
+                while j < data.len() {
+                    self.playpal.push(data[j]);
+                    j = j + 1;
+                }
                 true
             }
             _ => false,
+        }
+    }
+
+    // I_SetPalette: select PLAYPAL palette `index` (0..13).
+    // A no-op when the lump was never loaded or the index
+    // is out of range.
+    pub fn set_palette(&mut self, index: i32) {
+        if index < 0 || index >= 14 {
+            return;
+        }
+        let base = (index as usize) * PALETTE_BYTES;
+        if self.playpal.len() < base + PALETTE_BYTES {
+            return;
+        }
+        let mut i: usize = 0;
+        while i < PALETTE_BYTES {
+            self.palette[i] = self.playpal[base + i];
+            i = i + 1;
         }
     }
 

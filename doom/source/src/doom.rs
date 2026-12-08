@@ -16,6 +16,7 @@ use crate::d_iwad::{identify_game, GameIdentity};
 use crate::g_game::Game;
 use crate::hu_stuff::Hu;
 use crate::input;
+use crate::m_config::Config;
 use crate::m_menu::{key_char, Menu};
 use crate::p_mapdata::Level;
 use crate::r_defs::RData;
@@ -44,6 +45,27 @@ pub struct Doom {
     // loaded render data (textures, flats, sprites).
     pub render: Render,
     pub rdata: RData,
+    // Config (phase 5): default.cfg contents — bindings,
+    // volumes, screen size, messages, detail, gamma.
+    pub config: Config,
+    // Cached tick-save blob (phase 5): the host blob read
+    // once at startup, written back on every save/config
+    // change. None until the first host read.
+    pub save_blob: Option<Vec<u8>>,
+    // Status bar (phase 5, st_stuff): face state, widget
+    // lump indices, current palette.
+    pub st: crate::st_stuff::StatusBar,
+    // Intermission (phase 5, wi_stuff), finale (f_finale)
+    // and melt wipe (f_wipe) state.
+    pub wi: crate::wi_stuff::Intermission,
+    pub finale: crate::f_finale::Finale,
+    pub wipe: crate::f_wipe::Wipe,
+    // Automap (phase 5, am_map) and cheat state (m_cheat).
+    pub am: crate::am_map::Automap,
+    pub cheats: crate::m_cheat::Cheats,
+    // ENDOOM (phase 5, endoom): set once the end screen
+    // has been drawn into the framebuffer.
+    pub endoom_shown: bool,
 }
 
 impl Doom {
@@ -90,9 +112,21 @@ impl Doom {
             prev_keys: [false; 256],
             render: Render::new(),
             rdata: RData::new(),
+            config: Config::defaults(),
+            save_blob: None,
+            st: crate::st_stuff::StatusBar::new(),
+            wi: crate::wi_stuff::Intermission::new(),
+            finale: crate::f_finale::Finale::new(),
+            wipe: crate::f_wipe::Wipe::new(),
+            am: crate::am_map::Automap::new(),
+            cheats: crate::m_cheat::Cheats::new(),
+            endoom_shown: false,
         };
         doom.menu_init();
         doom.hu_init();
+        // Load the persisted config (and save-slot names)
+        // from the host tick-save blob, if one exists.
+        doom.load_persisted_config();
         // R_Init (r_main.c): once at startup, before the
         // first level loads — render data, sprite defs,
         // light tables, sky map, translation tables, and
