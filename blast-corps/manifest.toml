@@ -1,4 +1,4 @@
-title = "Blast Corps"
+title = "N64 - Blast Corps"
 description = "100% accurate, 100% Rust native port of Blast Corps (USA) (Rev 1) to GamePKG. Demolish buildings, clear routes and rescue survivors across 60 levels with 20 vehicles. Your ROM stays on your drive; no original game data is included in this package."
 author = "SirDorksAlot"
 homepage = "https://github.com/SirDorksAlot/blast"

@@ -29,17 +29,17 @@ Review the [published creator fingerprint](creator-identity.json) before approvi
 
 | Port | Recipe | Requirements |
 | --- | --- | --- |
-| Cube 2: Sauerbraten | [cube2](cube2) | GamePKG 0.1.15 on Linux and an original Sauerbraten installation; see [setup](CUBE2.md) |
-| DOOM | [doom](doom) | Current GamePKG main with the pinned DOOM engine and your own DOOM.WAD/DOOM2.WAD |
-| Zelda3 | [zelda3](zelda3) | GamePKG 0.1.6 or newer and your own Zelda: A Link to the Past (USA) ROM |
-| Arkanoo | [arkanoo](arkanoo) | GamePKG |
-| 2048 | [2048](2048) | GamePKG |
-| Halo: Combat Evolved | [halo](halo) | GamePKG 0.1.17 or newer. On 64-bit Linux the default is linux-x86_64. 32-bit Linux and both Windows cross builds are ready. You supply the Xbox disc or extracted maps. The package has no Halo assets and no OpenCE source. See [HALO.md](HALO.md). |
+| PC - Cube 2: Sauerbraten | [cube2](cube2) | GamePKG 0.1.15 on Linux and an original Sauerbraten installation; see [setup](CUBE2.md) |
+| PC - DOOM | [doom](doom) | Current GamePKG main with the pinned DOOM engine and your own DOOM.WAD/DOOM2.WAD |
+| SNES - Zelda3 | [zelda3](zelda3) | GamePKG 0.1.6 or newer and your own Zelda: A Link to the Past (USA) ROM |
+| GamePKG - Arkanoo | [arkanoo](arkanoo) | GamePKG |
+| GamePKG - 2048 | [2048](2048) | GamePKG |
+| XBOX - Halo: Combat Evolved | [halo](halo) | GamePKG 0.1.17 or newer. On 64-bit Linux the default is linux-x86_64. 32-bit Linux and both Windows cross builds are ready. You supply the Xbox disc or extracted maps. The package has no Halo assets and no OpenCE source. See [HALO.md](HALO.md). |
 | Pokemon Yellow | [pokemon-yellow](pokemon-yellow) | GamePKG 0.2.3 native services and your own clean Pokemon Yellow (UE) ROM. No ROM or extracted assets are included. |
-| Blast Corps | [blast-corps](blast-corps) | GamePKG 0.1.38 or newer and your own Blast Corps (USA) (Rev 1) ROM. No ROM or extracted assets are included. |
-| Twisted Metal 2 | [twisted-metal-2](twisted-metal-2) | GamePKG 0.1.38 or newer and your own Twisted Metal 2 (USA) PS1 disc. No ROM or extracted assets are included. |
+| N64 - Blast Corps | [blast-corps](blast-corps) | GamePKG 0.1.38 or newer and your own Blast Corps (USA) (Rev 1) ROM. No ROM or extracted assets are included. |
+| PS1 - Twisted Metal 2 | [twisted-metal-2](twisted-metal-2) | GamePKG 0.1.38 or newer and your own Twisted Metal 2 (USA) PS1 disc. No ROM or extracted assets are included. |
 
-| Super Mario Sunshine | [super-mario-sunshine](super-mario-sunshine) | GamePKG native services and your own supported GMSE01 disc image (including RVZ). No Nintendo code or assets are included. See [SMS.md](SMS.md). |
+| GC - Super Mario Sunshine | [super-mario-sunshine](super-mario-sunshine) | GamePKG native services and your own supported GMSE01 disc image (including RVZ). No Nintendo code or assets are included. See [SMS.md](SMS.md). |
 
 ## Native gameplay preview
 

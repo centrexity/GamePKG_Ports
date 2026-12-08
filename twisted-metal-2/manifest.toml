@@ -1,4 +1,4 @@
-title = "Twisted Metal 2"
+title = "PS1 - Twisted Metal 2"
 description = "100% Rust native port of Twisted Metal 2 (PlayStation, 1996) to GamePKG. Vehicular combat across 8 arenas with 15 cars. Your disc stays on your drive; no original game data is included in this package."
 author = "SirDorksAlot"
 homepage = "https://github.com/SirDorksAlot/tm2"
