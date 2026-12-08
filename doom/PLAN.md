@@ -628,6 +628,81 @@ are the `GameState` cell and `const` tables.
   sim split; the melt-wipe M_Random fix above is the
   only face-related change and it is verified.
 
+- **Phase 6 close-out — merge + final verification
+  (done 2026-12-08, main `72fab5e`).** The three Phase 6
+  branches merged into main (frametimes `5785db9`,
+  playthrough `f5a710d`, gaps `72fab5e`; combined diff vs
+  `bab3709`: 11 files, +1306/−97). Merge conflicts in
+  `doom/PLAN.md` (2) and `doom/source/src/main.rs` (1)
+  resolved by keeping both sides (all three `--frametimes` /
+  `--planedump` / `--fuzztrace` arg branches, all three
+  PLAN entries).
+  Final verification on the merged build (coordinator,
+  each baseline run twice, byte-identical): `cargo test
+  --release` 273 passed, 0 failed (263 + 1 playthrough +
+  9 gaps), 0 warnings; `cargo build --release` clean;
+  hostcheck (`doom-hostcheck.py`) exit 0, 0 errors;
+  `check_catalog.py` passes (11 entries); 0 `#[derive]`,
+  0 unsafe; banned std only in 2 test-only reads
+  (`wad.rs:170`, `video.rs:170`) and comments. Title
+  `d42d8d33`; DEMO1 sim `49585b58` / frame `03640909`;
+  DEMO2 `7212c867` / `5ab43ab0`; DEMO3 `e4bc2184` /
+  `d9e5bca0`; scripted play `d99ace1c`; attract 5000
+  `28d7f540` (moved from `70af2b25` by the gaps wipe
+  face fix, as predicted — the brief's `137f57f4` was
+  the pre-STBAR value). Savetest PASS (`50c08603` →
+  `169d85e4`). Pixel comparison re-verified on the
+  merged binary (fresh dumps, D2/Stage B method):
+  title 100% full-frame; E1M1 idle t1/t10/t35/t70 100%
+  FULL-frame; E1M5 idle t1 100%, t10 99.9907% view
+  (5 px fuzz edge, known); DEMO1 t10 99.9944%, t20
+  99.9981%, t50 100%, t100 99.9554% view, t150
+  99.9126%, t200 100%, t210 100% (was 98.5268% in
+  Stage B — the t970 sight fix put the player on the
+  exact vanilla position). Frame times: 10 ms standard
+  met in the reproducible sense (means 0.39–0.82 ms,
+  worst steady 6.6 ms; over-budget frames are isolated
+  host-noise spikes with zero repeating tic keys).
+  Playthrough: E1M1 exit → intermission → E1M2 done
+  live, no cheats, pinned as lib test
+  `g_game::tests::e1m1_exit_to_e1m2` (E1M2 end
+  sim_hash `0x4fb79c79`). E1M2 → E1M3 NOT completed
+  after two attempts: the red-key route works (key
+  pickup, red door ld 527/528 opens, player walked
+  through to sector 36) but the player died on
+  survivability (first attempt health 0 at (336,232);
+  retry health 5, body-blocked at (-1178,414)). The
+  documented next fix is an armor detour before the
+  red door (green armor (240,432) + medikit (240,336)
+  via door ld 378, approach at y≈288). E1M3–E1M9 not
+  attempted. No port bug was found in the E1M2
+  attempts (USE range 64, door rise ~28 tics, door
+  span centring are all vanilla-correct).
+  Incident (2026-12-08 ~23:20): the staging directory
+  (`~/workspace/gamepkg-ports-staging/`) was wiped and
+  replaced by a copy of the guest source; the WAD, the
+  hostcheck script, the comparison reference and all
+  Phase 6 evidence logs were lost from the machine.
+  The WAD was re-downloaded from the official URL and
+  MD5-verified identical (`1cd63c5d…`), and the
+  baselines above were re-run on the merged binary
+  after the restore (all match). The verification
+  numbers in this record survive; the raw logs do not.
+  The repos, worktrees, doom-dev binary, Blast ROM and
+  TM2 disc were unaffected.
+  Remaining known deviations: the t211 ledge-drop sim
+  split (open, as before — the demo now syncs the full
+  1710 tics by per-tic trace, but the split is still
+  listed open from Stage B); E1M2–E1M9 episode
+  playthrough incomplete (see above); real-host
+  behaviour (ROM-grant timing, `gamepkg run`)
+  unverified; idmus on this v1.9 WAD stops the music
+  for a DOOM II track whose lump is absent instead of
+  crashing as vanilla would; the 16-slot button list
+  skips a new button instead of `I_Error`ing when
+  full; cheats are disabled during demo playback
+  (documented, keeps demos deterministic).
+
 ## Verification bar (same as TM2/Blast)
 
 Host-faithful stub check 0 errors; `cargo test --release`
