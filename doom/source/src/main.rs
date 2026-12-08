@@ -199,7 +199,7 @@ fn monsters_alive(doom: &Doom) -> usize {
 // ammo and counts, plus monsters alive and the sim hash.
 fn print_sim_state(doom: &Doom, label: &str) {
     let p = &doom.game.players[doom.game.console_player];
-    let (x, y, z, angle) = match p.mo {
+    let (x, y, z, angle, zraw, floorz) = match p.mo {
         Some(m) if m < doom.level.mobjs.len() => {
             let mo = &doom.level.mobjs[m];
             (
@@ -207,18 +207,24 @@ fn print_sim_state(doom: &Doom, label: &str) {
                 mo.y / doom::fixed::FRACUNIT,
                 mo.z / doom::fixed::FRACUNIT,
                 ((mo.angle as u64 * 360) >> 32) as u32,
+                mo.z,
+                mo.floorz,
             )
         }
-        _ => (0, 0, 0, 0),
+        _ => (0, 0, 0, 0, 0, 0),
     };
     println!(
-        "{}: state={} leveltime={} pos=({},{},{}) angle={} health={} armor={} cheats={} ammo=[{},{},{},{}] kills={}/{} items={}/{} secrets={}/{} monsters_alive={} sim_hash={:08x}",
+        "{}: state={} episode={} map={} leveltime={} pos=({},{},{}) zraw={} floorz={} angle={} health={} armor={} cheats={} ammo=[{},{},{},{}] kills={}/{} items={}/{} secrets={}/{} monsters_alive={} sim_hash={:08x}",
         label,
         state_name(doom),
+        doom.game.episode,
+        doom.game.map,
         doom.level.leveltime,
         x,
         y,
         z,
+        zraw,
+        floorz,
         angle,
         p.health,
         p.armorpoints,
