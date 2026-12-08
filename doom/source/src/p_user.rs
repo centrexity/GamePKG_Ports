@@ -24,9 +24,10 @@
 //   light/door special to 0 (only 4, 5, 7, 9, 11, 16 can
 //   still be set), so the arm is unreachable on a real
 //   level and must not abort the package.
-// - Secret sectors (special 9) set the HUD message
-//   "You found a secret area!". Vanilla sets no message
-//   here; the message is added per the Phase 3 task.
+// - Secret sectors (special 9) set no HUD message:
+//   vanilla counts the secret and clears the special
+//   only. (A "You found a secret area!" message was
+//   added per the Phase 3 task and removed in Phase 6.)
 // - P_DeathThink turns the view toward the killer with
 //   R_PointToAngle2, the canonical renderer copy
 //   (crate::r_bsp::point_to_angle) since Phase 4.
@@ -67,7 +68,11 @@ const ANG5: Angle = ANG90 / 18;
 // Ticcmd weapon bits (d_event.h BT_WEAPONMASK = 8+16+32).
 // g_game.rs carries BT_CHANGE / BT_WEAPONSHIFT but not the
 // mask, and only the GamePlayer expansion may be edited
-// there, so the mask lives here.
+// there, so the mask lives here. This is also the only
+// place vanilla applies it: upstream uses BT_WEAPONMASK
+// exactly once, in P_PlayerThink (p_user.c:281); p_pspr
+// works with pendingweapon/readyweapon, which this block
+// sets. Verified in Phase 6 — no second use to reconcile.
 const BT_WEAPONMASK: u8 = 8 + 16 + 32;
 
 
@@ -321,10 +326,13 @@ pub fn player_in_special_sector(doom: &mut Doom, player_idx: usize) {
             }
         }
         9 => {
-            // SECRET SECTOR
+            // SECRET SECTOR: count it and clear the
+            // special so it fires once. Vanilla sets no
+            // HUD message here (the "You found a secret
+            // area!" text was a source-port addition);
+            // the message was removed in Phase 6.
             doom.game.players[player_idx].secretcount += 1;
             doom.level.sectors[sector_idx].special = 0;
-            doom.set_player_message(player_idx, "You found a secret area!");
         }
         11 => {
             // EXIT SUPER DAMAGE! (for E1M8 finale)
@@ -759,6 +767,9 @@ mod tests {
         player_in_special_sector(&mut doom, 0);
         assert_eq!(doom.game.players[0].secretcount, 1);
         assert_eq!(doom.level.sectors[0].special, 0);
-        assert!(doom.game.players[0].message_len > 0);
+        // Vanilla sets no HUD message for a secret sector
+        // (Phase 6 removed the added one): the message
+        // slot stays empty.
+        assert_eq!(doom.game.players[0].message_len, 0);
     }
 }

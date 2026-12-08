@@ -15,12 +15,15 @@
 //   bottom-texture height around the sector, read from the
 //   renderer's texture table (r_data::texture_height) since
 //   Phase 4; see the RaiseToTexture arm of ev_do_floor.
-// - Buttons (P_StartButton / the 35-tic switch revert): the C
-//   buttonlist has no home in Level (p_mapdata.rs) or Doom, so
-//   change_switch_texture with use_again=true swaps the texture
-//   immediately and the timed revert cannot be stored; the
-//   revert needs a Level button list. update_specials therefore
-//   cannot run button timers. See the report.
+// - Buttons (P_StartButton / the 35-tic switch revert):
+//   Level.buttons holds the 16 button_t slots (see
+//   p_mapdata.rs); change_switch_texture starts one on a
+//   use_again swap and update_specials counts them down
+//   and restores the original texture at zero, as in
+//   P_UpdateSpecials. (One C quirk is NOT carried over:
+//   P_StartButton I_Errors when all 16 slots are busy —
+//   the guest silently skips the new button instead of
+//   crashing the game.)
 // - Flat/texture animation (P_UpdateSpecials): the
 //   translation tables live in rdata (Phase 4 renderer
 //   state) and the anim list in rdata.anims, built once
@@ -70,7 +73,7 @@ use crate::fixed::{Fixed, FRACUNIT};
 use crate::g_game::{GameAction, TICRATE};
 use crate::info::{CardType, MobjType};
 use crate::p_map::{change_sector, teleport_move};
-use crate::p_mapdata::Level;
+use crate::p_mapdata::{Button, Level};
 use crate::p_mobj::{spawn_mobj, MF_MISSILE};
 use crate::p_tick::{add_thinker, Thinker};
 use crate::r_data::{flat_num_for_name, texture_height, texture_num_for_name};
@@ -94,9 +97,10 @@ pub const GLOWSPEED: i32 = 8;
 pub const STROBEBRIGHT: i32 = 5;
 pub const FASTDARK: i32 = 15;
 pub const SLOWDARK: i32 = 35;
-// Switch revert time (BUTTONTIME). The button list itself has
-// no Level storage yet (see the header note), so this is the
-// documented revert delay, not yet a running timer.
+// Switch revert time (BUTTONTIME) and the button-list
+// capacity (MAXBUTTONS). The list itself lives in Level
+// (p_mapdata.rs); change_switch_texture starts a button
+// on a use_again swap and update_specials counts it down.
 pub const BUTTONTIME: i32 = 35;
 pub const MAXBUTTONS: usize = 16;
 
@@ -2108,6 +2112,33 @@ pub fn update_specials(doom: &mut Doom) {
         }
         i = i + 1;
     }
+    // Buttons (P_UpdateSpecials, p_spec.c): count each
+    // live button down one tic; at zero restore its
+    // original texture, play the switch sound at the
+    // button's sector, and clear the slot.
+    let mut i: usize = 0;
+    while i < MAXBUTTONS {
+        if doom.level.buttons[i].btimer != 0 {
+            doom.level.buttons[i].btimer -= 1;
+            if doom.level.buttons[i].btimer == 0 {
+                let b: Button = doom.level.buttons[i];
+                if let Some(line_idx) = b.line {
+                    let sidenum = doom.level.lines[line_idx].sidenum[0];
+                    if sidenum >= 0 {
+                        let side = sidenum as usize;
+                        match b.where_ {
+                            0 => doom.level.sides[side].toptexture = b.btexture,
+                            1 => doom.level.sides[side].midtexture = b.btexture,
+                            _ => doom.level.sides[side].bottomtexture = b.btexture,
+                        }
+                    }
+                }
+                doom.s_start_sound_sector(b.sector, SfxId::Swtchn);
+                doom.level.buttons[i] = Button::new();
+            }
+        }
+        i = i + 1;
+    }
 }
 
 // Flat/texture animation sequences (p_spec.c animdefs):
@@ -2993,6 +3024,42 @@ const SWITCH_NAMES: [[u8; 8]; 80] = [
 // That timer has no Level storage yet (see header), so the
 // swap itself is done here and the timed revert is pending
 // that storage. (Sound: phase 5.)
+// P_StartButton (p_switch.c): start a button counting
+// down till it turns off. If this line already has a
+// live button, the press is ignored (the texture stays
+// swapped and the original timer keeps running). If no
+// slot is free, vanilla I_Errors — the guest skips the
+// new button instead.
+pub fn start_button(doom: &mut Doom, line_idx: usize, where_: u8, texture: [u8; 8]) {
+    let mut i: usize = 0;
+    while i < MAXBUTTONS {
+        if doom.level.buttons[i].btimer != 0
+            && doom.level.buttons[i].line == Some(line_idx)
+        {
+            return;
+        }
+        i = i + 1;
+    }
+    let mut i: usize = 0;
+    while i < MAXBUTTONS {
+        if doom.level.buttons[i].btimer == 0 {
+            let sidenum = doom.level.lines[line_idx].sidenum[0];
+            let sector = if sidenum >= 0 {
+                doom.level.sides[sidenum as usize].sector
+            } else {
+                0
+            };
+            doom.level.buttons[i].line = Some(line_idx);
+            doom.level.buttons[i].where_ = where_;
+            doom.level.buttons[i].btexture = texture;
+            doom.level.buttons[i].btimer = BUTTONTIME;
+            doom.level.buttons[i].sector = sector;
+            return;
+        }
+        i = i + 1;
+    }
+}
+
 pub fn change_switch_texture(doom: &mut Doom, line_idx: usize, use_again: bool) {
     if !use_again {
         doom.level.lines[line_idx].special = 0;
@@ -3021,17 +3088,25 @@ pub fn change_switch_texture(doom: &mut Doom, line_idx: usize, use_again: bool) 
             doom.s_start_sound_sector(switch_sector, switch_sound);
             doom.level.sides[side].toptexture = SWITCH_NAMES[i ^ 1];
             // P_StartButton(line, top, ...) when use_again —
-            // no button storage yet (see header).
+            // the button stores the ORIGINAL texture and
+            // update_specials restores it after BUTTONTIME.
+            if use_again {
+                start_button(doom, line_idx, 0, SWITCH_NAMES[i]);
+            }
             return;
         } else if SWITCH_NAMES[i] == tex_mid {
             doom.s_start_sound_sector(switch_sector, switch_sound);
             doom.level.sides[side].midtexture = SWITCH_NAMES[i ^ 1];
-            // P_StartButton(line, middle, ...).
+            if use_again {
+                start_button(doom, line_idx, 1, SWITCH_NAMES[i]);
+            }
             return;
         } else if SWITCH_NAMES[i] == tex_bot {
             doom.s_start_sound_sector(switch_sector, switch_sound);
             doom.level.sides[side].bottomtexture = SWITCH_NAMES[i ^ 1];
-            // P_StartButton(line, bottom, ...).
+            if use_again {
+                start_button(doom, line_idx, 2, SWITCH_NAMES[i]);
+            }
             return;
         }
         i = i + 1;
@@ -3388,11 +3463,13 @@ pub fn think_fire_flicker(doom: &mut Doom, mut flicker: FireFlicker) -> Option<F
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::d_iwad::Skill;
     use crate::doom::Doom;
     use crate::fixed::FRACUNIT;
     use crate::info::MobjType;
     use crate::p_mapdata::{Level, Line, Sector, Side, SlopeType};
     use crate::p_mobj::Mobj;
+    use crate::p_setup::setup_level;
     use crate::p_tick::Thinker;
     use crate::video::{read_test_wad, test_wad_from_bytes};
 
@@ -3564,6 +3641,127 @@ mod tests {
         doom.level.sides[0].midtexture = *b"DOOR3\0\0\0";
         change_switch_texture(&mut doom, 0, true);
         assert_eq!(doom.level.sides[0].midtexture, *b"DOOR3\0\0\0");
+    }
+
+    #[test]
+    fn button_reverts_after_35_tics() {
+        let mut doom = match real_doom() {
+            Some(d) => d,
+            None => return,
+        };
+        let mut level = Level::new();
+        level.sectors.push(new_sector(0, 128 * FRACUNIT, 0, 0));
+        let mut side = new_side(0);
+        side.midtexture = *b"SW1BRCOM";
+        level.sides.push(side);
+        let mut line = new_line(7, 0, 0, None);
+        line.sidenum = [0, -1];
+        level.lines.push(line);
+        doom.level = level;
+
+        // Press the button: swaps, starts a 35-tic timer,
+        // and stores the original texture.
+        change_switch_texture(&mut doom, 0, true);
+        assert_eq!(doom.level.sides[0].midtexture, *b"SW2BRCOM");
+        assert_eq!(doom.level.buttons[0].btimer, BUTTONTIME);
+        assert_eq!(doom.level.buttons[0].btexture, *b"SW1BRCOM");
+        // 34 tics: still swapped.
+        let mut t = 0;
+        while t < BUTTONTIME - 1 {
+            update_specials(&mut doom);
+            t = t + 1;
+        }
+        assert_eq!(doom.level.sides[0].midtexture, *b"SW2BRCOM");
+        assert_eq!(doom.level.buttons[0].btimer, 1);
+        // The 35th tic restores the original texture and
+        // clears the slot.
+        update_specials(&mut doom);
+        assert_eq!(doom.level.sides[0].midtexture, *b"SW1BRCOM");
+        assert_eq!(doom.level.buttons[0].btimer, 0);
+    }
+
+    #[test]
+    fn button_press_while_live_does_not_restart() {
+        let mut doom = match real_doom() {
+            Some(d) => d,
+            None => return,
+        };
+        let mut level = Level::new();
+        level.sectors.push(new_sector(0, 128 * FRACUNIT, 0, 0));
+        let mut side = new_side(0);
+        side.midtexture = *b"SW1BRCOM";
+        level.sides.push(side);
+        let mut line = new_line(7, 0, 0, None);
+        line.sidenum = [0, -1];
+        level.lines.push(line);
+        doom.level = level;
+
+        change_switch_texture(&mut doom, 0, true);
+        // A second press swaps the texture back (the pair
+        // is symmetric) but does not add a second button
+        // and does not restart the first timer
+        // (P_StartButton returns early for a live line).
+        change_switch_texture(&mut doom, 0, true);
+        let mut live = 0;
+        let mut i = 0;
+        while i < MAXBUTTONS {
+            if doom.level.buttons[i].btimer != 0 {
+                live = live + 1;
+            }
+            i = i + 1;
+        }
+        assert_eq!(live, 1);
+        assert_eq!(doom.level.buttons[0].btimer, BUTTONTIME);
+        assert_eq!(doom.level.buttons[0].btexture, *b"SW1BRCOM");
+    }
+
+    #[test]
+    fn raise_to_texture_e2m2_special_30() {
+        // Gap 7: E2M2's only special-30 line (1495, tag 9)
+        // raises sectors 154-156 from floor 24 to
+        // 24 + 72 = 96 — the shortest bottom texture on
+        // their two-sided lines is COMPTALL, 72 tall
+        // (computed from the WAD's TEXTURE1, two-sided
+        // lines only, as the C code requires). DEMO2
+        // never reaches the line (its player x peaks at
+        // 1677; the line is at x 2048-2240, y 4224), so
+        // the arm is exercised here on the real map
+        // instead of via a demo.
+        let mut doom = match real_doom() {
+            Some(d) => d,
+            None => return,
+        };
+        setup_level(&mut doom, 2, 2, 1, Skill::Medium);
+        assert_eq!(doom.level.lines[1495].special, 30);
+        assert_eq!(doom.level.lines[1495].tag, 9);
+        let mut s = 154usize;
+        while s <= 156 {
+            assert_eq!(doom.level.sectors[s].floorheight, 24 * FRACUNIT);
+            s = s + 1;
+        }
+        let player = match doom.game.players[0].mo {
+            Some(m) => m,
+            None => return,
+        };
+        // Walk the line: it is a once-only trigger, so
+        // the special clears and one RaiseToTexture floor
+        // thinker per tagged sector is created.
+        cross_special_line(&mut doom, 1495, 0, player);
+        assert_eq!(doom.level.lines[1495].special, 0);
+        let mut raised = 0;
+        let mut i = 0;
+        while i < doom.level.thinkers.len() {
+            if let Thinker::Floor(f) = &doom.level.thinkers[i] {
+                if f.kind == FloorType::RaiseToTexture {
+                    assert_eq!(f.floordestheight, 96 * FRACUNIT);
+                    assert_eq!(f.direction, 1);
+                    assert!(f.sector == 154 || f.sector == 155 || f.sector == 156);
+                    raised = raised + 1;
+                }
+            }
+            i = i + 1;
+        }
+        assert_eq!(raised, 3);
     }
 
     #[test]

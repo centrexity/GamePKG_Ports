@@ -434,6 +434,150 @@ fn write_dump(path: &str, frame: &[u8; SCREEN_SIZE]) {
     }
 }
 
+// Dev-only visplane dump (gap-1 investigation): every visplane's
+// key and top/bottom arrays, in the same text format as the C
+// harness's R_DumpPlanesDbg, so the two can be diffed directly.
+fn write_planedump(doom: &Doom, path: &str) {
+    let mut out = String::new();
+    out.push_str(&format!("numvisplanes {}\n", doom.render.num_visplanes));
+    let mut i: usize = 0;
+    while i < doom.render.num_visplanes {
+        let pl = doom.render.visplanes[i];
+        out.push_str(&format!(
+            "plane {} height {} picnum {} lightlevel {} minx {} maxx {}\n",
+            i, pl.height, pl.picnum, pl.lightlevel, pl.minx, pl.maxx
+        ));
+        out.push_str(" top");
+        let mut x: usize = 0;
+        while x < 320 {
+            out.push_str(&format!(" {}", pl.top[x]));
+            x = x + 1;
+        }
+        out.push_str("\n bottom");
+        let mut x: usize = 0;
+        while x < 320 {
+            out.push_str(&format!(" {}", pl.bottom[x]));
+            x = x + 1;
+        }
+        out.push_str("\n");
+        i = i + 1;
+    }
+    match std::fs::write(path, out) {
+        Ok(()) => println!("planedumped {}", path),
+        Err(e) => {
+            eprintln!("doom-dev: cannot write planedump {}: {}", path, e);
+            std::process::exit(2);
+        }
+    }
+}
+
+// Dev-only vissprite dump (gap-1 investigation), appended to
+// the plane dump: every projected sprite in array order with
+// its screen range, scale, column step and patch lump.
+fn write_spritedump(doom: &Doom, path: &str) {
+    use std::io::Write;
+    let mut f = match std::fs::OpenOptions::new().append(true).open(path) {
+        Ok(f) => f,
+        Err(e) => {
+            eprintln!("doom-dev: cannot append spritedump {}: {}", path, e);
+            std::process::exit(2);
+        }
+    };
+    let mut out = String::new();
+    out.push_str(&format!("numvissprites {}\n", doom.render.num_vissprites));
+    let mut i: usize = 0;
+    while i < doom.render.num_vissprites {
+        let s = doom.render.vissprites[i];
+        let pname = match doom.wad.lump((s.patch + doom.rdata.firstspritelump) as usize) {
+            Some(l) => {
+                let mut n = String::new();
+                let mut k: usize = 0;
+                while k < 8 && l.name[k] != 0 {
+                    n.push(l.name[k] as char);
+                    k = k + 1;
+                }
+                n
+            }
+            None => String::from("?"),
+        };
+        out.push_str(&format!(
+            "sprite {} patch={} x1={} x2={} gx={} gy={} gz={} gzt={} scale={} xiscale={} startfrac={} texturemid={} colormap={} flags={}\n",
+            i, pname, s.x1, s.x2, s.gx, s.gy, s.gz, s.gzt, s.scale, s.xiscale, s.startfrac,
+            s.texturemid, s.colormap, s.mobjflags
+        ));
+        i = i + 1;
+    }
+    if f.write_all(out.as_bytes()).is_err() {
+        eprintln!("doom-dev: cannot write spritedump {}", path);
+        std::process::exit(2);
+    }
+}
+
+// Dev-only drawseg dump (gap-1 investigation), appended to the
+// plane dump: every drawseg with its sprite clip arrays, in the
+// same format as the C harness's R_DumpDrawSegsDbg.
+fn write_drawsegdump(doom: &Doom, path: &str) {
+    use std::io::Write;
+    let mut f = match std::fs::OpenOptions::new().append(true).open(path) {
+        Ok(f) => f,
+        Err(e) => {
+            eprintln!("doom-dev: cannot append drawsegdump {}: {}", path, e);
+            std::process::exit(2);
+        }
+    };
+    let mut out = String::new();
+    out.push_str(&format!("numdrawsegs {}\n", doom.render.num_drawsegs));
+    let mut i: usize = 0;
+    while i < doom.render.num_drawsegs {
+        let ds = doom.render.drawsegs[i];
+        out.push_str(&format!(
+            "drawseg {} x1={} x2={} scale1={} scale2={} silhouette={} bsilheight={} tsilheight={}\n",
+            i, ds.x1, ds.x2, ds.scale1, ds.scale2, ds.silhouette, ds.bsilheight, ds.tsilheight
+        ));
+        match ds.sprtopclip {
+            Some(off) => {
+                out.push_str(" sprtopclip");
+                let mut x = ds.x1;
+                while x <= ds.x2 {
+                    let idx = off.wrapping_add(x as usize);
+                    let v = if idx < doom.render.openings.len() {
+                        doom.render.openings[idx]
+                    } else {
+                        0
+                    };
+                    out.push_str(&format!(" {}", v));
+                    x = x + 1;
+                }
+                out.push_str("\n");
+            }
+            None => out.push_str(" sprtopclip none\n"),
+        }
+        match ds.sprbottomclip {
+            Some(off) => {
+                out.push_str(" sprbottomclip");
+                let mut x = ds.x1;
+                while x <= ds.x2 {
+                    let idx = off.wrapping_add(x as usize);
+                    let v = if idx < doom.render.openings.len() {
+                        doom.render.openings[idx]
+                    } else {
+                        0
+                    };
+                    out.push_str(&format!(" {}", v));
+                    x = x + 1;
+                }
+                out.push_str("\n");
+            }
+            None => out.push_str(" sprbottomclip none\n"),
+        }
+        i = i + 1;
+    }
+    if f.write_all(out.as_bytes()).is_err() {
+        eprintln!("doom-dev: cannot write drawsegdump {}", path);
+        std::process::exit(2);
+    }
+}
+
 fn pagename(doom: &Doom) -> String {
     let n = doom.game.pagename;
     let mut s = String::new();
@@ -572,6 +716,8 @@ fn main() {
     let mut map: i32 = 1;
     let mut attract = false;
     let mut dump: Option<String> = None;
+    let mut planedump: Option<String> = None;
+    let mut fuzztrace = false;
     let mut trace: Option<(u64, u64)> = None;
     let mut mobdump: Option<(u64, String)> = None;
     let mut audio: Option<String> = None;
@@ -621,6 +767,11 @@ fn main() {
         } else if args[i] == "--frametimes" && i + 1 < args.len() {
             frametimes = Some(args[i + 1].clone());
             i = i + 1;
+        } else if args[i] == "--planedump" && i + 1 < args.len() {
+            planedump = Some(args[i + 1].clone());
+            i = i + 1;
+        } else if args[i] == "--fuzztrace" {
+            fuzztrace = true;
         } else if args[i] == "--dump" && i + 1 < args.len() {
             dump = Some(args[i + 1].clone());
             i = i + 1;
@@ -921,8 +1072,21 @@ fn main() {
         // C reference's gametic-N frame shows.
         doom.defer_init_new(skill, episode, map);
         let mut t: u64 = 0;
+        let mut mobdump_done = false;
         while t < idle_tics {
             doom.tick();
+            if fuzztrace {
+                println!(
+                    "fuzz leveltime={} fuzzpos={}",
+                    doom.level.leveltime, doom.render.fuzzpos
+                );
+            }
+            if let Some((mt, mpath)) = &mobdump {
+                if !mobdump_done && doom.level.leveltime as u64 == *mt {
+                    write_mobdump(&doom, mpath);
+                    mobdump_done = true;
+                }
+            }
             t = t + 1;
         }
         print_sim_state(&doom, "idle end");
@@ -933,6 +1097,11 @@ fn main() {
         );
         if let Some(path) = &dump {
             write_dump(path, &doom.video.frame);
+        }
+        if let Some(path) = &planedump {
+            write_planedump(&doom, path);
+            write_spritedump(&doom, path);
+            write_drawsegdump(&doom, path);
         }
                 if let Some(path) = &audio {
             write_audio(path, &doom);

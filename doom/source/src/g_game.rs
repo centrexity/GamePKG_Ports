@@ -378,6 +378,12 @@ impl Game {
             state: GameState::DemoScreen,
             action: GameAction::Nothing,
             old_state: GameState::DemoScreen,
+            // C's gameskill global (g_game.c) is zero-
+            // initialised, i.e. sk_baby — so is this. It is
+            // inert: init_new / do_play_demo / the load
+            // path all set it before any level runs, and
+            // setup_level stores the skill it is passed
+            // before spawning things. Verified in Phase 6.
             skill: Skill::Baby,
             episode: 1,
             map: 1,

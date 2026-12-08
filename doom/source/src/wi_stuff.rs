@@ -14,8 +14,10 @@
 // the same stream vanilla uses, separate from P_Random,
 // so it cannot desync demos.
 
+use crate::d_iwad::GameMode;
 use crate::doom::Doom;
 use crate::g_game::{GameState, BT_ATTACK, BT_USE, TICRATE};
+use crate::sounds::{MusicId, SfxId};
 use crate::v_video;
 use crate::wad::Wad;
 
@@ -805,10 +807,12 @@ impl Doom {
         }
     }
 
-    // WI_updateStats (wi_stuff.c, single player). Sounds
-    // (sfx_pistol / sfx_barexp / sfx_sgcock) are phase 5
-    // sound work — the counts and state transitions are
-    // exact without them.
+    // WI_updateStats (wi_stuff.c, single player). The
+    // count ticks (sfx_pistol every 4th bcnt), the
+    // section-end barexp and the final sgcock are wired
+    // here at the exact C points; they are UI sounds at
+    // full volume (NULL origin) and never touch P_Random,
+    // so they cannot desync demos.
     fn wi_update_stats(&mut self) {
         self.wi_update_animated_back();
         let me = self.wi.me;
@@ -824,27 +828,43 @@ impl Doom {
             self.wi.cnt_secret = secret_pct;
             self.wi.cnt_time = time_s;
             self.wi.cnt_par = par_s;
+            self.s_start_sound(None, SfxId::Barexp);
             self.wi.sp_state = 10;
         }
         if self.wi.sp_state == 2 {
             self.wi.cnt_kills = self.wi.cnt_kills + 2;
+            if self.wi.bcnt & 3 == 0 {
+                self.s_start_sound(None, SfxId::Pistol);
+            }
             if self.wi.cnt_kills >= kills_pct {
                 self.wi.cnt_kills = kills_pct;
+                self.s_start_sound(None, SfxId::Barexp);
                 self.wi.sp_state = self.wi.sp_state + 1;
             }
         } else if self.wi.sp_state == 4 {
             self.wi.cnt_items = self.wi.cnt_items + 2;
+            if self.wi.bcnt & 3 == 0 {
+                self.s_start_sound(None, SfxId::Pistol);
+            }
             if self.wi.cnt_items >= items_pct {
                 self.wi.cnt_items = items_pct;
+                self.s_start_sound(None, SfxId::Barexp);
                 self.wi.sp_state = self.wi.sp_state + 1;
             }
         } else if self.wi.sp_state == 6 {
             self.wi.cnt_secret = self.wi.cnt_secret + 2;
+            if self.wi.bcnt & 3 == 0 {
+                self.s_start_sound(None, SfxId::Pistol);
+            }
             if self.wi.cnt_secret >= secret_pct {
                 self.wi.cnt_secret = secret_pct;
+                self.s_start_sound(None, SfxId::Barexp);
                 self.wi.sp_state = self.wi.sp_state + 1;
             }
         } else if self.wi.sp_state == 8 {
+            if self.wi.bcnt & 3 == 0 {
+                self.s_start_sound(None, SfxId::Pistol);
+            }
             self.wi.cnt_time = self.wi.cnt_time + 3;
             if self.wi.cnt_time >= time_s {
                 self.wi.cnt_time = time_s;
@@ -853,11 +873,13 @@ impl Doom {
             if self.wi.cnt_par >= par_s {
                 self.wi.cnt_par = par_s;
                 if self.wi.cnt_time >= time_s {
+                    self.s_start_sound(None, SfxId::Barexp);
                     self.wi.sp_state = self.wi.sp_state + 1;
                 }
             }
         } else if self.wi.sp_state == 10 {
             if self.wi.acceleratestage != 0 {
+                self.s_start_sound(None, SfxId::Sgcock);
                 if self.identity.mode == crate::d_iwad::GameMode::Commercial {
                     self.wi_init_no_state();
                 } else {
@@ -907,10 +929,18 @@ impl Doom {
     }
 
     // WI_Ticker (wi_stuff.c): bcnt, accelerate, dispatch.
-    // (The intermission music change at bcnt == 1 is phase
-    // 5 sound work.)
+    // At bcnt == 1 the intermission music starts
+    // (mus_inter, or mus_dm2int for commercial games),
+    // looping — the same S_ChangeMusic call as vanilla.
     pub fn wi_ticker(&mut self) {
         self.wi.bcnt = self.wi.bcnt + 1;
+        if self.wi.bcnt == 1 {
+            if self.identity.mode == GameMode::Commercial {
+                self.s_change_music(MusicId::Dm2int, true);
+            } else {
+                self.s_change_music(MusicId::Inter, true);
+            }
+        }
         self.wi_check_for_accelerate();
         match self.wi.state {
             WiState::StatCount => self.wi_update_stats(),
@@ -1215,6 +1245,48 @@ mod tests {
         assert_eq!(doom.wi.cnt_secret, 50);
         assert_eq!(doom.wi.cnt_time, 70);
         assert_eq!(doom.wi.cnt_par, 30);
+    }
+
+    #[test]
+    fn intermission_sounds_and_music() {
+        // Gap 8: the intermission music (mus_inter at
+        // bcnt == 1), the count ticks (sfx_pistol), the
+        // section-end barexps and the final sgcock.
+        let mut doom = match real_doom() {
+            Some(d) => d,
+            None => return,
+        };
+        doom.init_new(crate::d_iwad::Skill::Medium, 1, 1);
+        doom.do_load_level();
+        doom.level.totalkills = 20;
+        doom.level.totalitems = 10;
+        doom.level.totalsecret = 2;
+        doom.level.leveltime = 70 * TICRATE;
+        doom.game.players[0].killcount = 10;
+        doom.game.players[0].itemcount = 5;
+        doom.game.players[0].secretcount = 1;
+        doom.do_completed();
+        assert_eq!(doom.game.state, GameState::Intermission);
+        // The first intermission tic starts mus_inter.
+        doom.wi_ticker();
+        assert!(doom.sound.music_id == MusicId::Inter);
+        assert!(doom.sound.music_has_song);
+        // Tick until the counts finish (no accelerate).
+        let mut t = 0;
+        while doom.wi.sp_state != 10 && t < 2000 {
+            doom.wi_ticker();
+            t = t + 1;
+        }
+        assert_eq!(doom.wi.sp_state, 10);
+        // Count ticks and section-end barexps played.
+        assert!(doom.sound.started[SfxId::Pistol.as_usize()] > 0);
+        assert!(doom.sound.started[SfxId::Barexp.as_usize()] > 0);
+        // Accelerate out of state 10: sgcock, then the
+        // next-loc screen.
+        doom.wi.acceleratestage = 1;
+        doom.wi_ticker();
+        assert!(doom.sound.started[SfxId::Sgcock.as_usize()] > 0);
+        assert_eq!(doom.wi.state, WiState::ShowNextLoc);
     }
 
     #[test]

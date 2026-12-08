@@ -187,6 +187,43 @@ pub fn block_index(level: &Level, bx: i32, by: i32) -> Option<usize> {
     Some((by * level.blockmap.width + bx) as usize)
 }
 
+// Button (button_t, p_spec.h / p_switch.c): a pressed
+// switch that reverts to its original texture after
+// BUTTONTIME (35) tics. C keeps a global buttonlist[16]
+// zeroed at level load; the guest stores the same 16
+// slots in Level so a fresh Level starts empty. `where_`
+// is 0 top, 1 middle, 2 bottom; `btexture` is the
+// ORIGINAL texture to restore; `sector` is the line's
+// front sector, whose sound origin the revert sound
+// plays at (C stores &line->frontsector->soundorg).
+pub struct Button {
+    pub line: Option<usize>,
+    pub where_: u8,
+    pub btexture: [u8; 8],
+    pub btimer: i32,
+    pub sector: usize,
+}
+
+impl Button {
+    pub fn new() -> Button {
+        Button {
+            line: None,
+            where_: 0,
+            btexture: [0; 8],
+            btimer: 0,
+            sector: 0,
+        }
+    }
+}
+
+impl Clone for Button {
+    fn clone(&self) -> Button {
+        *self
+    }
+}
+
+impl Copy for Button {}
+
 pub struct Level {
     pub vertexes: Vec<Vertex>,
     pub lines: Vec<Line>,
@@ -220,6 +257,9 @@ pub struct Level {
     pub itemrespawntime: [i32; 128],
     pub iquehead: usize,
     pub iquetail: usize,
+    // Pressed switches awaiting their 35-tic revert
+    // (button_t buttonlist[16], p_spec.h).
+    pub buttons: [Button; 16],
 }
 
 impl Level {
@@ -264,6 +304,7 @@ impl Level {
             itemrespawntime: [0; 128],
             iquehead: 0,
             iquetail: 0,
+            buttons: [Button::new(); 16],
         }
     }
 }
