@@ -160,14 +160,15 @@ fn play_keys(token: &str) -> Option<u8> {
         "TAB" => Some(input::KEY_TAB),
         "MAP" => Some(input::KEY_TAB),
         _ => {
-            // Single letters (A-Z -> lowercase) so a play
-            // script can type cheats and automap keys.
+            // Single letters (A-Z -> lowercase) and digits
+            // so a play script can type cheats (idclev + 2
+            // digits) and automap keys.
             let b = token.as_bytes();
             if b.len() == 1 {
                 let c = b[0];
                 if c >= b'A' && c <= b'Z' {
                     Some(c + 32)
-                } else if c >= b'a' && c <= b'z' {
+                } else if (c >= b'a' && c <= b'z') || (c >= b'0' && c <= b'9') {
                     Some(c)
                 } else {
                     None
