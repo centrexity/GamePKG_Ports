@@ -547,20 +547,37 @@ are the `GameState` cell and `const` tables.
     69, pos (-32,521), health 40, sim_hash 0x4fb79c79).
     Evidence: `doom-phase6-play-e1m1-e1m2.log` (drive26).
   - E1M2 exit → E1M3 DONE live 2026-12-08 evening (no cheats,
-    deterministic across two runs): a waypoint autopilot in the
-    dev binary (`--drive` / `--drive-file` / `--from-e1m1` /
-    `--drive-record`, main.rs, dev-only) steers through a
-    BFS-generated portal route (`~/workspace/doom-verification/
-    e1m2_gen_drive.py` → `e1m2_drive.txt`, 178 tokens). The
-    armor detour first (green armor (240,432) + medikit
-    (240,336) via doors ld 378/386, approach at y≈288), then
-    the shotgun (-176,496), red key (1136,352, sector 62),
-    red door ld 527/528, west staircase, tag-11 lift
-    (ld 715/178/720), tag-12 switch ld 777 (special 103, at
-    (-1536,2112) — USEing the door line ld 299/771 does
-    nothing, the sectors have ceiling at floor), north
-    staircase, exit lifts ld 869/939, exit switch ld 873
-    (face EAST, A 0 — the player enters from the west lift).
+    deterministic across two runs), RE-PINNED at 99 HP on
+    2026-12-09 (commit `fb7a5e7`, superseding `1f7e95a`): a
+    waypoint autopilot in the dev binary (`--drive` /
+    `--drive-file` / `--from-e1m1` / `--drive-record`, main.rs,
+    dev-only) steers through a BFS-generated portal route
+    (`~/workspace/doom-verification/e1m2_gen_drive_v2.py` →
+    `e1m2_drive_v2.txt`, 204 tokens). The v2 route adds a
+    soulsphere detour first: green armor (240,432) + medikit
+    (240,336) via doors ld 378/386 (approach at y≈288), then
+    the tag-5 switch ld 389 (special 103, S1 Door Open Stay,
+    at verts (96,352)–(96,416), one-sided, front faces east —
+    USE it from a long straight run due west from (256,384);
+    the player's slide (~50 units) makes short approaches
+    miss the 64-tall segment) to open sector 21 (ld 492),
+    then around the SOUTH end of the x=1568/1584 walls — east
+    along y=1000 to (1900,1000), then north at x=1900 — to the
+    soulsphere at (1920,352) (the direct line hits a pillar
+    at x=1792–1808, y=288–416 and the x=1808 wall seals the
+    corridor), and back the same way; around the north end
+    (y=650) of the x=-320 wall (ld 135) on the return, not the
+    straight line to ld 141 (it funnels into the sector-108
+    maze pocket). Then the shotgun (-176,496), red key
+    (1136,352, sector 62), red door ld 527/528, west
+    staircase, tag-11 lift (ld 715/178/720), tag-12 switch
+    ld 777 (special 103, at (-1536,2112) — USEing the door
+    line ld 299/771 does nothing, the sectors have ceiling
+    at floor), north staircase, exit lifts ld 869/939, exit
+    switch ld 873 (face EAST, A 0 — the player enters from
+    the west lift). The blue armor at (-1408,1792) does NOT
+    spawn on this skill (flags=1, skills 1–2 only), so the
+    45 armor at E1M3 start is worn-down green armor.
     Load-bearing autopilot details: combat only inside
     effective range (shotgun 280, pistol 130) with tight aim
     (<12°), abandon a target after 3 bursts with no damage,
@@ -571,27 +588,26 @@ are the `GameState` cell and `const` tables.
     picked by destination sector); Face loops until within
     8° (max 6 turns); the intermission is accelerated with
     FIRE:2 taps only (a recorded UP script overshoots into
-    the trooper field). Health trace: 40 → 37/25 (armor
-    door) → 50 → 100 armor → 26 (red door) → 8 (west
-    staircase) → 83 (three medikits (-1504,1456–1520)) →
-    19 (lift area) → 44 (medikit (-1536,2272)) → 22 (exit
-    doors) → 29 (medikit (-576,2432)) → 33 at E1M3 start.
+    the trooper field). Health trace (v2): 40 → 37/25 (armor
+    door) → 50 → 100 armor → 48 → 148 (soulsphere at wp 98)
+    → 138 → 130 → 118 → 116 (red door) → 99 at E1M3 start.
     Pinned as lib test `g_game::tests::e1m2_exit_to_e1m3`
     (E1M1 exit → intermission leveltime 1187, health 40,
     kills 1/6, items 2/37; E1M2 start leveltime 1, (-32,-240),
     health 40, sim_hash `0xb0121a3e`; E1M2 exit → intermission
-    at wp 177, leveltime 7830, pos (-272,2344), health 33,
-    armor 29, ammo [104,21], kills 18/41, items 0/42, secrets
-    1/6; E1M3 start leveltime 1, (-1472,-3344), health 33,
-    armor 29, ammo [104,21], wpn=2, owned=0x7, sim_hash
-    `0x1e93c030`; drive end E1M3 leveltime 42, sim_hash
-    `0xaf2a6a95`). The test replays the recorded drive
-    script (564 tokens) with weapon-key support (`"2"`/`"3"`
+    at wp 203, leveltime 8205, pos (-272,2346), health 99,
+    armor 45, ammo [129,14], kills 21/41, items 3/42, secrets
+    2/6; E1M3 start leveltime 1, (-1472,-3344), health 99,
+    armor 45, ammo [129,14], wpn=2, owned=0x7, sim_hash
+    `0x41372013`; drive end E1M3 leveltime 42, sim_hash
+    `0x7b658eb7`). The test replays the recorded drive
+    script (599 tokens) with weapon-key support (`"2"`/`"3"`
     → BT_CHANGE); `--play` cannot replay it. Evidence:
-    `~/workspace/doom-verification/e1m2_drive19.log`
-    (+ `e1m2_drive19b.log`, determinism re-run) and
-    `e1m2_demo.log` (doom-dev `--from-e1m1 --drive-file
-    e1m2_drive.txt`, byte-identical end states).
+    `~/workspace/doom-verification/e1m2_drive_v2.log` and
+    `e1m2_drive_v2_record.txt`. The v1 record (33 HP,
+    `1f7e95a`, leveltime 7830, sim_hash `0x1e93c030`) is
+    superseded — the v1 drive file and log are kept under
+    `~/workspace/doom-verification/` for reference.
 - **Phase 6 gaps pass (branch `doom-phase6-gaps`).** The
   remaining small gaps, closed or recorded:
   1. NUKAGE edge column — NOT a port bug. The 5 px at
@@ -700,13 +716,16 @@ are the `GameState` cell and `const` tables.
   sim_hash `0x4fb79c79`). E1M2 → E1M3 DONE live
   2026-12-08 evening, no cheats, deterministic across two
   runs, pinned as lib test `g_game::tests::e1m2_exit_to_e1m3`
-  (E1M2 exit leveltime 7830, health 33, armor 29, kills
-  18/41, items 0/42, secrets 1/6; E1M3 start leveltime 1,
-  (-1472,-3344), health 33, armor 29, ammo [104,21], wpn=2,
-  owned=0x7, sim_hash `0x1e93c030`; drive end E1M3 leveltime
-  42, sim_hash `0xaf2a6a95`). E1M3 attempted after the
-  landing (11 drives, stopped in sector 38 — see the
-  E1M3 attempt note below); E1M4–E1M9 not attempted.
+  and RE-PINNED at 99 HP on 2026-12-09 (`fb7a5e7`,
+  soulsphere detour — see the E1M2→E1M3 section above;
+  E1M2 exit leveltime 8205, health 99, armor 45, kills
+  21/41, items 3/42, secrets 2/6; E1M3 start leveltime 1,
+  (-1472,-3344), health 99, armor 45, ammo [129,14], wpn=2,
+  owned=0x7, sim_hash `0x41372013`; drive end E1M3 leveltime
+  42, sim_hash `0x7b658eb7`). E1M3 attempted after the
+  landing (11 drives at 33 HP, stopped in sector 38; then
+  a green-armor detour and a soulsphere round trip at 99 HP
+  — see the E1M3 attempt note below); E1M4–E1M9 not attempted.
   No port bug was found in the E1M2 work (USE range 64,
   door rise ~28 tics, door span centring are all
   vanilla-correct); the two earlier failures were
@@ -755,7 +774,11 @@ are the `GameState` cell and `const` tables.
   unchanged, attract 5000 `28d7f540`. The `e1m2_demo.log`
   doom-dev re-run is byte-identical to drive 19.
 
-- **E1M3 attempt (2026-12-08 evening, after the 1f7e95a push) — STOPPED in sector 38, not completed.** 11 drives (`~/workspace/doom-verification/e1m3_driveN.log`, generator `e1m3_gen_drive.py`, route `e1m2_e1m3_drive.txt`). The player starts E1M3 at 33 HP / 29 armor (the pinned E1M2 end state) and the level is a survivability grind, not a port bug: no new guest bug was found. Route facts: the exit needs the Build Stairs line ld 967 (special 8, tag 14) — the exit block is otherwise unreachable (all step-ups > 24). Blue key sector 162, yellow key sector 28, exit switch ld 982 (special 11, sector 5). Best run is drive 11: through the sector-67 pit cluster (east corridor + backtrack west, both medikits, 83 HP peak), through ld 329 into sector 97/98, past sector 38, died at (-1769,-1221) leveltime 2468 wp 216, kills 12/74, health 0 to a Shotguy + trooper at 1 HP. Earlier drives: 1–3 died in sector 67 (pit falls, then the west-corridor troopers at 58 HP); 4–5 regressed E1M2 (weapon-selection experiments — shotgun range 280→180, then pistol-past-180 — both reverted, main.rs is back at 1f7e95a); 6–7 ground on the pit's north walls (ld 636–639 + 810–811, a continuous barrier with no gap); 8 died just past ld 329 to an imp at 49 HP; 9 went west around the imp but STUCK on a waypoint in sector 101 (unreachable from 98 — fixed); 10 died in sector 38 at 39 HP without firing (imps to the west while the route runs north-east); 11 added a sector-38 detour toward the imps so they are ahead and get shot (kills 9→12). A turn-to-face combat change (turn cap 120→combat range) was tried and REVERTED: it regressed E1M2 badly (died at (-1570,419), leveltime 5374, wp 111) — the player turns toward distant monsters instead of walking the route. The autopilot only fires when already facing a monster (turn capped at 120), so side monsters shoot it while it walks on. Root cause: the 33 HP E1M3 start. Next options: improve the E1M2 drive's end health and re-pin `e1m2_exit_to_e1m3` (bigger change), or a combat change that does not regress E1M2. E1M3 is not pinned; E1M2→E1M3 (1f7e95a) is unaffected — re-verified after the revert (E1M2 drive DONE, E1M3 start 33/29, `cargo test --release` 274 passed, hostcheck 0 errors, title `d42d8d33`, DEMO1 `49585b58` / DEMO2 `7212c867` / DEMO3 `e4bc2184`, attract 5000 `28d7f540`, `check_catalog.py` 11 entries).
+- **E1M3 attempt (2026-12-08 evening, after the 1f7e95a push) — STOPPED in sector 38, not completed.** 11 drives (`~/workspace/doom-verification/e1m3_driveN.log`, generator `e1m3_gen_drive.py`, route `e1m2_e1m3_drive.txt`). The player starts E1M3 at 33 HP / 29 armor (the pinned E1M2 end state) and the level is a survivability grind, not a port bug: no new guest bug was found. Route facts: the exit needs the Build Stairs line ld 967 (special 8, tag 14) — the exit block is otherwise unreachable (all step-ups > 24). Blue key sector 162, yellow key sector 28, exit switch ld 982 (special 11, sector 5). Best run is drive 11: through the sector-67 pit cluster (east corridor + backtrack west, both medikits, 83 HP peak), through ld 329 into sector 97/98, past sector 38, died at (-1769,-1221) leveltime 2468 wp 216, kills 12/74, health 0 to a Shotguy + trooper at 1 HP. Earlier drives: 1–3 died in sector 67 (pit falls, then the west-corridor troopers at 58 HP); 4–5 regressed E1M2 (weapon-selection experiments — shotgun range 280→180, then pistol-past-180 — both reverted, main.rs is back at 1f7e95a); 6–7 ground on the pit's north walls (ld 636–639 + 810–811, a continuous barrier with no gap); 8 died just past ld 329 to an imp at 49 HP; 9 went west around the imp but STUCK on a waypoint in sector 101 (unreachable from 98 — fixed); 10 died in sector 38 at 39 HP without firing (imps to the west while the route runs north-east); 11 added a sector-38 detour toward the imps so they are ahead and get shot (kills 9→12). A turn-to-face combat change (turn cap 120→combat range) was tried and REVERTED: it regressed E1M2 badly (died at (-1570,419), leveltime 5374, wp 111) — the player turns toward distant monsters instead of walking the route. The autopilot only fires when already facing a monster (turn capped at 120), so side monsters shoot it while it walks on. Root cause: the 33 HP E1M3 start. That option is now DONE: the E1M2 drive was reworked (soulsphere detour, see the E1M2→E1M3 section above) and re-pinned at 99 HP / 45 armor in `fb7a5e7` (leveltime 8205, sim_hash `0x41372013`), but the E1M3 retry from 99 HP still died — the extra 66 HP bought ~0 tokens in the north corridor, because leg A costs ~143 damage and the two sector-67 medikits are wasted (the player passes them at ~100 HP, so they give ~+17, not +50). Two further E1M3 attempts followed, both recorded in `~/workspace/doom-verification/`:
+- **E1M3 v2 — green-armor detour (2026-12-09, generator `e1m3_gen_drive_v2.py`, combined drive `e1m2v2_e1m3v2_drive.txt`, log `e1m3_drive_v2_1.log`).** Leg A is split so the player detours to the green armor in sector 168 BEFORE entering sector 38: up the staircase to sector 109, then WEST (109→112→…→101→123, lift 122→168) instead of north into sector 38, so the detour avoids the corridor on the way out and the player re-enters sector 38 with full armor. The medikit at (-1504,-2016) has NO walk/door/lift path (unreachable); the soulsphere (sector 129) is 32 hops out / 45 back (too long, tried in v3); the sector-171 medikits are 3 hops past the armor and were not taken. Result: DIED at (-2175,-1930), leveltime 2656, wp 246, health 0 — on the lift to the armor (ld 179, sector 123→122), one lift ride from 100 armor. The player arrives at the staircase top (sector 109) at 12 HP / 0 armor (50 → 15 HP fighting 3 imps in sectors 98–109, wp 230, kills 6→9), loses 6 HP in the west corridor (12→6, trooper idx 58 at wp 240), and dies at the lift at 6 HP. The armor detour starts too late: the damage is done in the staircase BEFORE the detour. Furthest E1M3 progress so far (wp 246 vs drive 11's wp 216).
+- **E1M3 v3 — soulsphere round trip before the staircase (2026-12-09, generator `e1m3_gen_drive_v3.py`, combined drive `e1m2v2_e1m3v3_drive.txt`, log `e1m3_drive_v3_1.log`).** A soulsphere round trip is inserted before the staircase: start → sector 98 → soulsphere (sector 129, 33 hops) → back to sector 98 (33 hops) → staircase → armor → yellow → blue → exit, so the player would enter the staircase at ~150–180 HP instead of 99. Result: DIED at (-1959,-2268), leveltime 2405, wp 236, health 0 — on the WEST route to the soulsphere (sectors 121/117/118), before reaching it. The player enters the west route at 50 HP / 13 armor (100 → 50 HP in sectors 62–98) and takes ~50 HP damage there (50 → 21 at wp 233, kills 6→8, then 0 at wp 236). The west route is too damaging at 50 HP; the soulsphere is not reachable at this health. The soulsphere detour is NOT viable from the 99 HP start.
+- **Combat change tried and REVERTED — fire-while-moving (2026-12-09).** The autopilot's engage branch held FIRE only for 12 tics (the player stands still while shooting, a stationary target for imp fireballs). Changed to hold UP+RUN+FIRE so the player runs forward while firing (moving target, closes to shotgun range, keeps progressing). Validated against the pinned E1M2 drive FIRST, as required: it REGRESSED E1M2 badly — the v2 E1M2 drive died at wp 162, leveltime 7604, pos (-1530,1756), health 0, kills 18/41 (the lift area; the player runs forward into danger while firing). Reverted immediately; `main.rs` is back to FIRE-only (line 1173), the binary rebuilt, `git status` clean. This joins the turn-to-face and weapon-range changes as failed combat ideas — do not repeat any of the three without a new idea. Note: the lib tests replay recorded input scripts, so they do NOT exercise the autopilot; a combat change must be validated by re-running the E1M2 drive file, not by `cargo test`.
+E1M3 is still not pinned and not complete. The structural problem: leg A costs ~143 damage, the player starts at 99 HP / 45 armor, the only early health (two sector-67 medikits) is mistimed (passed at ~100 HP), and every big pickup (green armor sector 168, soulsphere sector 129, sector-171 medikits) sits past a heavy-damage area. Remaining untried options: a combat change that reduces damage taken WITHOUT regressing E1M2 (all three tried ideas failed that validation), or a route that avoids the staircase imps — but BFS shows the staircase (98→99→100→108→109) is the only way north to the yellow key, and the armor/soulsphere are both past heavy-damage areas. E1M4–E1M9 not attempted. No port bug was found in E1M3 in any of these attempts. After the revert, the tree is green: `cargo test --release` 274 passed, hostcheck 0 errors, title `d42d8d33`, DEMO1 `49585b58` / DEMO2 `7212c867` / DEMO3 `e4bc2184`, attract 5000 `28d7f540`, `check_catalog.py` 11 entries, 0 derives, no unsafe.
 
 ## Verification bar (same as TM2/Blast)
 
