@@ -671,9 +671,10 @@ are the `GameState` cell and `const` tables.
      whose lump is absent, so the guest stops the music
      instead of crashing the way vanilla's
      W_GetNumForName would. Tests: 272 passing.
-  Still open (not in this pass): the t211 ledge-drop
-  sim split; the melt-wipe M_Random fix above is the
-  only face-related change and it is verified.
+  Still open (not in this pass): the melt-wipe M_Random fix
+  above is the only face-related change and it is verified.
+  (The t211 ledge-drop sim split is CLOSED — see the t211
+  resolution note at the end of this file, 2026-12-09.)
 
 - **Phase 6 close-out — merge + final verification
   (done 2026-12-08, main `72fab5e`).** The three Phase 6
@@ -742,10 +743,7 @@ are the `GameState` cell and `const` tables.
   numbers in this record survive; the raw logs do not.
   The repos, worktrees, doom-dev binary, Blast ROM and
   TM2 disc were unaffected.
-  Remaining known deviations: the t211 ledge-drop sim
-  split (open, as before — the demo now syncs the full
-  1710 tics by per-tic trace, but the split is still
-  listed open from Stage B); E1M3–E1M9 episode
+  Remaining known deviations: E1M3–E1M9 episode
   playthrough incomplete (see above); real-host
   behaviour (ROM-grant timing, `gamepkg run`)
   unverified; idmus on this v1.9 WAD stops the music
@@ -753,7 +751,9 @@ are the `GameState` cell and `const` tables.
   crashing as vanilla would; the 16-slot button list
   skips a new button instead of `I_Error`ing when
   full; cheats are disabled during demo playback
-  (documented, keeps demos deterministic).
+  (documented, keeps demos deterministic). (The t211
+  ledge-drop sim split is CLOSED — see the t211
+  resolution note at the end of this file, 2026-12-09.)
 
 - **E1M2 → E1M3 landing (2026-12-08 evening).** The
   playthrough work above, landed on main after the Phase 6
@@ -788,3 +788,58 @@ passing; 0 `#[derive]`; boot to title, demo playback, and
 input-driven E1M1 gameplay with the WAD; determinism check
 twice byte-identical; frame times reported honestly against
 the 10 ms standard (zero frames over 10 ms, not just means).
+
+- **t211 ledge-drop sim split — CLOSED (2026-12-09, no guest
+  change).** The Stage B split is gone. The C reference harness
+  was rebuilt from scratch after the staging wipe (the Phase 4
+  harness and all its evidence were lost): native Linux
+  doomgeneric build, CMAP256 320x200, virtual 29 ms clock,
+  `DG_DrawFrame` dump/trace/mobdump hooks, in
+  `~/workspace/doom-verification/doom-ref/` (`doomgeneric_harness.c`,
+  `build.sh`, `README.md`, `compare.py`; full write-up in the
+  README). The rebuild is validated by reproducing the old
+  harness's numbers exactly: title 100% full-frame vs Rust;
+  E1M1 idle t1/t10/t35 100%; DEMO1 t100 99.9554% view and t150
+  99.9126% view, same pixel regions as Stage B.
+  Full DEMO1 per-tic trace comparison (rebuilt C harness vs
+  current guest): 1681 common tics, **zero differing** — position,
+  z, momentum, floorz, angle, health, M_Random and P_Random
+  indices all byte-identical. The 29 C-skipped tics are the
+  expected cadence (2–5 at startup during the melt wipe, then
+  one every ~67 tics from the 29 ms clock). Frames t200/t210/
+  **t211**/t212/t215/t220/t250 all 100% full-frame (t211 was
+  62.20% in Stage B). Mobdumps at t211 and t240 identical.
+  The ledge drop is byte-identical: z 0→−2→−5→−9→−14→−16,
+  landing at the same position. The t970 sight fix put the
+  player on the exact vanilla trajectory; no guest fix was
+  needed. Baselines unchanged (title `d42d8d33`, DEMO1
+  `49585b58`/`03640909`, DEMO2 `7212c867`/`5ab43ab0`, DEMO3
+  `e4bc2184`/`d9e5bca0`, scripted play `d99ace1c`, attract
+  `28d7f540`, savetest PASS, 274 tests, hostcheck 0 errors).
+  - **NUkAGE edge column — re-confirmed NOT a port bug.**
+    E1M5 idle t1 100%, t10 99.9907% view (the same 5 px,
+    x 185–187, y 85–90, palette 6/7 swapped). Both renderers
+    implement the identical fuzz formula (`*dest =
+    colormaps[6*256+dest[fuzzoffset[fuzzpos]]]`, fuzzpos +1 per
+    pixel, wraps at 50, 50-entry pseudo-random ±320 table
+    copied as data); the sim is byte-identical (mobdumps
+    identical at t10/t211/t240, traces identical). The only
+    difference is the fuzz phase: at t10 the C fuzzpos is 28
+    (start of frame) vs Rust 0 — a phase difference of 28,
+    caused by the C harness rendering fewer frames (skipped
+    tics 2–5, then one skip every ~67 tics; Rust renders every
+    tic, matching real vanilla). The same mechanism accounts
+    for the DEMO1 t230 (1 px, x 162 y 103) and t240 (88 px,
+    x 138–158 y 85–113, values from {0,2,6,8,127} assigned
+    differently) residuals: the t240 trace and mobdump are
+    identical, so those are fuzz-phase too, not sim divergence.
+  - Residual fuzz-phase pixels are a harness artifact, not a
+    port deviation: in a real package the guest renders every
+    tic at 35 Hz, exactly like the Rust dev harness, so its
+    fuzz phase matches vanilla. No further action.
+  - Still open after this pass: E1M3–E1M9 episode playthrough
+    (E1M3 stalled on autopilot survivability, not a port bug);
+    real-host behaviour (ROM-grant timing, `gamepkg run`)
+    unverified; idmus DOOM II-track deviation; 16-slot button
+    list skip vs `I_Error`; cheats disabled during demo
+    playback (documented).
