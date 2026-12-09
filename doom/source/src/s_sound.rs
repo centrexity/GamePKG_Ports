@@ -700,9 +700,32 @@ impl Doom {
         self.sound.set_music_volume(volume_127);
     }
 
+    // The WAD index of the D_<name> MUS lump, if present
+    // (s_sound.c builds the same "d_<name>" name and looks
+    // it up with W_GetNumForName). Factored out so tests
+    // can pin the missing-lump decision without triggering
+    // the I_Error abort (cargo test --release builds with
+    // panic=abort, so a test that asked for a missing
+    // track would abort the whole test binary).
+    pub fn music_lump(&self, name: &str) -> Option<usize> {
+        let mut lump_name = [0u8; 8];
+        lump_name[0] = b'D';
+        lump_name[1] = b'_';
+        let nb = name.as_bytes();
+        let mut i: usize = 0;
+        while i < nb.len() && i + 2 < 8 {
+            lump_name[i + 2] = nb[i];
+            i = i + 1;
+        }
+        self.wad.find(&lump_name)
+    }
+
     // S_ChangeMusic(musicnum, looping): load the GENMIDI
     // table once, then the D_<name> MUS lump (intro plays
-    // introa for the OPL device, as in s_sound.c).
+    // introa for the OPL device, as in s_sound.c). If the
+    // lump is absent, vanilla I_Errors (W_GetNumForName,
+    // w_wad.c) — the guest aborts the same way
+    // (crate::doom::i_error) with the vanilla message.
     pub fn s_change_music(&mut self, id: MusicId, looping: bool) {
         if id == MusicId::None {
             return;
@@ -727,21 +750,38 @@ impl Doom {
                 self.sound.music.load_genmidi(&lump);
             }
         }
-        let mut lump_name = [0u8; 8];
-        lump_name[0] = b'D';
-        lump_name[1] = b'_';
-        let nb = name.as_bytes();
-        let mut i: usize = 0;
-        while i < nb.len() && i + 2 < 8 {
-            lump_name[i + 2] = nb[i];
-            i = i + 1;
-        }
-        let mus_idx = match self.wad.find(&lump_name) {
+        let mus_idx = match self.music_lump(name) {
             Some(l) => l,
             None => {
-                self.sound.music.stop();
-                self.sound.music_has_song = false;
-                return;
+                // Vanilla's message is "W_GetNumForName:
+                // d_<name> not found!" (namebuf is built as
+                // "d_%s" in S_ChangeMusic). Built by hand —
+                // no format! macro in the guest.
+                let mut buf = [0u8; 40];
+                let head = b"W_GetNumForName: d_";
+                let mut k: usize = 0;
+                while k < head.len() {
+                    buf[k] = head[k];
+                    k = k + 1;
+                }
+                let nb = name.as_bytes();
+                let mut j: usize = 0;
+                while j < nb.len() {
+                    buf[k] = nb[j];
+                    k = k + 1;
+                    j = j + 1;
+                }
+                let tail = b" not found!";
+                let mut j: usize = 0;
+                while j < tail.len() {
+                    buf[k] = tail[j];
+                    k = k + 1;
+                    j = j + 1;
+                }
+                crate::doom::i_error(
+                    core::str::from_utf8(&buf[..k])
+                        .unwrap_or("W_GetNumForName: ? not found!"),
+                );
             }
         };
         let data = self.wad.data(mus_idx);

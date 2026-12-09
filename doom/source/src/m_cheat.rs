@@ -162,8 +162,17 @@ impl Doom {
     // true when a cheat consumed the key (cheats never
     // consume keys in vanilla — ST_Responder returns false
     // — so this returns false; the effects are the point).
+    // Vanilla's ST_Responder has NO demoplayback guard:
+    // cheats are blocked during non-singledemo demos only
+    // because G_Responder's menu-popup branch (g_game.c)
+    // consumes any key first, which the port mirrors in
+    // g_responder. In singledemo (-playdemo) that branch
+    // is skipped and cheats work, as in vanilla — so there
+    // is no demo guard here either. (An earlier draft of
+    // this port blocked cheats whenever demo_playback was
+    // set; that was stricter than vanilla and is removed.)
     pub fn cheat_responder(&mut self, ch: u8) -> bool {
-        if self.game.state != GameState::Level || self.game.demo_playback {
+        if self.game.state != GameState::Level {
             return false;
         }
         let cp = self.game.console_player;
@@ -422,11 +431,17 @@ mod tests {
         // v1.9 bug applies: the commercial formula is
         // used (version < ExeUltimate), and idmus12 asks
         // for DOOM II track 12 (Theda2) — whose lump is
-        // not in this WAD, so the guest stops the music
-        // instead of crashing the package the way
-        // vanilla's W_GetNumForName would. With the
-        // version set to Ultimate, the Doom 1 formula
-        // applies and idmus12 is E1M2, which does exist.
+        // not in this WAD, so typing it aborts with
+        // vanilla's W_GetNumForName I_Error (see
+        // crate::doom::i_error). That path cannot be
+        // exercised in-process — cargo test --release
+        // builds with panic=abort, so it would abort the
+        // whole test binary — so the test pins the
+        // decision instead: the lump lookup for the DOOM
+        // II track is None, while a Doom 1 track resolves.
+        // With the version set to Ultimate, the Doom 1
+        // formula applies and idmus12 is E1M2, which does
+        // exist.
         let mut doom = match real_doom() {
             Some(d) => d,
             None => return,
@@ -435,12 +450,9 @@ mod tests {
         doom.do_load_level();
         assert!(doom.sound.music_id == MusicId::E1m1);
         // v1.9 path: valid selection, missing lump.
-        type_cheat(&mut doom, "idmus12");
-        assert!(!doom.sound.music_has_song);
-        assert_eq!(
-            doom.game.players[0].message_len,
-            "Music Change".len()
-        );
+        assert_eq!(doom.music_lump("theda2"), None);
+        assert_eq!(doom.music_lump("e1m1"), doom.wad.find_str("D_E1M1"));
+        assert!(doom.sound.music_has_song);
         // Ultimate path: the Doom 1 formula, E1M2.
         doom.identity.version = GameVersion::ExeUltimate;
         type_cheat(&mut doom, "idmus12");
@@ -475,6 +487,64 @@ mod tests {
         assert_eq!(doom.game.players[0].health, 100);
         type_cheat(&mut doom, "iddqd");
         assert_eq!(doom.game.players[0].cheats & CF_GODMODE, 0);
+    }
+
+    // Type text through the full responder chain (g_responder),
+    // as process_events does: key and character are the same
+    // lowercase byte for letter keys.
+    fn type_via_responder(doom: &mut Doom, text: &str) {
+        let mut i: usize = 0;
+        while i < text.len() {
+            let c = text.as_bytes()[i];
+            let _ = doom.g_responder(c, c);
+            i = i + 1;
+        }
+    }
+
+    #[test]
+    fn cheats_work_in_single_demo() {
+        // Vanilla's ST_Responder has no demoplayback guard
+        // (st_stuff.c): cheats are blocked during
+        // non-singledemo demos only by G_Responder's
+        // menu-popup branch (g_game.c), which the port
+        // mirrors. In singledemo (-playdemo) that branch
+        // is skipped and cheats work, as in vanilla — so
+        // the blanket demo_playback guard in
+        // cheat_responder was stricter than vanilla and
+        // is removed. Typing iddqd through the responder
+        // during singledemo playback toggles god mode.
+        let mut doom = match real_doom() {
+            Some(d) => d,
+            None => return,
+        };
+        doom.init_new(crate::d_iwad::Skill::Medium, 1, 1);
+        doom.do_load_level();
+        doom.game.demo_playback = true;
+        doom.game.single_demo = true;
+        assert_eq!(doom.game.players[0].cheats & CF_GODMODE, 0);
+        type_via_responder(&mut doom, "iddqd");
+        assert_ne!(doom.game.players[0].cheats & CF_GODMODE, 0);
+        assert_eq!(doom.game.players[0].health, 100);
+    }
+
+    #[test]
+    fn cheats_blocked_in_attract_demo() {
+        // The other half: during a non-singledemo demo
+        // (attract loop), any key pops up the menu first
+        // (g_game.c menu-popup branch), so the cheat
+        // responder never sees the keystrokes and god
+        // mode stays off.
+        let mut doom = match real_doom() {
+            Some(d) => d,
+            None => return,
+        };
+        doom.init_new(crate::d_iwad::Skill::Medium, 1, 1);
+        doom.do_load_level();
+        doom.game.demo_playback = true;
+        doom.game.single_demo = false;
+        type_via_responder(&mut doom, "iddqd");
+        assert_eq!(doom.game.players[0].cheats & CF_GODMODE, 0);
+        assert!(doom.menu.active);
     }
 
     #[test]
@@ -549,18 +619,5 @@ mod tests {
         assert_eq!(doom.game.d_episode, 1);
         assert_eq!(doom.game.d_map, 2);
         assert_eq!(doom.game.action, crate::g_game::GameAction::NewGame);
-    }
-
-    #[test]
-    fn cheats_do_not_fire_during_demo_playback() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        doom.init_new(crate::d_iwad::Skill::Medium, 1, 1);
-        doom.do_load_level();
-        doom.game.demo_playback = true;
-        type_cheat(&mut doom, "iddqd");
-        assert_eq!(doom.game.players[0].cheats & CF_GODMODE, 0);
     }
 }

@@ -746,14 +746,12 @@ are the `GameState` cell and `const` tables.
   Remaining known deviations: E1M3–E1M9 episode
   playthrough incomplete (see above); real-host
   behaviour (ROM-grant timing, `gamepkg run`)
-  unverified; idmus on this v1.9 WAD stops the music
-  for a DOOM II track whose lump is absent instead of
-  crashing as vanilla would; the 16-slot button list
-  skips a new button instead of `I_Error`ing when
-  full; cheats are disabled during demo playback
-  (documented, keeps demos deterministic). (The t211
-  ledge-drop sim split is CLOSED — see the t211
-  resolution note at the end of this file, 2026-12-09.)
+  unverified. (The t211 ledge-drop sim split is CLOSED —
+  see the t211 resolution note at the end of this file,
+  2026-12-09. The idmus, button-list and
+  cheats-during-demo deviations are FIXED — see the
+  I_Error fidelity note at the end of this file,
+  2026-12-09.)
 
 - **E1M2 → E1M3 landing (2026-12-08 evening).** The
   playthrough work above, landed on main after the Phase 6
@@ -842,4 +840,89 @@ the 10 ms standard (zero frames over 10 ms, not just means).
     real-host behaviour (ROM-grant timing, `gamepkg run`)
     unverified; idmus DOOM II-track deviation; 16-slot button
     list skip vs `I_Error`; cheats disabled during demo
-    playback (documented).
+    playback (documented). (All three deviations are FIXED —
+    see the I_Error fidelity note below, 2026-12-09.)
+
+- **I_Error fidelity — idmus, button list, cheats during
+  demos (done 2026-12-09).** Three small deviations closed;
+  no baselines moved (title `d42d8d33`, DEMO1
+  `49585b58`/`03640909`, DEMO2 `7212c867`/`5ab43ab0`, DEMO3
+  `e4bc2184`/`d9e5bca0`, scripted play `d99ace1c`, attract
+  `28d7f540`, savetest PASS, 276 tests, hostcheck 0 errors).
+  - **Mechanism — `crate::doom::i_error` (doom.rs).**
+    Vanilla I_Error (i_system.c) prints the message, runs
+    its exit funcs and terminates the game process. The
+    guest has no fatal-error service and the host compiles
+    guests with panic=abort, so a panic is the guest's
+    abort: the game terminates, as vanilla's I_Error
+    terminates it, and the panic message is the vanilla
+    message. Use only where vanilla I_Errors — never for
+    recoverable conditions. A clean quit (quit_requested +
+    ENDOOM) was rejected: vanilla terminates, it does not
+    show the end screen and keep running. (Precedent:
+    p_mobj.rs panics on internal invariants that cannot
+    happen; p_inter.rs / p_enemy.rs degrade gracefully at
+    I_Error sites that are unreachable for real data. The
+    two sites below are reachable vanilla I_Errors, so
+    they abort instead of silently diverging.)
+  - **idmus — FIXED (s_sound.rs).** Verified in the C
+    source first: S_ChangeMusic looks the lump up with
+    W_GetNumForName (s_sound.c:637), which I_Errors when
+    the lump is absent (w_wad.c:314). On a missing lump
+    the guest now aborts with the exact vanilla message
+    ("W_GetNumForName: d_<name> not found!" — namebuf is
+    built as "d_%s" in S_ChangeMusic; the message is built
+    by hand in a stack buffer, no format! macro in the
+    guest). Demonstrated live: doom-dev --play
+    I:1,D:1,M:1,U:1,S:1,1:1,2:1 types idmus12 on the v1.9
+    WAD (commercial formula → track 12, Theda2, lump
+    absent) and aborts with exit 134 (SIGABRT) and
+    "W_GetNumForName: d_theda2 not found!" (log:
+    ~/workspace/doom-verification/idmus-abort.log). The
+    lookup is factored as `Doom::music_lump` so tests can
+    pin the decision without triggering the abort (cargo
+    test --release builds with panic=abort): theda2 is
+    None, e1m1 resolves. The old idmus test asserted the
+    stop-the-music deviation; it now asserts the lookup
+    decision and keeps the Ultimate-path (idmus12 → E1M2)
+    and idmus99 (IMPOSSIBLE SELECTION) cases.
+  - **Button list — FIXED (p_spec.rs).** Verified in the
+    C source first: P_StartButton I_Errors when no slot
+    is free (p_switch.c:183, "P_StartButton: no button
+    slots left!"). The guest now aborts with that exact
+    message. The free-slot scan is factored as
+    `free_button_slot` so tests can pin the decision
+    without triggering the abort: 16 distinct lines fill
+    all 16 slots → None; freeing slot 3 → Some(3). A
+    live doom-dev demonstration is not feasible (17
+    switches within 35 tics cannot be arranged by
+    scripted play on a real map); the decision test plus
+    the identical i_error mechanism demonstrated live
+    for idmus is the evidence. Reaching this in real
+    play requires 17 distinct button switches within 35
+    tics — essentially unreachable, and vanilla crashes
+    there too.
+  - **Cheats during demos — FIXED (m_cheat.rs).** The
+    blanket `demo_playback` guard in cheat_responder was
+    stricter than vanilla and is removed. Vanilla's
+    ST_Responder has NO demoplayback guard (st_stuff.c):
+    cheats are blocked during non-singledemo demos only
+    because G_Responder's menu-popup branch (g_game.c)
+    consumes any key first, which the port mirrors in
+    g_responder. In singledemo (-playdemo) that branch is
+    skipped and cheats work, as in vanilla. Verdict:
+    keep the menu-popup branch as the only gate (it
+    already matched vanilla); no guard in the cheat
+    responder. Tests: typing iddqd through g_responder
+    during singledemo playback toggles god mode; during
+    an attract demo the menu pops up and god mode stays
+    off. The old test asserting the blanket guard
+    (cheats_do_not_fire_during_demo_playback) is removed
+    — its premise contradicted vanilla; the two new
+    tests supersede it. Baselines cannot move: the
+    responder only fires on key-down events and demo /
+    attract runs feed none.
+  Still open after this pass: E1M3–E1M9 episode playthrough
+  (E1M3 stalled on autopilot survivability, not a port bug);
+  real-host behaviour (ROM-grant timing, `gamepkg run`)
+  unverified. No other known deviations remain.

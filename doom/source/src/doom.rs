@@ -28,6 +28,23 @@ use crate::video;
 use crate::wad;
 use crate::zone;
 
+// I_Error (i_system.c): vanilla prints the message, runs its
+// exit funcs and terminates the game process. The guest has no
+// fatal-error service and the host compiles guests with
+// panic=abort, so a panic is the guest's abort: the game
+// terminates, as vanilla's I_Error terminates it, and the
+// panic message is the vanilla message (visible in the dev
+// harness stderr; in a package the host reports the abort).
+// Use only where vanilla I_Errors — never for recoverable
+// conditions. (Precedent: p_mobj.rs panics on internal
+// invariants that cannot happen; p_inter.rs / p_enemy.rs
+// degrade gracefully at I_Error sites that are unreachable
+// for real data. The two sites below are reachable vanilla
+// I_Errors, so they abort instead of silently diverging.)
+pub fn i_error(msg: &str) -> ! {
+    panic!("{}", msg);
+}
+
 pub struct Doom {
     pub wad: wad::Wad,
     pub zone: zone::Zone,

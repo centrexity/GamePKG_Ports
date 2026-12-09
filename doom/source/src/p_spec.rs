@@ -3028,8 +3028,10 @@ const SWITCH_NAMES: [[u8; 8]; 80] = [
 // down till it turns off. If this line already has a
 // live button, the press is ignored (the texture stays
 // swapped and the original timer keeps running). If no
-// slot is free, vanilla I_Errors — the guest skips the
-// new button instead.
+// slot is free, vanilla I_Errors ("P_StartButton: no
+// button slots left!") — the guest aborts the same way
+// (crate::doom::i_error); silently skipping would let
+// the game continue in a state vanilla never reaches.
 pub fn start_button(doom: &mut Doom, line_idx: usize, where_: u8, texture: [u8; 8]) {
     let mut i: usize = 0;
     while i < MAXBUTTONS {
@@ -3040,24 +3042,38 @@ pub fn start_button(doom: &mut Doom, line_idx: usize, where_: u8, texture: [u8; 
         }
         i = i + 1;
     }
+    let i = match free_button_slot(doom) {
+        Some(i) => i,
+        None => crate::doom::i_error("P_StartButton: no button slots left!"),
+    };
+    let sidenum = doom.level.lines[line_idx].sidenum[0];
+    let sector = if sidenum >= 0 {
+        doom.level.sides[sidenum as usize].sector
+    } else {
+        0
+    };
+    doom.level.buttons[i].line = Some(line_idx);
+    doom.level.buttons[i].where_ = where_;
+    doom.level.buttons[i].btexture = texture;
+    doom.level.buttons[i].btimer = BUTTONTIME;
+    doom.level.buttons[i].sector = sector;
+}
+
+// The first free button slot, if any (p_switch.c scans for
+// !buttonlist[i].btimer). Factored out so tests can pin the
+// full-list decision without triggering the I_Error abort
+// (cargo test --release builds with panic=abort, so a test
+// that filled the list and pressed another button would
+// abort the whole test binary).
+fn free_button_slot(doom: &Doom) -> Option<usize> {
     let mut i: usize = 0;
     while i < MAXBUTTONS {
         if doom.level.buttons[i].btimer == 0 {
-            let sidenum = doom.level.lines[line_idx].sidenum[0];
-            let sector = if sidenum >= 0 {
-                doom.level.sides[sidenum as usize].sector
-            } else {
-                0
-            };
-            doom.level.buttons[i].line = Some(line_idx);
-            doom.level.buttons[i].where_ = where_;
-            doom.level.buttons[i].btexture = texture;
-            doom.level.buttons[i].btimer = BUTTONTIME;
-            doom.level.buttons[i].sector = sector;
-            return;
+            return Some(i);
         }
         i = i + 1;
     }
+    None
 }
 
 pub fn change_switch_texture(doom: &mut Doom, line_idx: usize, use_again: bool) {
@@ -3713,6 +3729,47 @@ mod tests {
         assert_eq!(live, 1);
         assert_eq!(doom.level.buttons[0].btimer, BUTTONTIME);
         assert_eq!(doom.level.buttons[0].btexture, *b"SW1BRCOM");
+    }
+
+    #[test]
+    fn free_button_slot_none_when_full() {
+        // The full-list decision behind P_StartButton's
+        // I_Error (p_switch.c: no button slots left).
+        // Sixteen distinct lines fill all 16 slots; the
+        // 17th press would abort (crate::doom::i_error),
+        // which cannot be exercised in-process — cargo
+        // test --release builds with panic=abort, so a
+        // test that pressed a 17th button would abort the
+        // whole test binary. The decision itself is pinned
+        // here instead.
+        let mut doom = match real_doom() {
+            Some(d) => d,
+            None => return,
+        };
+        let mut level = Level::new();
+        level.sectors.push(new_sector(0, 128 * FRACUNIT, 0, 0));
+        let mut side = new_side(0);
+        side.midtexture = *b"SW1BRCOM";
+        level.sides.push(side);
+        let mut l = 0;
+        while l < MAXBUTTONS {
+            let mut line = new_line(7, 0, 0, None);
+            line.sidenum = [0, -1];
+            level.lines.push(line);
+            l = l + 1;
+        }
+        doom.level = level;
+
+        assert_eq!(free_button_slot(&doom), Some(0));
+        let mut l = 0;
+        while l < MAXBUTTONS {
+            start_button(&mut doom, l, 0, *b"SW1BRCOM");
+            l = l + 1;
+        }
+        assert_eq!(free_button_slot(&doom), None);
+        // Freeing one slot makes it the next free slot.
+        doom.level.buttons[3].btimer = 0;
+        assert_eq!(free_button_slot(&doom), Some(3));
     }
 
     #[test]
