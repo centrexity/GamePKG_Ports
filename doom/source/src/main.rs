@@ -751,6 +751,11 @@ enum WpKind {
     Fire,
     Face,
     Weapon,
+    // Barrel shot: fine-aim at a point (a barrel) and fire one
+    // shotgun blast. The ordinary Fire waypoint aims at the
+    // nearest monster; a barrel is not a monster, so it needs
+    // its own token. Dev-harness only.
+    Barrel,
 }
 
 #[derive(Clone, Copy)]
@@ -828,6 +833,11 @@ fn parse_drive_spec(spec: &str) -> Vec<Waypoint> {
                 out.push(Waypoint { kind: WpKind::Wait, x: 0, y: 0, n, sprint: false, close: false, turn: false });
             }
             "F" => out.push(Waypoint { kind: WpKind::Fire, x: 0, y: 0, n: 0, sprint: false, close: false, turn: false }),
+            "B" => {
+                let x: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
+                let y: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
+                out.push(Waypoint { kind: WpKind::Barrel, x, y, n: 0, sprint: false, close: false, turn: false });
+            }
             "A" => {
                 let d: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
                 out.push(Waypoint { kind: WpKind::Face, x: d, y: 0, n: 0, sprint: false, close: false, turn: false });
@@ -1609,6 +1619,72 @@ fn drive_waypoints(
                 drive.segment(doom, &[k], 1);
                 wi = wi + 1;
             }
+            WpKind::Barrel => {
+                // Shoot a barrel at (wp.x, wp.y): make sure the
+                // shotgun is the ready weapon and in its ready
+                // state, fine-aim at the barrel, and fire one
+                // blast. The ready check matters: a stray weapon
+                // token ('2' pistol) before this one leaves the
+                // weapon mid-switch, so a FIRE during the switch
+                // does nothing — v45 fired no shot at all (the
+                // barrel stayed at 20 HP and the pistol's 130u
+                // range then kept the autopilot from engaging).
+                // A barrel has 20 HP and a shotgun blast is 7
+                // pellets of 5, so one blast destroys it if >= 4
+                // pellets land (fine aim puts the pattern centre
+                // on the barrel; at 150 units the barrel subtends
+                // ~8 degrees and the pellet spread is ~5 degrees
+                // sigma). The blast (128 damage, falloff with
+                // distance, radius 128) kills the shotgun-guy
+                // cluster around the barrel while the player,
+                // 140+ units away, takes only a few HP.
+                let shotgun_n = doom::info::WeaponType::Shotgun.as_usize();
+                let p = &doom.game.players[doom.game.console_player];
+                if p.readyweapon.as_usize() != shotgun_n {
+                    drive.segment(doom, &[b'3'], 1);
+                }
+                // Wait for the weapon to be up and ready (the
+                // switch, or a refire cycle, takes up to ~40
+                // tics); give up after 40 so a stuck weapon
+                // cannot stall the drive.
+                let mut waited: u32 = 0;
+                while waited < 40 {
+                    let pr = &doom.game.players[doom.game.console_player];
+                    if pr.psprites[doom::p_pspr::PS_WEAPON].state
+                        == doom::info::StateNum::Sgun
+                    {
+                        break;
+                    }
+                    drive.segment(doom, &[], 1);
+                    waited = waited + 1;
+                }
+                let (px0, py0, _pa0, _) = player_state(doom).unwrap_or((0, 0, 0.0, 0));
+                let want = angle_to(px0, py0, wp.x, wp.y);
+                let b0 = barrel_near(doom, wp.x, wp.y);
+                let err = fine_face(drive, doom, want);
+                let hp0 = doom.game.players[doom.game.console_player].health;
+                println!(
+                    "drive: BARREL at wp {} target=({},{}) angle={:.0} aim_err={:.1} waited={} barrel_before={:?} health={} leveltime={}",
+                    wi, wp.x, wp.y, want, err, waited, b0, hp0, doom.level.leveltime
+                );
+                drive.segment(doom, &[input::KEY_FIRE], 12);
+                let b1 = barrel_near(doom, wp.x, wp.y);
+                let p = &doom.game.players[doom.game.console_player];
+                println!(
+                    "drive: after BARREL wp {} barrel_after={:?} health={} armor={} ammo=[{},{}] kills={}/{} leveltime={}",
+                    wi,
+                    b1,
+                    p.health,
+                    p.armorpoints,
+                    p.ammo[0],
+                    p.ammo[1],
+                    p.killcount,
+                    doom.level.totalkills,
+                    doom.level.leveltime
+                );
+                wi = wi + 1;
+                blocked = 0;
+            }
         }
         if drive.tics > 60000 {
             println!("drive: tic budget exceeded at wp {}", wi);
@@ -1616,6 +1692,82 @@ fn drive_waypoints(
         }
     }
     (wi, true, String::from("all waypoints"))
+}
+
+// Fine-aim at an absolute angle (degrees): coarse turns to
+// within 8 degrees, then 1-tic turns to within 2 degrees. The
+// ordinary Face handler stops at 8 degrees, which is too
+// coarse to hit a 10-unit-radius barrel at 150+ units (8
+// degrees is ~20 units off at that range). A 1-tic turn is
+// 1.76 degrees, so single-tic segments converge to ~2
+// degrees. Dev-harness only. Returns the final aim error.
+fn fine_face(drive: &mut Drive, doom: &mut Doom, target_deg: f64) -> f64 {
+    let mut cur = match player_state(doom) {
+        Some((_, _, a, _)) => a,
+        None => target_deg,
+    };
+    let mut guard: u32 = 0;
+    loop {
+        let diff = angle_diff(target_deg, cur);
+        if diff.abs() <= 8.0 || guard >= 6 {
+            break;
+        }
+        guard = guard + 1;
+        let n = turn_tics(diff.abs());
+        let key = if diff > 0.0 {
+            input::KEY_LEFTARROW
+        } else {
+            input::KEY_RIGHTARROW
+        };
+        drive.segment(doom, &[key], n);
+        cur = match player_state(doom) {
+            Some((_, _, a, _)) => a,
+            None => cur,
+        };
+    }
+    guard = 0;
+    loop {
+        let diff = angle_diff(target_deg, cur);
+        if diff.abs() <= 2.0 || guard >= 30 {
+            return diff;
+        }
+        guard = guard + 1;
+        let key = if diff > 0.0 {
+            input::KEY_LEFTARROW
+        } else {
+            input::KEY_RIGHTARROW
+        };
+        drive.segment(doom, &[key], 1);
+        cur = match player_state(doom) {
+            Some((_, _, a, _)) => a,
+            None => cur,
+        };
+    }
+}
+
+// Nearest live barrel mobj to (x, y): (index, health). None if
+// no live barrel within 48 units (already exploded, or the
+// coordinates are wrong). Dev-harness diagnostic only.
+fn barrel_near(doom: &Doom, x: i32, y: i32) -> Option<(usize, i32)> {
+    let mut best: Option<(usize, i32)> = None;
+    let mut best_d = 48.0f64;
+    let mut i: usize = 0;
+    while i < doom.level.mobjs.len() {
+        let m = &doom.level.mobjs[i];
+        if !m.removed && m.health > 0 && m.mobj_type == doom::info::MobjType::Barrel {
+            let mx = m.x / doom::fixed::FRACUNIT;
+            let my = m.y / doom::fixed::FRACUNIT;
+            let dx = (mx - x) as f64;
+            let dy = (my - y) as f64;
+            let d = (dx * dx + dy * dy).sqrt();
+            if d < best_d {
+                best_d = d;
+                best = Some((i, m.health));
+            }
+        }
+        i = i + 1;
+    }
+    best
 }
 
 // Turn-segment length for |diff| degrees: the first 6 tics
