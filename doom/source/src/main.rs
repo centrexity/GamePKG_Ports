@@ -759,6 +759,37 @@ struct Waypoint {
     x: i32,
     y: i32,
     n: u32,
+    // Sprint Go: move toward the target without the combat
+    // check. For time-critical crossings (a lift that rises
+    // again): stopping to fight a monster in range burns the
+    // window the crossing needs. Set only where the route
+    // has measured the crossing as safe to run through.
+    sprint: bool,
+    // Close-combat Go: only engage targets within 120 units.
+    // A distant projectile-thrower (imp fireballs at 200+)
+    // is not worth duelling with the shotgun — the pellets
+    // spread and do almost nothing, while standing still to
+    // fire eats fireballs. The player keeps walking (closing
+    // distance, dodging by moving) and fires once close
+    // enough for the shotgun to kill. Scoped to the
+    // waypoints that set it, so other drives are unaffected.
+    // (A global version of this gate regressed E1M2 and the
+    // E1M3 staircase, where the player must return fire at
+    // range; do not make it global.)
+    close: bool,
+    // Turn-to-engage Go: turn toward a monster out to the
+    // full combat range (280 shotgun / 130 pistol) instead
+    // of only within 120 units. The autopilot only turns
+    // toward a close off-axis monster (md < 120); beyond
+    // that it steers to the waypoint and runs past, taking
+    // fire in the back/side without returning it — fatal at
+    // low HP on the blue-key approach, where three shotgun
+    // guys sit 150-200 units off the path. Scoped to the
+    // waypoints that set it. (A global turn-cap raise
+    // regressed E1M2 badly — the player turned toward
+    // distant monsters instead of walking the route — so
+    // do not make it global.)
+    turn: bool,
 }
 
 fn parse_drive_spec(spec: &str) -> Vec<Waypoint> {
@@ -774,17 +805,32 @@ fn parse_drive_spec(spec: &str) -> Vec<Waypoint> {
             "G" => {
                 let x: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
                 let y: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
-                out.push(Waypoint { kind: WpKind::Go, x, y, n: 0 });
+                out.push(Waypoint { kind: WpKind::Go, x, y, n: 0, sprint: false, close: false, turn: false });
             }
-            "U" => out.push(Waypoint { kind: WpKind::Use, x: 0, y: 0, n: 0 }),
+            "S" => {
+                let x: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
+                let y: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
+                out.push(Waypoint { kind: WpKind::Go, x, y, n: 0, sprint: true, close: false, turn: false });
+            }
+            "K" => {
+                let x: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
+                let y: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
+                out.push(Waypoint { kind: WpKind::Go, x, y, n: 0, sprint: false, close: true, turn: false });
+            }
+            "T" => {
+                let x: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
+                let y: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
+                out.push(Waypoint { kind: WpKind::Go, x, y, n: 0, sprint: false, close: false, turn: true });
+            }
+            "U" => out.push(Waypoint { kind: WpKind::Use, x: 0, y: 0, n: 0, sprint: false, close: false, turn: false }),
             "W" => {
                 let n: u32 = parts.next().unwrap_or("0").parse::<u32>().unwrap_or(0);
-                out.push(Waypoint { kind: WpKind::Wait, x: 0, y: 0, n });
+                out.push(Waypoint { kind: WpKind::Wait, x: 0, y: 0, n, sprint: false, close: false, turn: false });
             }
-            "F" => out.push(Waypoint { kind: WpKind::Fire, x: 0, y: 0, n: 0 }),
+            "F" => out.push(Waypoint { kind: WpKind::Fire, x: 0, y: 0, n: 0, sprint: false, close: false, turn: false }),
             "A" => {
                 let d: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
-                out.push(Waypoint { kind: WpKind::Face, x: d, y: 0, n: 0 });
+                out.push(Waypoint { kind: WpKind::Face, x: d, y: 0, n: 0, sprint: false, close: false, turn: false });
             }
             "2" | "3" => {
                 out.push(Waypoint {
@@ -792,6 +838,9 @@ fn parse_drive_spec(spec: &str) -> Vec<Waypoint> {
                     x: head.parse::<i32>().unwrap_or(2),
                     y: 0,
                     n: 0,
+                    sprint: false,
+                    close: false,
+                    turn: false,
                 });
             }
             _ => eprintln!("doom-dev: unknown drive token {}", t),
@@ -899,6 +948,51 @@ fn player_state(doom: &Doom) -> Option<(i32, i32, f64, i32)> {
         angle,
         p.health,
     ))
+}
+
+// Console player's height (z) and the floor under it, in map
+// units. Lift diagnosis: if a plat lowers but z stays at the
+// old floor, the player is not riding the floor down.
+fn player_z_floor(doom: &Doom) -> (i32, i32) {
+    let p = &doom.game.players[doom.game.console_player];
+    match p.mo {
+        Some(m) if m < doom.level.mobjs.len() => {
+            let mo = &doom.level.mobjs[m];
+            (
+                mo.z / doom::fixed::FRACUNIT,
+                mo.floorz / doom::fixed::FRACUNIT,
+            )
+        }
+        _ => (0, 0),
+    }
+}
+
+// Sector the console player stands on: index, floor in map
+// units, and whether it has an active special (a plat
+// thinker). Lift diagnosis: if the sector still has a
+// special when the player USEs the lift switch, EV_DoPlat
+// refuses to start a new plat and the USE is a no-op.
+fn player_sector_info(doom: &Doom) -> (usize, i32, bool) {
+    let p = &doom.game.players[doom.game.console_player];
+    match p.mo {
+        Some(m) if m < doom.level.mobjs.len() => {
+            let mo = &doom.level.mobjs[m];
+            let sub = mo.subsector;
+            if sub < doom.level.subsectors.len() {
+                let sec = doom.level.subsectors[sub].sector;
+                if sec < doom.level.sectors.len() {
+                    let s = &doom.level.sectors[sec];
+                    return (
+                        sec,
+                        s.floorheight / doom::fixed::FRACUNIT,
+                        s.specialdata.is_some(),
+                    );
+                }
+            }
+            (usize::MAX, 0, false)
+        }
+        _ => (usize::MAX, 0, false),
+    }
 }
 
 fn angle_to(x1: i32, y1: i32, x2: i32, y2: i32) -> f64 {
@@ -1050,13 +1144,16 @@ fn drive_waypoints(
                 let dy = (wp.y - py) as f64;
                 let dist = (dx * dx + dy * dy).sqrt();
                 if dist < 32.0 {
+                    let (pz, pfloor) = player_z_floor(doom);
                     println!(
-                        "drive: arrived wp {} G ({},{}) pos=({},{}) health={} armor={} ammo=[{},{},{},{}] kills={}/{} leveltime={} sim_hash={:08x}",
+                        "drive: arrived wp {} G ({},{}) pos=({},{}) z={} floor={} health={} armor={} ammo=[{},{},{},{}] kills={}/{} leveltime={} sim_hash={:08x}",
                         wi,
                         wp.x,
                         wp.y,
                         px,
                         py,
+                        pz,
+                        pfloor,
                         health,
                         doom.game.players[doom.game.console_player].armorpoints,
                         doom.game.players[doom.game.console_player].ammo[0],
@@ -1102,7 +1199,14 @@ fn drive_waypoints(
                 // trooper that keeps shooting. Shotgun long
                 // (280): the lift-area monsters shoot from 200+.
                 let combat_range = if ready == shotgun_n { 280.0 } else { 130.0 };
-                if let Some((mi, _mx, _my, md, ma, mt, mz)) = nearest_monster(doom) {
+                // Sprint waypoints skip combat: the crossing
+                // is time-critical and stopping to fight burns
+                // the window (the E1M3 armor lift rises again
+                // while the player fights the sector-122
+                // Shotguy). The monster is dealt with after
+                // the crossing, from the far side.
+                let threat = if wp.sprint { None } else { nearest_monster(doom) };
+                if let Some((mi, _mx, _my, md, ma, mt, mz)) = threat {
                     let mdiff = angle_diff(ma, pa);
                     // Do not shoot at a monster far above or
                     // below the player: at close range a target
@@ -1128,12 +1232,68 @@ fn drive_waypoints(
                             target = None;
                         }
                     }
-                    if height_ok && !ignored_now && md < combat_range && ready_ammo > 0 {
-                        if mdiff.abs() < 12.0 {
+                    // Close-combat waypoint: only engage within
+                    // 120 units (see Waypoint::close). Distant
+                    // targets are closed on, not duelled.
+                    // Turn-to-engage waypoints get the same gate:
+                    // they turn toward a distant monster (so it
+                    // is faced, not run past) but do not fire
+                    // until close enough for the shotgun to kill
+                    // — firing at 150-220 units wastes shells
+                    // (pellets spread, no kill) while standing
+                    // still getting shot, which is what killed
+                    // the v41 player at 2 HP after 7 long-range
+                    // bursts at the same Shotguy.
+                    let close_gated = (wp.close || wp.turn) && md > 120.0;
+                    // Turn-to-engage waypoint: turn toward an
+                    // off-axis monster out to the full combat
+                    // range (see Waypoint::turn). Ordinary
+                    // waypoints only turn within 120 units.
+                    let turn_cap = if wp.turn { combat_range } else { 120.0 };
+                    if height_ok && !ignored_now && md < combat_range && ready_ammo > 0 && !close_gated {
+                        // Aim tolerance: the shotgun's pellets
+                        // spread, so at close range the target
+                        // subtends a wide angle and a shot still
+                        // lands with the aim off by up to the
+                        // target's angular radius. Firing
+                        // instead of turning saves the slow
+                        // two-stage keyboard turn (up to 30
+                        // tics), during which the player stands
+                        // still while imp fireballs fly in — the
+                        // staircase leg burned ~345 tics largely
+                        // on turns. The radius is the target's
+                        // 20 units MINUS the ~6 degree pellet
+                        // spread: the pellets must land inside
+                        // the target, not merely the aim line.
+                        // The pistol is a single precise shot,
+                        // so it keeps the tight 12 degrees; the
+                        // tolerance never goes below 12, so
+                        // long-range behaviour (E1M2's 200+ lift
+                        // fights) is unchanged.
+                        let aim_tol = if ready == shotgun_n {
+                            let a = (14.0f64 / md).atan().to_degrees();
+                            if a < 12.0 {
+                                12.0
+                            } else if a > 25.0 {
+                                25.0
+                            } else {
+                                a
+                            }
+                        } else {
+                            12.0
+                        };
+                        if mdiff.abs() < aim_tol {
                             // Prefer the shotgun while it has
                             // shells — one close blast kills a
                             // trooper; the pistol takes several
                             // shots and the player dies first.
+                            // (A range-based pistol-at-long-range
+                            // variant regressed E1M2 badly: the
+                            // player died at wp 168, leveltime
+                            // 6829 — the pistol's 15 dmg/shot is
+                            // too weak and the shotgun, even
+                            // spread at range, still lands more
+                            // damage per shot. Reverted.)
                             if has_shotgun && shells > 0 && ready != shotgun_n {
                                 drive.segment(doom, &[b'3'], 1);
                                 continue;
@@ -1173,8 +1333,15 @@ fn drive_waypoints(
                                 drive.segment(doom, &[input::KEY_FIRE], 12);
                                 continue;
                             }
-                        } else if md < 120.0 {
+                        } else if md < turn_cap {
                             // Close but off-axis: turn toward it.
+                            // Turn-to-engage waypoints raise the
+                            // cap to the full combat range so the
+                            // player turns toward a distant
+                            // off-axis monster instead of running
+                            // past it; ordinary waypoints keep
+                            // the 120 cap so the route is not
+                            // abandoned for a distant target.
                             let n = turn_tics(mdiff.abs());
                             let key = if mdiff > 0.0 {
                                 input::KEY_LEFTARROW
@@ -1236,9 +1403,53 @@ fn drive_waypoints(
                     let progress = dist - ndist;
                     if progress < 3.0 {
                         blocked = blocked + 1;
+                        let (bz, bfloor) = player_z_floor(doom);
+                        let (_, bsecfloor, bsecspecial) = player_sector_info(doom);
+                        // Diagnostic: is a monster standing in the
+                        // way? Print the nearest countable monster
+                        // (index, type, pos, dist, angle, z) so a
+                        // blocked grind can be told apart from a
+                        // wall/door/lift problem. Also list every
+                        // mobj (countable or not) within 120 units,
+                        // since a non-countable one can block too.
+                        let near = match nearest_monster(doom) {
+                            Some((mi, mx, my, md, ma, mt, mz)) => format!(
+                                " near mobj idx={} type={} pos=({},{}) dist={:.0} ang={:.0} z={}",
+                                mi, mt, mx, my, md, ma, mz
+                            ),
+                            None => String::from(" near mobj none"),
+                        };
+                        let (px2, py2, _, _) = player_state(doom).unwrap_or((0, 0, 0.0, 0));
+                        let mut close = String::new();
+                        let mut j: usize = 0;
+                        while j < doom.level.mobjs.len() {
+                            let m = &doom.level.mobjs[j];
+                            if !m.removed && m.health > 0 {
+                                let mx = m.x / doom::fixed::FRACUNIT;
+                                let my = m.y / doom::fixed::FRACUNIT;
+                                let dx = (mx - px2) as f64;
+                                let dy = (my - py2) as f64;
+                                let d = (dx * dx + dy * dy).sqrt();
+                                if d < 120.0 {
+                                    close.push_str(&format!(
+                                        " [idx={} type={} ({},{}) d={:.0} z={}]",
+                                        j,
+                                        m.mobj_type as i32,
+                                        mx,
+                                        my,
+                                        d,
+                                        m.z / doom::fixed::FRACUNIT
+                                    ));
+                                }
+                            }
+                            j = j + 1;
+                        }
+                        if close.is_empty() {
+                            close.push_str(" close none");
+                        }
                         println!(
-                            "drive: blocked {} at wp {} pos=({},{}) target=({},{}) progress={:.1}",
-                            blocked, wi, nx, ny, wp.x, wp.y, progress
+                            "drive: blocked {} at wp {} pos=({},{}) z={} floor={} secfloor={} secspecial={} target=({},{}) progress={:.1}{} close:{}",
+                            blocked, wi, nx, ny, bz, bfloor, bsecfloor, bsecspecial, wp.x, wp.y, progress, near, close
                         );
                         // USE first: the common blocked cause in
                         // a level is a closed door or a lift that
@@ -1297,7 +1508,16 @@ fn drive_waypoints(
                 // switch is in the direction of travel, and a
                 // USE in a stray facing (left over from a combat
                 // turn) misses the line entirely.
-                if wi + 1 < wps.len() && wps[wi + 1].kind == WpKind::Go {
+                // Exception: if the previous token was an explicit
+                // Face, the switch is NOT in the direction of
+                // travel (e.g. the blue-key door switch ld 535 is
+                // north of the player while the retrace goes
+                // south-west) — the Face already aimed the player
+                // and re-facing toward the next Go would turn it
+                // away from the switch. Skip the auto-face then.
+                let prev_is_face =
+                    wi > 0 && wps[wi - 1].kind == WpKind::Face;
+                if !prev_is_face && wi + 1 < wps.len() && wps[wi + 1].kind == WpKind::Go {
                     let want = angle_to(px, py, wps[wi + 1].x, wps[wi + 1].y);
                     let diff = angle_diff(want, pa);
                     if diff.abs() > 10.0 {
@@ -1310,12 +1530,28 @@ fn drive_waypoints(
                         drive.segment(doom, &[key], n);
                     }
                 }
+                let (pz0, pfloor0) = player_z_floor(doom);
                 println!(
-                    "drive: USE at wp {} pos=({},{}) angle={:.0} health={} leveltime={}",
-                    wi, px, py, pa, health, doom.level.leveltime
+                    "drive: USE at wp {} pos=({},{}) z={} floor={} angle={:.0} health={} leveltime={}",
+                    wi, px, py, pz0, pfloor0, pa, health, doom.level.leveltime
                 );
                 drive.segment(doom, &[input::KEY_USE], 2);
                 drive.segment(doom, &[], 30);
+                let (pz1, pfloor1) = player_z_floor(doom);
+                let (sec1, secfloor1, secspecial1) = player_sector_info(doom);
+                // Door diagnostic: sector 121 is the blue-key door
+                // (tag 10, opened by the ld 535 switch). Print its
+                // ceiling so a USE can be confirmed to have opened it
+                // (closed = 64, open = 176). Dev-harness only.
+                let door121ceil = if doom.level.sectors.len() > 121 {
+                    doom.level.sectors[121].ceilingheight / doom::fixed::FRACUNIT
+                } else {
+                    -1
+                };
+                println!(
+                    "drive: after USE wp {} z={} floor={} sector={} secfloor={} secspecial={} door121ceil={} leveltime={}",
+                    wi, pz1, pfloor1, sec1, secfloor1, secspecial1, door121ceil, doom.level.leveltime
+                );
                 wi = wi + 1;
                 blocked = 0;
             }
