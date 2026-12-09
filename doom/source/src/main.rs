@@ -756,6 +756,14 @@ enum WpKind {
     // nearest monster; a barrel is not a monster, so it needs
     // its own token. Dev-harness only.
     Barrel,
+    // Hold in place and fight for up to `n` tics. The player
+    // stands where it is (usually just past a USEd door) and
+    // engages any monster in range, instead of standing idle
+    // while being shot — the W 40 lift-fight wait cost 22 HP
+    // that way, and the W 30 door wait cost 20 HP. Exits early
+    // when no monster has been engaged for 35 tics. Dev-harness
+    // only.
+    Hold,
 }
 
 #[derive(Clone, Copy)]
@@ -831,6 +839,10 @@ fn parse_drive_spec(spec: &str) -> Vec<Waypoint> {
             "W" => {
                 let n: u32 = parts.next().unwrap_or("0").parse::<u32>().unwrap_or(0);
                 out.push(Waypoint { kind: WpKind::Wait, x: 0, y: 0, n, sprint: false, close: false, turn: false });
+            }
+            "H" => {
+                let n: u32 = parts.next().unwrap_or("0").parse::<u32>().unwrap_or(0);
+                out.push(Waypoint { kind: WpKind::Hold, x: 0, y: 0, n, sprint: false, close: false, turn: false });
             }
             "F" => out.push(Waypoint { kind: WpKind::Fire, x: 0, y: 0, n: 0, sprint: false, close: false, turn: false }),
             "B" => {
@@ -1078,6 +1090,33 @@ fn nearest_monster(doom: &Doom) -> Option<(usize, i32, i32, f64, f64, i32, i32)>
         i = i + 1;
     }
     best
+}
+
+// The same (idx, x, y, dist, angle, type, z) tuple as
+// nearest_monster, but for one mobj index, or None if it is
+// removed, dead, not countable, or out of the 600u scan.
+// Used by Hold focus-fire (v75) to keep shooting the current
+// target instead of re-picking the nearest monster every tic.
+// Dev-harness only.
+fn monster_info(doom: &Doom, idx: usize) -> Option<(usize, i32, i32, f64, f64, i32, i32)> {
+    let (px, py, _pa, _ph) = player_state(doom)?;
+    if idx >= doom.level.mobjs.len() {
+        return None;
+    }
+    let m = &doom.level.mobjs[idx];
+    if m.removed || m.health <= 0 || m.flags & doom::p_mobj::MF_COUNTKILL == 0 {
+        return None;
+    }
+    let mx = m.x / doom::fixed::FRACUNIT;
+    let my = m.y / doom::fixed::FRACUNIT;
+    let dx = (mx - px) as f64;
+    let dy = (my - py) as f64;
+    let d = (dx * dx + dy * dy).sqrt();
+    if d >= 600.0 {
+        return None;
+    }
+    let a = angle_to(px, py, mx, my);
+    Some((idx, mx, my, d, a, m.mobj_type as i32, m.z / doom::fixed::FRACUNIT))
 }
 
 // Advance an intermission with short FIRE taps only — no UP
@@ -1333,14 +1372,23 @@ fn drive_waypoints(
                                 // nearly dead (< 20 HP) and the
                                 // shotgun is still refiring, do NOT
                                 // burn a 12-tic dry FIRE segment.
-                                // v65: strafe sideways (alternating)
-                                // instead of idling in place, so
-                                // the player dodges imp fireballs
-                                // while the weapon comes up — idling
-                                // in place at 13 HP dies inside the
-                                // ~29-tic refire window. The health
-                                // gate scopes this to the wp 320
-                                // demon fight (E1M1/E1M2 never drop
+                                // v80 tried extending this to all of
+                                // E1M3 (map == 3) at any health — it
+                                // REGRESSED the upstream (arrived at
+                                // wp 320 at 50 HP vs 79, 431 tics
+                                // later) and still only fired twice,
+                                // proving dry segments are not the
+                                // limiter (the monsters are rarely in
+                                // a fireable position). Reverted to
+                                // the health < 20 gate. v65: strafe
+                                // sideways (alternating) instead of
+                                // idling in place, so the player
+                                // dodges imp fireballs while the
+                                // weapon comes up — idling in place
+                                // at 13 HP dies inside the ~29-tic
+                                // refire window. The health gate
+                                // scopes this to the wp 320 demon
+                                // fight (E1M1/E1M2 never drop
                                 // below 25 HP; E1M3 stays >= 50
                                 // until wp 320). (The v63 log printed
                                 // a "burst" before this check, so
@@ -1643,6 +1691,238 @@ fn drive_waypoints(
                 drive.segment(doom, &[], wp.n);
                 wi = wi + 1;
             }
+            WpKind::Hold => {
+                // Hold in place and fight for up to wp.n tics.
+                // The player stands where it is (usually just
+                // past a USEd door) and engages any monster in
+                // range, instead of standing idle while being
+                // shot — the W 40 lift-fight wait cost 22 HP
+                // that way, and the W 30 door wait cost 20 HP.
+                // Exits early when nothing has been engaged
+                // for 35 tics. Uses the full combat range as
+                // the turn cap (the player is here to fight,
+                // not to walk on). Fires in place even at a
+                // demon — no backpedal, because the point of
+                // holding is to keep the doorway. Dev-harness
+                // only; the guest lib is untouched.
+                let start_tics = drive.tics;
+                let mut last_engaged = drive.tics;
+                while drive.tics - start_tics < wp.n as u64 {
+                    let (px, py, pa, health) = match player_state(doom) {
+                        Some(s) => s,
+                        None => {
+                            println!("drive: player has no mobj at wp {} — abort", wi);
+                            return (wi, false, String::from("no mobj"));
+                        }
+                    };
+                    if health <= 0 {
+                        println!(
+                            "drive: DIED at ({},{}) health={} leveltime={} wp={} sim_hash={:08x}",
+                            px,
+                            py,
+                            health,
+                            doom.level.leveltime,
+                            wi,
+                            doom.sim_hash()
+                        );
+                        return (wi, false, String::from("died"));
+                    }
+                    if doom.game.state != doom::g_game::GameState::Level {
+                        println!(
+                            "drive: state={} at wp {} pos=({},{}) leveltime={} — intermission/level change",
+                            state_name(doom),
+                            wi,
+                            px,
+                            py,
+                            doom.level.leveltime
+                        );
+                        return (wi, false, String::from("not in level"));
+                    }
+                    let p = &doom.game.players[doom.game.console_player];
+                    let bullets = p.ammo[0];
+                    let shells = p.ammo[1];
+                    let has_shotgun = p.weaponowned[2];
+                    let ready = p.readyweapon.as_usize();
+                    let shotgun_n = doom::info::WeaponType::Shotgun.as_usize();
+                    let pistol_n = doom::info::WeaponType::Pistol.as_usize();
+                    // Hold engages to 400u (pistol range) so it
+                    // can snipe approaching monsters instead of
+                    // waiting until shotgun range (v76).
+                    let combat_range = 400.0;
+                    // Focus-fire (v75): once the Hold has a
+                    // target, keep shooting it until it dies or
+                    // leaves combat range, instead of re-picking
+                    // the nearest monster every tic and spreading
+                    // one burst across three monsters (v74 fired
+                    // once each at 136u/208u/261u and killed
+                    // none). The shotgun is weak at long range,
+                    // so a monster needs 2-4 bursts to die
+                    // there — spreading bursts kills nothing.
+                    let threat = match target {
+                        Some((ti, _, _)) => monster_info(doom, ti)
+                            .filter(|(_, _, _, md, _, _, _)| *md < combat_range)
+                            .or_else(|| nearest_monster(doom)),
+                        None => nearest_monster(doom),
+                    };
+                    let mut engaged = false;
+                    if let Some((mi, _mx, _my, md, ma, mt, mz)) = threat {
+                        let mdiff = angle_diff(ma, pa);
+                        let dz = mz - player_z(doom);
+                        let height_ok = dz.abs() < 64;
+                        let ignored_now = ignored.iter().any(|(idx, until)| *idx == mi && drive.tics < *until);
+                        let target_health = if mi < doom.level.mobjs.len() { doom.level.mobjs[mi].health } else { 0 };
+                        // A damaged target stays targeted (that
+                        // is the point of focus-fire) — only clear
+                        // it when it is a different monster or
+                        // dead. The old `target_health < th`
+                        // reset cleared the target on every
+                        // successful hit, which is what spread
+                        // v74's bursts. The abandon check below
+                        // (3 bursts, no damage) still handles a
+                        // target the shots cannot hurt.
+                        if let Some((ti, _th, _tb)) = target {
+                            if ti != mi || target_health <= 0 {
+                                target = None;
+                            }
+                        }
+                        // Weapon by range (v76) + chaingun
+                        // (v77): if the player owns the chaingun
+                        // and has bullets, prefer it at ANY range
+                        // — it fires ~4x faster than the shotgun
+                        // (hitscan, ~15 dmg/shot) and is accurate
+                        // at long range, which is what the
+                        // blue-key demon fight needs. The player
+                        // grabs it at (-2080,-1376) on the way to
+                        // the blue key. E1M2's player never owns
+                        // it, so E1M2 is unaffected; the lift
+                        // fight happens before the pickup, so it
+                        // still uses the shotgun. Otherwise the
+                        // shotgun is weak past ~180u (pellets
+                        // spread), the pistol is hitscan and
+                        // accurate at any range (15 dmg/shot):
+                        // beyond 180u prefer the pistol to snipe
+                        // the Shotguy/imps as they approach;
+                        // inside 180u prefer the shotgun (35
+                        // dmg/blast at close range). Scoped to
+                        // Hold only.
+                        let has_chaingun = p.weaponowned[3];
+                        let want_chaingun = has_chaingun && bullets > 0;
+                        let want_shotgun = !want_chaingun && md <= 180.0;
+                        let want_n = if want_chaingun {
+                            doom::info::WeaponType::Chaingun.as_usize()
+                        } else if want_shotgun {
+                            shotgun_n
+                        } else {
+                            pistol_n
+                        };
+                        let ready_ammo = if want_chaingun {
+                            bullets
+                        } else if want_shotgun {
+                            shells
+                        } else {
+                            bullets
+                        };
+                        if height_ok && !ignored_now && md < combat_range && ready_ammo > 0 {
+                            let aim_tol = if ready == shotgun_n {
+                                let a = (14.0f64 / md).atan().to_degrees();
+                                if a < 12.0 {
+                                    12.0
+                                } else if a > 25.0 {
+                                    25.0
+                                } else {
+                                    a
+                                }
+                            } else {
+                                12.0
+                            };
+                            if mdiff.abs() < aim_tol {
+                                if ready != want_n {
+                                    // Switch to the preferred
+                                    // weapon for this range (v76)
+                                    // or the chaingun (v77).
+                                    let want_key = if want_chaingun {
+                                        b'4'
+                                    } else if want_shotgun {
+                                        b'3'
+                                    } else {
+                                        b'2'
+                                    };
+                                    drive.segment(doom, &[want_key], 1);
+                                    engaged = true;
+                                } else {
+                                    let (th, tb) = match target {
+                                        Some((ti, h, b)) if ti == mi => (h, b),
+                                        _ => (target_health, 0),
+                                    };
+                                    if tb >= 3 && target_health >= th {
+                                        println!(
+                                            "drive: abandoning monster type={} idx={} dist={:.0} (no damage after {} bursts)",
+                                            mt, mi, md, tb
+                                        );
+                                        ignored.push((mi, drive.tics + 350));
+                                        target = None;
+                                        engaged = true;
+                                    } else if ready == shotgun_n
+                                        && health < 20
+                                        && doom.game.players[doom.game.console_player].psprites[doom::p_pspr::PS_WEAPON].state
+                                            != doom::info::StateNum::Sgun
+                                    {
+                                        let dir = if drive.tics % 2 == 0 {
+                                            input::KEY_STRAFE_L
+                                        } else {
+                                            input::KEY_STRAFE_R
+                                        };
+                                        drive.segment(doom, &[dir, input::KEY_RSHIFT], 1);
+                                        engaged = true;
+                                    } else {
+                                        println!(
+                                            "drive: hold burst at wp {} monster type={} idx={} dist={:.0} anglediff={:.0} health={} ammo=[{},{}]",
+                                            wi, mt, mi, md, mdiff, health, bullets, shells
+                                        );
+                                        target = Some((mi, th, tb + 1));
+                                        drive.segment(doom, &[input::KEY_FIRE], 12);
+                                        engaged = true;
+                                    }
+                                }
+                            } else if md < combat_range {
+                                let n = turn_tics(mdiff.abs());
+                                let key = if mdiff > 0.0 {
+                                    input::KEY_LEFTARROW
+                                } else {
+                                    input::KEY_RIGHTARROW
+                                };
+                                drive.segment(doom, &[key], n);
+                                engaged = true;
+                            }
+                        } else if height_ok && !ignored_now && md < combat_range && ready_ammo == 0 {
+                            if has_shotgun && shells > 0 && ready != shotgun_n {
+                                drive.segment(doom, &[b'3'], 1);
+                                engaged = true;
+                            } else if bullets > 0 && ready != pistol_n {
+                                drive.segment(doom, &[b'2'], 1);
+                                engaged = true;
+                            }
+                        }
+                    }
+                    if engaged {
+                        last_engaged = drive.tics;
+                    } else {
+                        drive.segment(doom, &[], 1);
+                    }
+                    if drive.tics - last_engaged > 35 {
+                        println!(
+                            "drive: hold wp {} quiet for 35 tics — advancing (health={} leveltime={})",
+                            wi,
+                            health,
+                            doom.level.leveltime
+                        );
+                        break;
+                    }
+                }
+                target = None;
+                wi = wi + 1;
+                blocked = 0;
+            }
             WpKind::Fire => {
                 // Face the nearest monster and fire one burst.
                 if let Some((_mi, _mx, _my, _md, ma, _mt, _mz)) = nearest_monster(doom) {
@@ -1696,13 +1976,18 @@ fn drive_waypoints(
             WpKind::Barrel => {
                 // Shoot a barrel at (wp.x, wp.y): make sure the
                 // shotgun is the ready weapon and in its ready
-                // state, fine-aim at the barrel, and fire one
-                // blast. The ready check matters: a stray weapon
-                // token ('2' pistol) before this one leaves the
-                // weapon mid-switch, so a FIRE during the switch
-                // does nothing — v45 fired no shot at all (the
-                // barrel stayed at 20 HP and the pistol's 130u
-                // range then kept the autopilot from engaging).
+                // state, fine-aim at the barrel, and fire.
+                // Retry up to 3 blasts until the barrel is
+                // gone: a single blast misses ~30-40% at
+                // 130-150u (v66/v67 both missed one), and a
+                // surviving barrel blocks the squeeze, so one
+                // blast is not reliable enough. The ready check
+                // matters: a stray weapon token ('2' pistol)
+                // before this one leaves the weapon mid-switch,
+                // so a FIRE during the switch does nothing —
+                // v45 fired no shot at all (the barrel stayed
+                // at 20 HP and the pistol's 130u range then
+                // kept the autopilot from engaging).
                 // A barrel has 20 HP and a shotgun blast is 7
                 // pellets of 5, so one blast destroys it if >= 4
                 // pellets land (fine aim puts the pattern centre
@@ -1717,45 +2002,64 @@ fn drive_waypoints(
                 if p.readyweapon.as_usize() != shotgun_n {
                     drive.segment(doom, &[b'3'], 1);
                 }
-                // Wait for the weapon to be up and ready (the
-                // switch, or a refire cycle, takes up to ~40
-                // tics); give up after 40 so a stuck weapon
-                // cannot stall the drive.
-                let mut waited: u32 = 0;
-                while waited < 40 {
-                    let pr = &doom.game.players[doom.game.console_player];
-                    if pr.psprites[doom::p_pspr::PS_WEAPON].state
-                        == doom::info::StateNum::Sgun
-                    {
+                let mut attempts: u32 = 0;
+                while attempts < 3 {
+                    // Wait for the weapon to be up and ready
+                    // (the switch, or a refire cycle, takes up
+                    // to ~40 tics); give up after 40 so a stuck
+                    // weapon cannot stall the drive.
+                    let mut waited: u32 = 0;
+                    while waited < 40 {
+                        let pr = &doom.game.players[doom.game.console_player];
+                        if pr.psprites[doom::p_pspr::PS_WEAPON].state
+                            == doom::info::StateNum::Sgun
+                        {
+                            break;
+                        }
+                        drive.segment(doom, &[], 1);
+                        waited = waited + 1;
+                    }
+                    let b0 = barrel_near(doom, wp.x, wp.y);
+                    if b0.is_none() {
+                        println!(
+                            "drive: BARREL at wp {} target=({},{}) already gone (attempt {}) leveltime={}",
+                            wi,
+                            wp.x,
+                            wp.y,
+                            attempts + 1,
+                            doom.level.leveltime
+                        );
                         break;
                     }
-                    drive.segment(doom, &[], 1);
-                    waited = waited + 1;
+                    let (px0, py0, _pa0, _) = player_state(doom).unwrap_or((0, 0, 0.0, 0));
+                    let want = angle_to(px0, py0, wp.x, wp.y);
+                    let err = fine_face(drive, doom, want);
+                    let hp0 = doom.game.players[doom.game.console_player].health;
+                    println!(
+                        "drive: BARREL at wp {} target=({},{}) angle={:.0} aim_err={:.1} waited={} barrel_before={:?} health={} leveltime={} attempt={}",
+                        wi, wp.x, wp.y, want, err, waited, b0, hp0, doom.level.leveltime, attempts + 1
+                    );
+                    drive.segment(doom, &[input::KEY_FIRE], 12);
+                    attempts = attempts + 1;
+                    let b1 = barrel_near(doom, wp.x, wp.y);
+                    let p = &doom.game.players[doom.game.console_player];
+                    println!(
+                        "drive: after BARREL wp {} barrel_after={:?} health={} armor={} ammo=[{},{}] kills={}/{} leveltime={} attempt={}",
+                        wi,
+                        b1,
+                        p.health,
+                        p.armorpoints,
+                        p.ammo[0],
+                        p.ammo[1],
+                        p.killcount,
+                        doom.level.totalkills,
+                        doom.level.leveltime,
+                        attempts
+                    );
+                    if b1.is_none() {
+                        break;
+                    }
                 }
-                let (px0, py0, _pa0, _) = player_state(doom).unwrap_or((0, 0, 0.0, 0));
-                let want = angle_to(px0, py0, wp.x, wp.y);
-                let b0 = barrel_near(doom, wp.x, wp.y);
-                let err = fine_face(drive, doom, want);
-                let hp0 = doom.game.players[doom.game.console_player].health;
-                println!(
-                    "drive: BARREL at wp {} target=({},{}) angle={:.0} aim_err={:.1} waited={} barrel_before={:?} health={} leveltime={}",
-                    wi, wp.x, wp.y, want, err, waited, b0, hp0, doom.level.leveltime
-                );
-                drive.segment(doom, &[input::KEY_FIRE], 12);
-                let b1 = barrel_near(doom, wp.x, wp.y);
-                let p = &doom.game.players[doom.game.console_player];
-                println!(
-                    "drive: after BARREL wp {} barrel_after={:?} health={} armor={} ammo=[{},{}] kills={}/{} leveltime={}",
-                    wi,
-                    b1,
-                    p.health,
-                    p.armorpoints,
-                    p.ammo[0],
-                    p.ammo[1],
-                    p.killcount,
-                    doom.level.totalkills,
-                    doom.level.leveltime
-                );
                 wi = wi + 1;
                 blocked = 0;
             }
