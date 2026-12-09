@@ -1328,6 +1328,46 @@ fn drive_waypoints(
                                 ignored.push((mi, drive.tics + 350));
                                 target = None;
                             } else {
+                                // Low-health weapon-readiness poll
+                                // (v63, v65): when the player is
+                                // nearly dead (< 20 HP) and the
+                                // shotgun is still refiring, do NOT
+                                // burn a 12-tic dry FIRE segment.
+                                // v65: strafe sideways (alternating)
+                                // instead of idling in place, so
+                                // the player dodges imp fireballs
+                                // while the weapon comes up — idling
+                                // in place at 13 HP dies inside the
+                                // ~29-tic refire window. The health
+                                // gate scopes this to the wp 320
+                                // demon fight (E1M1/E1M2 never drop
+                                // below 25 HP; E1M3 stays >= 50
+                                // until wp 320). (The v63 log printed
+                                // a "burst" before this check, so
+                                // idle polls were logged as dry
+                                // bursts — the check is now before
+                                // the log, so only live bursts print.)
+                                if ready == shotgun_n
+                                    && health < 20
+                                    && doom
+                                        .game
+                                        .players[doom.game.console_player]
+                                        .psprites[doom::p_pspr::PS_WEAPON]
+                                        .state
+                                        != doom::info::StateNum::Sgun
+                                {
+                                    let dir = if drive.tics % 2 == 0 {
+                                        input::KEY_STRAFE_L
+                                    } else {
+                                        input::KEY_STRAFE_R
+                                    };
+                                    drive.segment(
+                                        doom,
+                                        &[dir, input::KEY_RSHIFT],
+                                        1,
+                                    );
+                                    continue;
+                                }
                                 println!(
                                     "drive: combat burst at wp {} monster type={} idx={} dist={:.0} anglediff={:.0} health={} ammo=[{},{}]",
                                     wi,
@@ -1340,7 +1380,41 @@ fn drive_waypoints(
                                     shells
                                 );
                                 target = Some((mi, th, tb + 1));
-                                drive.segment(doom, &[input::KEY_FIRE], 12);
+                                // Demon (Sergeant) is melee-only:
+                                // standing still trading bites
+                                // loses — it bites every ~20 tics
+                                // once in range and the player
+                                // needs ~5 blasts to kill it. Fire
+                                // while backpedalling (DOWN+RUN+
+                                // FIRE) so the player gains distance
+                                // (run 16 u/tic vs demon 10 u/tic)
+                                // and shoots it from range instead.
+                                // Other monsters keep the plain
+                                // FIRE segment. (v62; the earlier
+                                // UP+RUN+FIRE fire-while-moving
+                                // regressed E1M2 — backpedalling is
+                                // the opposite direction and was
+                                // never tried.)
+                                if mt
+                                    == doom::info::MobjType::Sergeant
+                                        as i32
+                                {
+                                    drive.segment(
+                                        doom,
+                                        &[
+                                            input::KEY_DOWNARROW,
+                                            input::KEY_RSHIFT,
+                                            input::KEY_FIRE,
+                                        ],
+                                        12,
+                                    );
+                                } else {
+                                    drive.segment(
+                                        doom,
+                                        &[input::KEY_FIRE],
+                                        12,
+                                    );
+                                }
                                 continue;
                             }
                         } else if md < turn_cap {
