@@ -704,7 +704,9 @@ are the `GameState` cell and `const` tables.
   18/41, items 0/42, secrets 1/6; E1M3 start leveltime 1,
   (-1472,-3344), health 33, armor 29, ammo [104,21], wpn=2,
   owned=0x7, sim_hash `0x1e93c030`; drive end E1M3 leveltime
-  42, sim_hash `0xaf2a6a95`). E1M3–E1M9 not attempted.
+  42, sim_hash `0xaf2a6a95`). E1M3 attempted after the
+  landing (11 drives, stopped in sector 38 — see the
+  E1M3 attempt note below); E1M4–E1M9 not attempted.
   No port bug was found in the E1M2 work (USE range 64,
   door rise ~28 tics, door span centring are all
   vanilla-correct); the two earlier failures were
@@ -752,6 +754,8 @@ are the `GameState` cell and `const` tables.
   comments. Title `d42d8d33`, DEMO1/2/3 sim+frame hashes
   unchanged, attract 5000 `28d7f540`. The `e1m2_demo.log`
   doom-dev re-run is byte-identical to drive 19.
+
+- **E1M3 attempt (2026-12-08 evening, after the 1f7e95a push) — STOPPED in sector 38, not completed.** 11 drives (`~/workspace/doom-verification/e1m3_driveN.log`, generator `e1m3_gen_drive.py`, route `e1m2_e1m3_drive.txt`). The player starts E1M3 at 33 HP / 29 armor (the pinned E1M2 end state) and the level is a survivability grind, not a port bug: no new guest bug was found. Route facts: the exit needs the Build Stairs line ld 967 (special 8, tag 14) — the exit block is otherwise unreachable (all step-ups > 24). Blue key sector 162, yellow key sector 28, exit switch ld 982 (special 11, sector 5). Best run is drive 11: through the sector-67 pit cluster (east corridor + backtrack west, both medikits, 83 HP peak), through ld 329 into sector 97/98, past sector 38, died at (-1769,-1221) leveltime 2468 wp 216, kills 12/74, health 0 to a Shotguy + trooper at 1 HP. Earlier drives: 1–3 died in sector 67 (pit falls, then the west-corridor troopers at 58 HP); 4–5 regressed E1M2 (weapon-selection experiments — shotgun range 280→180, then pistol-past-180 — both reverted, main.rs is back at 1f7e95a); 6–7 ground on the pit's north walls (ld 636–639 + 810–811, a continuous barrier with no gap); 8 died just past ld 329 to an imp at 49 HP; 9 went west around the imp but STUCK on a waypoint in sector 101 (unreachable from 98 — fixed); 10 died in sector 38 at 39 HP without firing (imps to the west while the route runs north-east); 11 added a sector-38 detour toward the imps so they are ahead and get shot (kills 9→12). A turn-to-face combat change (turn cap 120→combat range) was tried and REVERTED: it regressed E1M2 badly (died at (-1570,419), leveltime 5374, wp 111) — the player turns toward distant monsters instead of walking the route. The autopilot only fires when already facing a monster (turn capped at 120), so side monsters shoot it while it walks on. Root cause: the 33 HP E1M3 start. Next options: improve the E1M2 drive's end health and re-pin `e1m2_exit_to_e1m3` (bigger change), or a combat change that does not regress E1M2. E1M3 is not pinned; E1M2→E1M3 (1f7e95a) is unaffected — re-verified after the revert (E1M2 drive DONE, E1M3 start 33/29, `cargo test --release` 274 passed, hostcheck 0 errors, title `d42d8d33`, DEMO1 `49585b58` / DEMO2 `7212c867` / DEMO3 `e4bc2184`, attract 5000 `28d7f540`, `check_catalog.py` 11 entries).
 
 ## Verification bar (same as TM2/Blast)
 
