@@ -867,6 +867,15 @@ fn parse_drive_spec(spec: &str) -> Vec<Waypoint> {
                 let y: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
                 out.push(Waypoint { kind: WpKind::CombatGo, x, y, n: 0, sprint: false, close: false, turn: false });
             }
+            "Y" => {
+                // Run-go: combat-go engaging only close
+                // threats (150u), for pit/nukage crossings
+                // where duelling distant monsters in the
+                // open is fatal.
+                let x: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
+                let y: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
+                out.push(Waypoint { kind: WpKind::CombatGo, x, y, n: 0, sprint: false, close: true, turn: false });
+            }
             "R" => {
                 let x: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
                 let y: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
@@ -1304,6 +1313,7 @@ fn combat_drive(
     wi: usize,
     goal: (i32, i32),
     anchor: Option<(i32, i32)>,
+    close_only: bool,
 ) -> String {
     use doom::info::{MobjType, StateNum, WeaponType};
     let start_tics = drive.tics;
@@ -1396,7 +1406,7 @@ fn combat_drive(
         let mut best: Option<(usize, i32, i32, f64, f64, MobjType, i32, bool)> = None;
         let mut best_score = f64::MAX;
         for c in &cands {
-            let engage_cap = if anchor.is_some() { 460.0 } else { 350.0 };
+            let engage_cap = if anchor.is_some() { 460.0 } else if close_only { 150.0 } else { 350.0 };
             if !c.7 || c.3 >= engage_cap {
                 continue;
             }
@@ -2441,7 +2451,7 @@ fn drive_waypoints(
                 } else {
                     None
                 };
-                let reason = combat_drive(doom, drive, wi, (wp.x, wp.y), anchor);
+                let reason = combat_drive(doom, drive, wi, (wp.x, wp.y), anchor, wp.close);
                 if reason == "arrived" || reason == "cleared" {
                     wi = wi + 1;
                     blocked = 0;

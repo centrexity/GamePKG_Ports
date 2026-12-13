@@ -996,3 +996,20 @@ switch ld 592 pressed from 24u (63u missed), yellow door,
 raised platform to the exit ledge, exit switch ld 554.
 E1M4 kills 27/54. E1M5 start: pos (-224,-624), health 24,
 armor 93, ammo [239,43,20,1], sim_hash fed64cb9.
+
+## E1M5 progress (2026-12-13, drives v116–v157)
+
+New dev token Y x y: combat-go engaging only close threats
+(150u), for pit/nukage crossings. E1M5 (Phobos Lab) route
+worked out: stimpacks/green armor, north door, east stairs
+medikit, east corridor trigger ld 271 (spec 22) raises the
+nukage platform sector 91, platform east then north into the
+yellow-key room (yellow key obtained, health ~57), backtrack
+west corridor, yellow door ld 157, lift down to sector 18.
+Blocker: crossing the west pit (sector 19, nukage) to the
+switch ld 189 (spec 103, tag 2) that opens the east stairs
+door sector 82 — cage imps north/south of sector 18 swarm
+the crossing and kill the player (51 HP / 88 armor) in every
+variant tried (X, Y, stepwise R, north/south openings).
+Blue key, its switch ld 420 (tag 7), blue door and exit are
+route-mapped but not yet reached live.
