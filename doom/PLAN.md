@@ -1027,3 +1027,51 @@ check_catalog.py passes. Guest lib: 0 real #[derive], no
 unsafe, std::fs test-only. E1M2 drive unchanged
 (99/45, sim 41372013/7b658eb7). Engine-version note stands:
 manifest >=0.1.38,<0.2.0 excludes the 0.2.3 host; not widened.
+
+## E1M5 complete (2026-12-13, drives v158–v174)
+
+West-pit crossing beaten. Diagnosis: sector 18's west wall is
+solid — the only pit entry is the north/south stairs to
+sector 9, and crossing ld 191/192 (spec 2, tag 4) into
+sector 9 opens both monster closets (sectors 31/39: imps,
+spectre, shotguys each); the cage sectors 20/35 release via
+spec 98 when the switch platform is entered. Winning route:
+trigger the closets, retreat to a chokepoint anchor on the
+north stairs and room-clear the funnel, then the far-west
+secret detour (sectors 7/5/3/0: radsuit, chainsaw,
+soulsphere) to enter the crossing strong, then a new dev
+token Z x y (push-go: combat-go that skips hazard steering
+and cover-retreat, which otherwise refuse/abort nukage
+crossings) across sector 19 to switch ld 189, back via
+sector 9, north lift sector 48, secret 49, west corridor,
+east stairs (door sector 82 opened by ld 189), demon funnel
+back to sector 89, sector-99 medikit detour via door 121,
+sector-100 east column + north strip, blue key + green
+armor, stairs, blue door, both sector-106 medikits, exit
+switch ld 409. E1M5 kills 91/91, exit leveltime 19664.
+E1M6 start: pos (32,-1376,48), health 44, armor 52, ammo
+[153,84,20,3], sim_hash c09c0b3b; drive end leveltime 62,
+sim_hash fc553ed1.
+
+Dev harness: --fast flag (Doom.fast, default false) skips
+sound_tick+display in tick() for drive iteration; verified
+byte-identical record/sim_hash with and without on the full
+drive. Route lessons: door auto-USE needs goal_dist > 60, so
+aim goals beyond doors, not inside door sectors; barrel
+obstacle repulsion blocks goal arrival within ~81u of a
+barrel; sector bboxes overlap — check real sector shapes
+(ASCII point-in-sector map) before placing waypoints.
+Reverted after regressing E1M4 (death wp 474): door-USE
+toward-goal filter, goal_dist threshold change, obstacle
+repulsion fade near goal. E1M4 drive is fragile to
+controller changes; fix via route tokens.
+
+Lib test e1m5_exit_to_e1m6 replays the recorded v174 drive
+(playthrough_e1m1_e1m6.txt): E1M1->E1M6, ending E1M6
+leveltime 62, pos (32,-1376), health 44, armor 52, ammo
+[153,84,20,3], sim_hash fc553ed1. Deterministic across two
+runs (fast + non-fast records byte-identical). cargo test
+--release: 278 passed. cargo build --release clean, zero
+warnings. Hostcheck 0 errors. check_catalog.py passes.
+Guest lib: 0 real #[derive], no unsafe. E1M2 drive unchanged
+(99/45, leveltime 8205, sim 41372013). E1M6–E1M9 next.

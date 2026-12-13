@@ -876,6 +876,19 @@ fn parse_drive_spec(spec: &str) -> Vec<Waypoint> {
                 let y: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
                 out.push(Waypoint { kind: WpKind::CombatGo, x, y, n: 0, sprint: false, close: true, turn: false });
             }
+            "Z" => {
+                // Push-go: run-go that also ignores hazard
+                // avoidance and cover-retreat, for deliberate
+                // nukage crossings (E1M5 west pit). The hazard
+                // steering otherwise refuses to enter a
+                // damaging sector at all, and cover-retreat
+                // toward the token start aborts the crossing
+                // when the cage monsters release. sprint=true
+                // carries the push flag for CombatGo.
+                let x: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
+                let y: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
+                out.push(Waypoint { kind: WpKind::CombatGo, x, y, n: 0, sprint: true, close: true, turn: false });
+            }
             "R" => {
                 let x: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
                 let y: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
@@ -1314,6 +1327,7 @@ fn combat_drive(
     goal: (i32, i32),
     anchor: Option<(i32, i32)>,
     close_only: bool,
+    push: bool,
 ) -> String {
     use doom::info::{MobjType, StateNum, WeaponType};
     let start_tics = drive.tics;
@@ -1532,7 +1546,11 @@ fn combat_drive(
         // nearby (closed door sector / door special) — face
         // its midpoint and press USE, like a player would.
         // This lets X routes cross ordinary/key doors without
-        // explicit U tokens at every doorway.
+        // explicit U tokens at every doorway. (A toward-goal
+        // filter on the door choice regressed E1M4, where a
+        // needed door is not toward the goal; routes with a
+        // nearer wrong door — E1M5 far-west secret — use
+        // explicit A/U/W tokens instead.)
         if anchor.is_none()
             && best.is_none()
             && drive.tics >= use_cooldown_until
@@ -1621,7 +1639,9 @@ fn combat_drive(
             let mut vy = a_rad.sin() * radial + a_rad.cos() * tang * orbit;
             // Cover: several LOS hostiles or low health pulls
             // toward the anchor (doorway/choke) while firing.
-            let cover = anchor.or(start_pos).filter(|_| los_count >= 3 || health < 35);
+            // Push-go (Z) never retreats: the crossing must
+            // complete even under fire.
+            let cover = anchor.or(start_pos).filter(|_| !push && (los_count >= 3 || health < 35));
             if let Some((ax, ay)) = cover {
                 let dx = (ax - px) as f64;
                 let dy = (ay - py) as f64;
@@ -1787,7 +1807,10 @@ fn combat_drive(
         // desired direction; if it is hazardous, steer
         // perpendicular instead. If already standing in a
         // damaging sector, head straight for the goal/anchor.
-        {
+        // Push-go (Z) skips this entirely: the route has
+        // deliberately chosen to cross the nukage, and the
+        // steering otherwise refuses to enter it at all.
+        if !push {
             let sector_at = |x: i32, y: i32| -> Option<(i32, i32)> {
                 let sub = doom::p_mapdata::point_in_subsector(
                     &doom.level,
@@ -2451,7 +2474,7 @@ fn drive_waypoints(
                 } else {
                     None
                 };
-                let reason = combat_drive(doom, drive, wi, (wp.x, wp.y), anchor, wp.close);
+                let reason = combat_drive(doom, drive, wi, (wp.x, wp.y), anchor, wp.close, wp.sprint);
                 if reason == "arrived" || reason == "cleared" {
                     wi = wi + 1;
                     blocked = 0;
@@ -2996,6 +3019,7 @@ fn main() {
     let mut play_script: Option<String> = None;
     let mut drive_spec: Option<String> = None;
     let mut drive_from_e1m1 = false;
+    let mut fast = false;
     let mut drive_record: Option<String> = None;
     let mut idle: Option<u64> = None;
     let mut skill = doom::d_iwad::Skill::Medium;
@@ -3047,6 +3071,8 @@ fn main() {
             i = i + 1;
         } else if args[i] == "--from-e1m1" {
             drive_from_e1m1 = true;
+        } else if args[i] == "--fast" {
+            fast = true;
         } else if args[i] == "--drive-record" && i + 1 < args.len() {
             drive_record = Some(args[i + 1].clone());
             i = i + 1;
@@ -3137,6 +3163,7 @@ fn main() {
             }
         }
     };
+    doom.fast = fast;
     if let Some(scenario) = &frametimes {
         // Phase 6 frame-time measurement. Every tick is timed
         // through FrameTimes::tick (doom.tick() only — the

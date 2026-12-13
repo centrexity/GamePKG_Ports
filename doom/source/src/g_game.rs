@@ -1992,6 +1992,136 @@ mod tests {
         assert_eq!(doom.sim_hash(), 0x81437bab);
     }
 
+    // E1M1 -> E1M6 full recorded playthrough (drive v174):
+    // E1M5 completed live, no cheats. The west-pit crossing
+    // was beaten by triggering the closet doors (ld 191/192)
+    // and clearing the funnel from a chokepoint anchor, then
+    // the far-west secret detour (radsuit, chainsaw,
+    // soulsphere) before the push-go (Z) nukage crossing to
+    // switch ld 189; east stairs, sector-99 medikit detour,
+    // sector-100 north strip, blue key, blue door, sector
+    // 106 medikits, exit switch ld 409. E1M5 exit leveltime
+    // 19664, kills 91/91. Raw segments "!KEYS:COUNT" are
+    // exactly COUNT tics with no trailing idle tic.
+    #[test]
+    fn e1m5_exit_to_e1m6() {
+        fn play_keys(token: &str) -> Option<u8> {
+            match token {
+                "UP" => Some(input::KEY_UPARROW),
+                "DOWN" => Some(input::KEY_DOWNARROW),
+                "LEFT" => Some(input::KEY_LEFTARROW),
+                "RIGHT" => Some(input::KEY_RIGHTARROW),
+                "FIRE" => Some(input::KEY_FIRE),
+                "USE" => Some(input::KEY_USE),
+                "RUN" => Some(input::KEY_RSHIFT),
+                "STRAFE" => Some(input::KEY_RALT),
+                "STRAFE_L" => Some(input::KEY_STRAFE_L),
+                "STRAFE_R" => Some(input::KEY_STRAFE_R),
+                "2" => Some(b'2'),
+                "3" => Some(b'3'),
+                "4" => Some(b'4'),
+                "5" => Some(b'5'),
+                "6" => Some(b'6'),
+                "7" => Some(b'7'),
+                _ => None,
+            }
+        }
+        fn run_script(doom: &mut Doom, script: &str) {
+            let mut si: usize = 0;
+            while si < script.len() {
+                let mut comma: usize = si;
+                while comma < script.len() && script.as_bytes()[comma] != b',' {
+                    comma = comma + 1;
+                }
+                let seg = &script[si..comma];
+                if seg.is_empty() {
+                    si = comma + 1;
+                    continue;
+                }
+                let raw = seg.as_bytes()[0] == b'!';
+                let seg = if raw { &seg[1..] } else { seg };
+                let mut colon: usize = 0;
+                while colon < seg.len() && seg.as_bytes()[colon] != b':' {
+                    colon = colon + 1;
+                }
+                let keys = &seg[..colon];
+                let mut count: u32 = 0;
+                let mut ci: usize = colon + 1;
+                while ci < seg.len() && seg.as_bytes()[ci] >= b'0' && seg.as_bytes()[ci] <= b'9' {
+                    count = count * 10 + (seg.as_bytes()[ci] - b'0') as u32;
+                    ci = ci + 1;
+                }
+                let mut ki: usize = 0;
+                while ki < keys.len() {
+                    let mut plus: usize = ki;
+                    while plus < keys.len() && keys.as_bytes()[plus] != b'+' {
+                        plus = plus + 1;
+                    }
+                    if let Some(k) = play_keys(&keys[ki..plus]) {
+                        doom.keys.set(k, true);
+                    }
+                    ki = plus + 1;
+                }
+                let mut t: u32 = 0;
+                while t < count {
+                    doom.tick();
+                    t = t + 1;
+                }
+                let mut ki: usize = 0;
+                while ki < keys.len() {
+                    let mut plus: usize = ki;
+                    while plus < keys.len() && keys.as_bytes()[plus] != b'+' {
+                        plus = plus + 1;
+                    }
+                    if let Some(k) = play_keys(&keys[ki..plus]) {
+                        doom.keys.set(k, false);
+                    }
+                    ki = plus + 1;
+                }
+                if !raw {
+                    doom.tick();
+                }
+                si = comma + 1;
+            }
+        }
+        let mut doom = match real_doom_no_title() {
+            Some(d) => d,
+            None => return,
+        };
+        doom.defer_init_new(Skill::Medium, 1, 1);
+        doom.tick();
+        assert!(doom.game.state == GameState::Level);
+        run_script(&mut doom, include_str!("playthrough_e1m1_e1m6.txt"));
+        assert!(doom.game.state == GameState::Level);
+        assert_eq!(doom.game.episode, 1);
+        assert_eq!(doom.game.map, 6);
+        assert_eq!(doom.level.leveltime, 62);
+        let p = &doom.game.players[doom.game.console_player];
+        let (x, y) = match p.mo {
+            Some(m) => {
+                let mo = &doom.level.mobjs[m];
+                (
+                    mo.x / crate::fixed::FRACUNIT,
+                    mo.y / crate::fixed::FRACUNIT,
+                )
+            }
+            None => (0, 0),
+        };
+        assert_eq!(x, 32);
+        assert_eq!(y, -1376);
+        assert_eq!(p.health, 44);
+        assert_eq!(p.armorpoints, 52);
+        assert_eq!(p.ammo[0], 153);
+        assert_eq!(p.ammo[1], 84);
+        assert_eq!(p.ammo[2], 20);
+        assert_eq!(p.ammo[3], 3);
+        assert_eq!(p.killcount, 0);
+        assert_eq!(doom.level.totalkills, 118);
+        assert_eq!(p.itemcount, 0);
+        assert_eq!(doom.level.totalitems, 99);
+        assert_eq!(doom.sim_hash(), 0xfc553ed1);
+    }
+
     #[test]
     fn attract_sequence_cycles_title_demo_credit() {
         let mut doom = match real_doom() {
