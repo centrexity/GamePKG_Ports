@@ -159,6 +159,15 @@ fn state_name(doom: &Doom) -> &'static str {
 // Segment form is KEYS:COUNT; KEYS is '+'-joined.
 fn play_keys(token: &str) -> Option<u8> {
     match token {
+        "2" => return Some(b'2'),
+        "3" => return Some(b'3'),
+        "4" => return Some(b'4'),
+        "5" => return Some(b'5'),
+        "6" => return Some(b'6'),
+        "7" => return Some(b'7'),
+        _ => {}
+    }
+    match token {
         "UP" => Some(input::KEY_UPARROW),
         "DOWN" => Some(input::KEY_DOWNARROW),
         "LEFT" => Some(input::KEY_LEFTARROW),
@@ -235,7 +244,7 @@ fn print_sim_state(doom: &Doom, label: &str) {
         k = k + 1;
     }
     println!(
-        "{}: state={} episode={} map={} leveltime={} pos=({},{},{}) zraw={} floorz={} angle={} health={} armor={} cheats={} ammo=[{},{},{},{}] wpn={} owned={:#x} kills={}/{} items={}/{} secrets={}/{} monsters_alive={} sim_hash={:08x}",
+        "{}: state={} episode={} map={} leveltime={} pos=({},{},{}) zraw={} floorz={} angle={} health={} armor={} cheats={} ammo=[{},{},{},{}] wpn={} owned={:#x} cards={:?} kills={}/{} items={}/{} secrets={}/{} monsters_alive={} sim_hash={:08x}",
         label,
         state_name(doom),
         doom.game.episode,
@@ -256,6 +265,7 @@ fn print_sim_state(doom: &Doom, label: &str) {
         p.ammo[3],
         p.readyweapon.as_usize(),
         owned,
+        p.cards,
         p.killcount,
         doom.level.totalkills,
         p.itemcount,
@@ -764,6 +774,18 @@ enum WpKind {
     // when no monster has been engaged for 35 tics. Dev-harness
     // only.
     Hold,
+    // Combat-go (better combat mode): per-tic controller that
+    // moves toward (x,y) while fighting — simultaneous turn +
+    // strafe-orbit + range-keeping + fire, target prioritised
+    // (hitscan first, melee last unless imminent), LOS-checked
+    // via P_CheckSight, projectile dodging. Unlike Go, it does
+    // not stop to fire in 12-tic stationary segments.
+    CombatGo,
+    // Room-clear: fight from anchor (x,y) until no hostile has
+    // line of sight for a quiet window; retreats toward the
+    // anchor (cover) when several hostiles have LOS or health
+    // is low, orbits a single hostile otherwise.
+    RoomClear,
 }
 
 #[derive(Clone, Copy)]
@@ -840,6 +862,16 @@ fn parse_drive_spec(spec: &str) -> Vec<Waypoint> {
                 let n: u32 = parts.next().unwrap_or("0").parse::<u32>().unwrap_or(0);
                 out.push(Waypoint { kind: WpKind::Wait, x: 0, y: 0, n, sprint: false, close: false, turn: false });
             }
+            "X" => {
+                let x: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
+                let y: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
+                out.push(Waypoint { kind: WpKind::CombatGo, x, y, n: 0, sprint: false, close: false, turn: false });
+            }
+            "R" => {
+                let x: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
+                let y: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
+                out.push(Waypoint { kind: WpKind::RoomClear, x, y, n: 0, sprint: false, close: false, turn: false });
+            }
             "H" => {
                 let n: u32 = parts.next().unwrap_or("0").parse::<u32>().unwrap_or(0);
                 out.push(Waypoint { kind: WpKind::Hold, x: 0, y: 0, n, sprint: false, close: false, turn: false });
@@ -874,19 +906,109 @@ fn parse_drive_spec(spec: &str) -> Vec<Waypoint> {
 struct Drive {
     recorded: String,
     tics: u64,
+    // Pending run of raw (per-tic, no idle tic) key sets from
+    // the combat controller, coalesced for recording as
+    // "!KEYS:COUNT" — replay applies exactly COUNT tics with
+    // no trailing idle tic, unlike ordinary segments.
+    raw_keys: Vec<u8>,
+    raw_count: u32,
 }
 
 impl Drive {
     fn new() -> Drive {
-        Drive { recorded: String::new(), tics: 0 }
+        Drive { recorded: String::new(), tics: 0, raw_keys: Vec::new(), raw_count: 0 }
     }
 
     // Hold `keys` for `count` tics, release, one idle tic — the
     // --play / run_script segment semantics. Records the
     // segment as "KEYS:COUNT".
+    fn flush_raw(&mut self) {
+        if self.raw_count == 0 {
+            return;
+        }
+        if !self.recorded.is_empty() {
+            self.recorded.push(',');
+        }
+        self.recorded.push('!');
+        let mut first = true;
+        for k in &self.raw_keys {
+            if !first {
+                self.recorded.push('+');
+            }
+            first = false;
+            self.recorded.push_str(key_name(*k));
+        }
+        self.recorded.push(':');
+        self.recorded.push_str(&self.raw_count.to_string());
+        self.raw_keys.clear();
+        self.raw_count = 0;
+    }
+
+    // One tic with exactly `keys` held (all other drive keys
+    // released), recorded raw (no idle tic). The combat
+    // controller decides fresh every tic, so it cannot use
+    // segment()'s hold-then-idle shape without standing still
+    // between decisions.
+    fn tic_raw(&mut self, doom: &mut Doom, keys: &[u8]) {
+        const ALL: &[u8] = &[
+            input::KEY_UPARROW,
+            input::KEY_DOWNARROW,
+            input::KEY_LEFTARROW,
+            input::KEY_RIGHTARROW,
+            input::KEY_FIRE,
+            input::KEY_USE,
+            input::KEY_RSHIFT,
+            input::KEY_RALT,
+            input::KEY_STRAFE_L,
+            input::KEY_STRAFE_R,
+            b'2',
+            b'3',
+            b'4',
+            b'5',
+            b'6',
+            b'7',
+        ];
+        for k in ALL {
+            doom.keys.set(*k, keys.contains(k));
+        }
+        doom.tick();
+        self.tics = self.tics + 1;
+        if self.raw_count > 0 && self.raw_keys.as_slice() == keys {
+            self.raw_count = self.raw_count + 1;
+        } else {
+            self.flush_raw();
+            self.raw_keys = keys.to_vec();
+            self.raw_count = 1;
+        }
+    }
+
     fn segment(&mut self, doom: &mut Doom, keys: &[u8], count: u32) {
         if count == 0 {
             return;
+        }
+        self.flush_raw();
+        // Clear every drive key first: the combat controller
+        // leaves its last key set held, and a segment must not
+        // inherit movement/fire keys from it.
+        for k in [
+            input::KEY_UPARROW,
+            input::KEY_DOWNARROW,
+            input::KEY_LEFTARROW,
+            input::KEY_RIGHTARROW,
+            input::KEY_FIRE,
+            input::KEY_USE,
+            input::KEY_RSHIFT,
+            input::KEY_RALT,
+            input::KEY_STRAFE_L,
+            input::KEY_STRAFE_R,
+            b'2',
+            b'3',
+            b'4',
+            b'5',
+            b'6',
+            b'7',
+        ] {
+            doom.keys.set(k, false);
         }
         for k in keys {
             doom.keys.set(*k, true);
@@ -925,13 +1047,23 @@ impl Drive {
                 None => continue,
             };
             let count: u32 = count_part.parse::<u32>().unwrap_or(0);
+            let raw = keys_part.starts_with('!');
+            let keys_part = if raw { &keys_part[1..] } else { keys_part };
             let mut held: Vec<u8> = Vec::new();
             for key in keys_part.split('+') {
                 if let Some(k) = play_keys(key) {
                     held.push(k);
                 }
             }
-            self.segment(doom, &held, count);
+            if raw {
+                let mut c: u32 = 0;
+                while c < count {
+                    self.tic_raw(doom, &held);
+                    c = c + 1;
+                }
+            } else {
+                self.segment(doom, &held, count);
+            }
         }
     }
 }
@@ -950,6 +1082,10 @@ fn key_name(k: u8) -> &'static str {
         _ if k == input::KEY_STRAFE_R => "STRAFE_R",
         b'2' => "2",
         b'3' => "3",
+        b'4' => "4",
+        b'5' => "5",
+        b'6' => "6",
+        b'7' => "7",
         _ => "?",
     }
 }
@@ -1130,6 +1266,641 @@ fn accelerate_intermission(drive: &mut Drive, doom: &mut Doom) {
     while doom.game.state == doom::g_game::GameState::Intermission && guard < 40 {
         drive.run_script_str(doom, "FIRE:2");
         guard = guard + 1;
+    }
+}
+
+// ---- Better combat mode (dev harness only) ----
+//
+// Per-tic combat controller behind the X (combat-go) and R
+// (room-clear) tokens. The old autopilot decided in coarse
+// segments: turn (standing still), then a 12-tic stationary
+// FIRE segment, then move — with an idle tic between every
+// segment, nearest-monster targeting, and no line-of-sight
+// check. Against several monsters that means taking free
+// fire while turning/firing in place and shooting at walls.
+//
+// This controller decides every tic and combines keys the
+// way a player does: turn toward the priority target while
+// strafing in an orbit around it, keeping shotgun range
+// (close on distant targets, back away from melee), firing
+// the tic the weapon is ready and the aim is inside the
+// target's angular radius, and dodging incoming missiles
+// perpendicular to their flight. Target priority is by
+// threat, not distance: hitscan first (chaingunner, shotgun
+// guy, trooper), then projectile throwers, then melee —
+// unless a melee monster is close enough to bite, when it
+// becomes the movement priority. Only monsters with real
+// line of sight (P_CheckSight) are engaged. With an anchor
+// (R token, or X's goal as a soft leash) it uses cover:
+// several hostiles with LOS, or low health, pulls it back
+// toward the anchor while still firing, so only the
+// monsters that follow through the choke stay in sight.
+//
+// Returns "arrived" / "cleared", or a stop reason ("died",
+// "not in level", "combat timeout") matching drive_waypoints.
+fn combat_drive(
+    doom: &mut Doom,
+    drive: &mut Drive,
+    wi: usize,
+    goal: (i32, i32),
+    anchor: Option<(i32, i32)>,
+) -> String {
+    use doom::info::{MobjType, StateNum, WeaponType};
+    let start_tics = drive.tics;
+    let mut orbit: f64 = 1.0; // +1 strafe-left orbit, -1 right
+    let mut orbit_until: u64 = drive.tics + 22;
+    let mut cur_target: Option<usize> = None;
+    let mut quiet: u32 = 0;
+    let mut shots: u32 = 0;
+    let mut last_pos: Option<(i32, i32, u64)> = None;
+    let mut sidestep_until: u64 = 0;
+    let mut sidestep_dir: f64 = 1.0;
+    let mut best_goal: f64 = f64::MAX;
+    let mut best_goal_tic: u64 = drive.tics;
+    let mut escape_until: u64 = 0;
+    let mut escape_dir: f64 = 1.0;
+    let mut use_cooldown_until: u64 = 0;
+    let mut use_target: Option<(i32, i32)> = None;
+    loop {
+        if drive.tics - start_tics > 7000 {
+            drive.flush_raw();
+            println!("drive: combat timeout at wp {}", wi);
+            return String::from("combat timeout");
+        }
+        let (px, py, pa, health) = match player_state(doom) {
+            Some(s) => s,
+            None => {
+                drive.flush_raw();
+                return String::from("no mobj");
+            }
+        };
+        if health <= 0 {
+            drive.flush_raw();
+            println!(
+                "drive: DIED at ({},{}) health={} leveltime={} wp={} sim_hash={:08x}",
+                px, py, health, doom.level.leveltime, wi, doom.sim_hash()
+            );
+            return String::from("died");
+        }
+        if doom.game.state != doom::g_game::GameState::Level {
+            drive.flush_raw();
+            println!(
+                "drive: state={} at wp {} pos=({},{}) leveltime={} — intermission/level change",
+                state_name(doom), wi, px, py, doom.level.leveltime
+            );
+            return String::from("not in level");
+        }
+        let pidx = match doom.game.players[doom.game.console_player].mo {
+            Some(m) => m,
+            None => {
+                drive.flush_raw();
+                return String::from("no mobj");
+            }
+        };
+        let pz = player_z(doom);
+        // Scan hostiles; LOS only for plausible engagements.
+        // (idx, x, y, dist, angle, type, health, los)
+        let mut cands: Vec<(usize, i32, i32, f64, f64, MobjType, i32, bool)> = Vec::new();
+        let mut i: usize = 0;
+        while i < doom.level.mobjs.len() {
+            let (is_hostile, mx, my, mt, mh, mz) = {
+                let m = &doom.level.mobjs[i];
+                (
+                    !m.removed
+                        && m.health > 0
+                        && m.flags & doom::p_mobj::MF_COUNTKILL != 0,
+                    m.x / doom::fixed::FRACUNIT,
+                    m.y / doom::fixed::FRACUNIT,
+                    m.mobj_type,
+                    m.health,
+                    m.z / doom::fixed::FRACUNIT,
+                )
+            };
+            if is_hostile && (mz - pz).abs() < 80 {
+                let dx = (mx - px) as f64;
+                let dy = (my - py) as f64;
+                let d = (dx * dx + dy * dy).sqrt();
+                if d < 560.0 {
+                    let los = doom::p_sight::check_sight(doom, pidx, i);
+                    cands.push((i, mx, my, d, angle_to(px, py, mx, my), mt, mh, los));
+                }
+            }
+            i = i + 1;
+        }
+        let los_count = cands.iter().filter(|c| c.7 && c.3 < 460.0).count();
+        // Priority target among LOS hostiles in engagement range.
+        let mut best: Option<(usize, i32, i32, f64, f64, MobjType, i32, bool)> = None;
+        let mut best_score = f64::MAX;
+        for c in &cands {
+            let engage_cap = if anchor.is_some() { 460.0 } else { 350.0 };
+            if !c.7 || c.3 >= engage_cap {
+                continue;
+            }
+            let base = match c.5 {
+                MobjType::Chainguy => 0.0,
+                MobjType::Shotguy => 10.0,
+                MobjType::Possessed => 35.0,
+                MobjType::Troop => 65.0,
+                MobjType::Head => 75.0,
+                MobjType::Skull => 85.0,
+                MobjType::Sergeant | MobjType::Shadows => 130.0,
+                _ => 55.0,
+            };
+            let mut score = base + c.3 * 0.35 + c.6 as f64 * 0.12;
+            // Melee about to bite overrides ranged priority.
+            if matches!(c.5, MobjType::Sergeant | MobjType::Shadows) && c.3 < 110.0 {
+                score -= 160.0;
+            }
+            if Some(c.0) == cur_target {
+                score -= 45.0; // stickiness: finish what we started
+            }
+            if score < best_score {
+                best_score = score;
+                best = Some(*c);
+            }
+        }
+        cur_target = best.map(|c| c.0);
+        let goal_dist = {
+            let dx = (goal.0 - px) as f64;
+            let dy = (goal.1 - py) as f64;
+            (dx * dx + dy * dy).sqrt()
+        };
+        if anchor.is_none() {
+            if goal_dist < best_goal - 8.0 {
+                best_goal = goal_dist;
+                best_goal_tic = drive.tics;
+            } else if drive.tics - best_goal_tic > 170 && drive.tics >= escape_until {
+                // No progress toward the goal: wall-follow
+                // escape perpendicular to the goal direction
+                // for a while, alternating sides each time.
+                escape_dir = -escape_dir;
+                escape_until = drive.tics + 75;
+                best_goal_tic = drive.tics;
+                println!(
+                    "drive: combat escape wp {} pos=({},{}) goal_dist={:.0} dir={:.0} leveltime={}",
+                    wi, px, py, goal_dist, escape_dir, doom.level.leveltime
+                );
+            }
+        }
+        // Completion.
+        if anchor.is_some() {
+            if best.is_none() {
+                quiet = quiet + 1;
+                if quiet > 60 {
+                    drive.flush_raw();
+                    println!(
+                        "drive: room cleared wp {} pos=({},{}) health={} armor={} kills={}/{} shots={} leveltime={} sim_hash={:08x}",
+                        wi, px, py, health,
+                        doom.game.players[doom.game.console_player].armorpoints,
+                        doom.game.players[doom.game.console_player].killcount,
+                        doom.level.totalkills, shots, doom.level.leveltime, doom.sim_hash()
+                    );
+                    return String::from("cleared");
+                }
+            } else {
+                quiet = 0;
+            }
+        } else if goal_dist < 24.0 {
+            drive.flush_raw();
+            println!(
+                "drive: combat-go arrived wp {} G ({},{}) pos=({},{}) health={} armor={} kills={}/{} shots={} leveltime={} sim_hash={:08x}",
+                wi, goal.0, goal.1, px, py, health,
+                doom.game.players[doom.game.console_player].armorpoints,
+                doom.game.players[doom.game.console_player].killcount,
+                doom.level.totalkills, shots, doom.level.leveltime, doom.sim_hash()
+            );
+            return String::from("arrived");
+        }
+        // Stuck detection: trying to move but not moving flips
+        // the orbit and sidesteps for a while.
+        match last_pos {
+            Some((lx, ly, lt)) if drive.tics - lt >= 12 => {
+                let dx = (px - lx) as f64;
+                let dy = (py - ly) as f64;
+                if (dx * dx + dy * dy).sqrt() < 10.0 {
+                    orbit = -orbit;
+                    orbit_until = drive.tics + 22;
+                    sidestep_dir = orbit;
+                    sidestep_until = drive.tics + 14;
+                }
+                last_pos = Some((px, py, drive.tics));
+            }
+            None => last_pos = Some((px, py, drive.tics)),
+            _ => {}
+        }
+        if drive.tics >= orbit_until {
+            orbit = -orbit;
+            orbit_until = drive.tics + 22;
+        }
+        // Door handling: progress stalled with a door line
+        // nearby (closed door sector / door special) — face
+        // its midpoint and press USE, like a player would.
+        // This lets X routes cross ordinary/key doors without
+        // explicit U tokens at every doorway.
+        if anchor.is_none()
+            && best.is_none()
+            && drive.tics >= use_cooldown_until
+            && drive.tics - best_goal_tic > 80
+            && goal_dist > 60.0
+        {
+            if use_target.is_none() {
+                let mut bd = 110.0f64;
+                let mut li: usize = 0;
+                while li < doom.level.lines.len() {
+                    let line = &doom.level.lines[li];
+                    let doorish = matches!(
+                        line.special,
+                        1 | 26 | 27 | 28 | 31 | 32 | 33 | 34 | 61 | 63 | 90 | 103 | 114 | 115 | 117 | 118
+                    ) || match line.backsector {
+                        Some(bs) => {
+                            let f = &doom.level.sectors[line.frontsector];
+                            let b = &doom.level.sectors[bs];
+                            (f.ceilingheight - f.floorheight) / doom::fixed::FRACUNIT < 8
+                                || (b.ceilingheight - b.floorheight) / doom::fixed::FRACUNIT < 8
+                        }
+                        None => false,
+                    };
+                    if doorish {
+                        let ax = doom.level.vertexes[line.v1].x / doom::fixed::FRACUNIT;
+                        let ay = doom.level.vertexes[line.v1].y / doom::fixed::FRACUNIT;
+                        let bx = doom.level.vertexes[line.v2].x / doom::fixed::FRACUNIT;
+                        let by = doom.level.vertexes[line.v2].y / doom::fixed::FRACUNIT;
+                        let mx = (ax + bx) / 2;
+                        let my = (ay + by) / 2;
+                        let d = (((mx - px) as f64).powi(2) + ((my - py) as f64).powi(2)).sqrt();
+                        if d < bd {
+                            bd = d;
+                            use_target = Some((mx, my));
+                        }
+                    }
+                    li = li + 1;
+                }
+            }
+            if let Some((mx, my)) = use_target {
+                let want = angle_to(px, py, mx, my);
+                let diff = angle_diff(want, pa);
+                if diff.abs() > 9.0 {
+                    let key = if diff > 0.0 {
+                        input::KEY_LEFTARROW
+                    } else {
+                        input::KEY_RIGHTARROW
+                    };
+                    drive.tic_raw(doom, &[key]);
+                    continue;
+                }
+                println!(
+                    "drive: combat USE door at ({},{}) from ({},{}) wp {} leveltime={}",
+                    mx, my, px, py, wi, doom.level.leveltime
+                );
+                drive.tic_raw(doom, &[input::KEY_USE]);
+                drive.tic_raw(doom, &[input::KEY_USE]);
+                use_target = None;
+                use_cooldown_until = drive.tics + 220;
+                best_goal_tic = drive.tics;
+                continue;
+            }
+        }
+        // Desired movement direction (world angle, degrees).
+        let mut desired: Option<f64> = None;
+        let mut face: f64 = pa;
+        if let Some(t) = best {
+            face = t.4;
+            let melee = matches!(t.5, MobjType::Sergeant | MobjType::Shadows);
+            // Radial component: +1 toward target, -1 away.
+            let radial = if melee {
+                if t.3 < 150.0 { -1.0 } else if t.3 > 230.0 { 0.7 } else { 0.0 }
+            } else if t.3 > 210.0 {
+                1.0
+            } else if t.3 > 150.0 {
+                0.45
+            } else if t.3 < 75.0 {
+                -0.8
+            } else {
+                0.0
+            };
+            // Tangential orbit component.
+            let tang = if t.3 > 300.0 { 0.35 } else { 1.0 };
+            let a_rad = t.4.to_radians();
+            let mut vx = a_rad.cos() * radial + (-a_rad.sin()) * tang * orbit;
+            let mut vy = a_rad.sin() * radial + a_rad.cos() * tang * orbit;
+            // Cover: several LOS hostiles or low health pulls
+            // toward the anchor (doorway/choke) while firing.
+            let cover = anchor.filter(|_| los_count >= 3 || health < 35);
+            if let Some((ax, ay)) = cover {
+                let dx = (ax - px) as f64;
+                let dy = (ay - py) as f64;
+                let d = (dx * dx + dy * dy).sqrt();
+                if d > 40.0 {
+                    vx += dx / d * 1.1;
+                    vy += dy / d * 1.1;
+                }
+            }
+            // Leash: room-clear must not chase deep into the
+            // room; beyond the leash, bias back to the anchor.
+            if let Some((ax, ay)) = anchor {
+                let dx = (ax - px) as f64;
+                let dy = (ay - py) as f64;
+                let d = (dx * dx + dy * dy).sqrt();
+                if d > 320.0 {
+                    vx += dx / d * 1.4;
+                    vy += dy / d * 1.4;
+                }
+            }
+            desired = Some(vy.atan2(vx).to_degrees());
+        } else {
+            // No engagement: head for the goal (X) or return to
+            // the anchor and wait out the quiet window (R).
+            let dest = if anchor.is_some() { goal } else { goal };
+            if goal_dist > 24.0 {
+                face = angle_to(px, py, dest.0, dest.1);
+                desired = Some(face);
+            }
+        }
+        if best.is_none() && drive.tics < escape_until {
+            desired = Some(angle_to(px, py, goal.0, goal.1) + 90.0 * escape_dir);
+        }
+        // Projectile dodge overrides the tangential choice:
+        // a missile whose closest approach is near and soon
+        // gets a perpendicular step away from its line.
+        {
+            let mut j: usize = 0;
+            while j < doom.level.mobjs.len() {
+                let m = &doom.level.mobjs[j];
+                if !m.removed && m.flags & doom::p_mobj::MF_MISSILE != 0 {
+                    let mx = (m.x / doom::fixed::FRACUNIT) as f64;
+                    let my = (m.y / doom::fixed::FRACUNIT) as f64;
+                    let vx = (m.momx / doom::fixed::FRACUNIT) as f64;
+                    let vy = (m.momy / doom::fixed::FRACUNIT) as f64;
+                    let sp2 = vx * vx + vy * vy;
+                    if sp2 > 1.0 {
+                        let rx = px as f64 - mx;
+                        let ry = py as f64 - my;
+                        let tca = (rx * vx + ry * vy) / sp2;
+                        if tca > 0.0 && tca < 28.0 {
+                            let cx = mx + vx * tca;
+                            let cy = my + vy * tca;
+                            let miss = ((px as f64 - cx).powi(2) + (py as f64 - cy).powi(2)).sqrt();
+                            if miss < 48.0 {
+                                // Step perpendicular, away from
+                                // the missile's line.
+                                let side = if (px as f64 - cx) * (-vy) + (py as f64 - cy) * vx >= 0.0 {
+                                    1.0
+                                } else {
+                                    -1.0
+                                };
+                                let dx = -vy * side;
+                                let dy = vx * side;
+                                desired = Some(dy.atan2(dx).to_degrees());
+                                break;
+                            }
+                        }
+                    }
+                }
+                j = j + 1;
+            }
+        }
+        // Local obstacle avoidance: repulsion from solid
+        // mobjs (barrels, decorations, corpses that still
+        // block) so navigation slides around them instead of
+        // grinding into them — the blue-key barrel at
+        // (-2496,-1856) wedged plain steering repeatedly.
+        if let Some(d) = desired {
+            let mut vx = d.to_radians().cos();
+            let mut vy = d.to_radians().sin();
+            let mut j: usize = 0;
+            while j < doom.level.mobjs.len() {
+                let m = &doom.level.mobjs[j];
+                if !m.removed
+                    && j != pidx
+                    && m.flags & doom::p_mobj::MF_SOLID != 0
+                    && m.flags & doom::p_mobj::MF_COUNTKILL == 0
+                {
+                    let mx = m.x / doom::fixed::FRACUNIT;
+                    let my = m.y / doom::fixed::FRACUNIT;
+                    let dx = (px - mx) as f64;
+                    let dy = (py - my) as f64;
+                    let dist = (dx * dx + dy * dy).sqrt();
+                    if dist > 1.0 && dist < 90.0 {
+                        let w = (90.0 - dist) / 90.0 * 1.7;
+                        vx += dx / dist * w;
+                        vy += dy / dist * w;
+                    }
+                }
+                j = j + 1;
+            }
+            // Wall repulsion: blocking linedefs (one-sided,
+            // or a step/opening the player cannot pass at
+            // its current height) push the desired direction
+            // away, so steering slides along walls and around
+            // corners instead of grinding into them. Lines
+            // with specials (doors/switches/triggers) are
+            // excluded so doorways stay enterable.
+            let mut li: usize = 0;
+            while li < doom.level.lines.len() {
+                let line = &doom.level.lines[li];
+                if line.special == 0 {
+                    let blocked = match line.backsector {
+                        None => true,
+                        Some(bs) => {
+                            let f = &doom.level.sectors[line.frontsector];
+                            let b = &doom.level.sectors[bs];
+                            let ff = f.floorheight / doom::fixed::FRACUNIT;
+                            let bf = b.floorheight / doom::fixed::FRACUNIT;
+                            let fc = f.ceilingheight / doom::fixed::FRACUNIT;
+                            let bc = b.ceilingheight / doom::fixed::FRACUNIT;
+                            let opening = fc.min(bc) - ff.max(bf);
+                            opening < 56 || (ff - bf).abs() > 24
+                        }
+                    };
+                    if blocked {
+                        let ax = doom.level.vertexes[line.v1].x / doom::fixed::FRACUNIT;
+                        let ay = doom.level.vertexes[line.v1].y / doom::fixed::FRACUNIT;
+                        let bx = doom.level.vertexes[line.v2].x / doom::fixed::FRACUNIT;
+                        let by = doom.level.vertexes[line.v2].y / doom::fixed::FRACUNIT;
+                        if (ax - px).abs() < 220 && (ay - py).abs() < 220
+                            || (bx - px).abs() < 220 && (by - py).abs() < 220
+                        {
+                            let ex = (bx - ax) as f64;
+                            let ey = (by - ay) as f64;
+                            let l2 = ex * ex + ey * ey;
+                            let t = if l2 > 0.0 {
+                                (((px - ax) as f64 * ex + (py - ay) as f64 * ey) / l2).clamp(0.0, 1.0)
+                            } else {
+                                0.0
+                            };
+                            let cx = ax as f64 + t * ex;
+                            let cy = ay as f64 + t * ey;
+                            let dx = px as f64 - cx;
+                            let dy = py as f64 - cy;
+                            let dist = (dx * dx + dy * dy).sqrt();
+                            if dist > 1.0 && dist < 58.0 {
+                                let w = (58.0 - dist) / 58.0 * 1.15;
+                                vx += dx / dist * w;
+                                vy += dy / dist * w;
+                            }
+                        }
+                    }
+                }
+                li = li + 1;
+            }
+            desired = Some(vy.atan2(vx).to_degrees());
+        }
+        // Hazard avoidance: do not orbit/strafe into a
+        // damaging floor (nukage/slime sector specials) or
+        // off a deep drop. Sample the sector ahead in the
+        // desired direction; if it is hazardous, steer
+        // perpendicular instead. If already standing in a
+        // damaging sector, head straight for the goal/anchor.
+        {
+            let sector_at = |x: i32, y: i32| -> Option<(i32, i32)> {
+                let sub = doom::p_mapdata::point_in_subsector(
+                    &doom.level,
+                    x * doom::fixed::FRACUNIT,
+                    y * doom::fixed::FRACUNIT,
+                );
+                if sub < doom.level.subsectors.len() {
+                    let sec = doom.level.subsectors[sub].sector;
+                    if sec < doom.level.sectors.len() {
+                        let s = &doom.level.sectors[sec];
+                        return Some((
+                            s.special,
+                            s.floorheight / doom::fixed::FRACUNIT,
+                        ));
+                    }
+                }
+                None
+            };
+            let damaging = |spec: i32| matches!(spec, 4 | 5 | 7 | 11 | 16);
+            if let Some((spec, _)) = sector_at(px, py) {
+                if damaging(spec) {
+                    desired = Some(angle_to(px, py, goal.0, goal.1));
+                }
+            }
+            if let Some(d) = desired {
+                let hazard = |ang: f64| -> bool {
+                    let hx = px + (ang.to_radians().cos() * 60.0) as i32;
+                    let hy = py + (ang.to_radians().sin() * 60.0) as i32;
+                    match sector_at(hx, hy) {
+                        Some((spec, floor)) => {
+                            damaging(spec) || pz - floor > 64
+                        }
+                        None => false,
+                    }
+                };
+                if hazard(d) {
+                    if !hazard(d + 90.0 * orbit) {
+                        desired = Some(d + 90.0 * orbit);
+                    } else if !hazard(d - 90.0 * orbit) {
+                        desired = Some(d - 90.0 * orbit);
+                    } else if !hazard(d + 180.0) {
+                        desired = Some(d + 180.0);
+                    }
+                }
+            }
+        }
+        if drive.tics < sidestep_until {
+            if let Some(d) = desired {
+                desired = Some(d + 90.0 * sidestep_dir);
+            }
+        }
+        // Translate desired direction + facing into keys.
+        let mut keys: Vec<u8> = Vec::new();
+        let fdiff = angle_diff(face, pa);
+        if fdiff > 2.0 {
+            keys.push(input::KEY_LEFTARROW);
+        } else if fdiff < -2.0 {
+            keys.push(input::KEY_RIGHTARROW);
+        }
+        if let Some(d) = desired {
+            let diff = angle_diff(d, pa).to_radians();
+            if diff.cos() > 0.35 {
+                keys.push(input::KEY_UPARROW);
+            } else if diff.cos() < -0.35 {
+                keys.push(input::KEY_DOWNARROW);
+            }
+            if diff.sin() > 0.35 {
+                keys.push(input::KEY_STRAFE_L);
+            } else if diff.sin() < -0.35 {
+                keys.push(input::KEY_STRAFE_R);
+            }
+            keys.push(input::KEY_RSHIFT);
+        }
+        // Weapon + fire.
+        if let Some(t) = best {
+            let p = &doom.game.players[doom.game.console_player];
+            let bullets = p.ammo[0];
+            let shells = p.ammo[1];
+            let cells = p.ammo[2];
+            let rockets = p.ammo[3];
+            let ready = p.readyweapon;
+            // Prefer: chaingun at range / vs many, shotgun
+            // close, plasma if owned, pistol as fallback.
+            let want = if p.weaponowned[WeaponType::Plasma.as_usize()] && cells > 0 && t.3 > 90.0 {
+                WeaponType::Plasma
+            } else if p.weaponowned[WeaponType::Chaingun.as_usize()]
+                && bullets > 0
+                && (t.3 > 185.0 || shells == 0)
+            {
+                WeaponType::Chaingun
+            } else if p.weaponowned[WeaponType::Shotgun.as_usize()] && shells > 0 {
+                WeaponType::Shotgun
+            } else if p.weaponowned[WeaponType::Chaingun.as_usize()] && bullets > 0 {
+                WeaponType::Chaingun
+            } else if rockets > 0
+                && p.weaponowned[WeaponType::Missile.as_usize()]
+                && t.3 > 220.0
+            {
+                WeaponType::Missile
+            } else {
+                WeaponType::Pistol
+            };
+            if ready != want {
+                let k = match want {
+                    WeaponType::Pistol => b'2',
+                    WeaponType::Shotgun => b'3',
+                    WeaponType::Chaingun => b'4',
+                    WeaponType::Missile => b'5',
+                    WeaponType::Plasma => b'6',
+                    _ => b'2',
+                };
+                keys.push(k);
+            } else {
+                let ready_state = match want {
+                    WeaponType::Shotgun => StateNum::Sgun,
+                    WeaponType::Chaingun => StateNum::Chain,
+                    WeaponType::Plasma => StateNum::Plasma,
+                    WeaponType::Missile => StateNum::Missile,
+                    _ => StateNum::Pistol,
+                };
+                let aim_tol = if want == WeaponType::Shotgun {
+                    (20.0f64 / t.3.max(1.0)).atan().to_degrees().clamp(5.0, 20.0)
+                } else {
+                    6.0
+                };
+                let max_range = if want == WeaponType::Shotgun { 340.0 } else { 460.0 };
+                if p.psprites[doom::p_pspr::PS_WEAPON].state == ready_state
+                    && fdiff.abs() < aim_tol
+                    && t.3 < max_range
+                {
+                    keys.push(input::KEY_FIRE);
+                    shots = shots + 1;
+                    if shots % 5 == 1 {
+                        println!(
+                            "drive: combat shot wp {} target type={} idx={} dist={:.0} health={} los={} pos=({},{}) leveltime={}",
+                            wi, t.5 as i32, t.0, t.3, health, los_count, px, py, doom.level.leveltime
+                        );
+                    }
+                }
+            }
+        }
+        if (drive.tics - start_tics) % 350 == 349 {
+            println!(
+                "drive: combat wp {} pos=({},{}) health={} goal_dist={:.0} los={} target={:?} leveltime={}",
+                wi, px, py, health, goal_dist, los_count,
+                best.map(|c| (c.0, c.5 as i32, c.3 as i32)), doom.level.leveltime
+            );
+        }
+        drive.tic_raw(doom, &keys);
     }
 }
 
@@ -1635,6 +2406,22 @@ fn drive_waypoints(
                     }
                 }
             }
+            WpKind::CombatGo | WpKind::RoomClear => {
+                let anchor = if wp.kind == WpKind::RoomClear {
+                    Some((wp.x, wp.y))
+                } else {
+                    None
+                };
+                let reason = combat_drive(doom, drive, wi, (wp.x, wp.y), anchor);
+                if reason == "arrived" || reason == "cleared" {
+                    wi = wi + 1;
+                    blocked = 0;
+                    strafe_tried = 0;
+                    target = None;
+                } else {
+                    return (wi, false, reason);
+                }
+            }
             WpKind::Use => {
                 // Face the next Go waypoint first: the door or
                 // switch is in the direction of travel, and a
@@ -1649,7 +2436,7 @@ fn drive_waypoints(
                 // away from the switch. Skip the auto-face then.
                 let prev_is_face =
                     wi > 0 && wps[wi - 1].kind == WpKind::Face;
-                if !prev_is_face && wi + 1 < wps.len() && wps[wi + 1].kind == WpKind::Go {
+                if (!prev_is_face || (wi + 1 < wps.len() && wps[wi + 1].kind == WpKind::CombatGo)) && wi + 1 < wps.len() && (wps[wi + 1].kind == WpKind::Go || wps[wi + 1].kind == WpKind::CombatGo) {
                     let want = angle_to(px, py, wps[wi + 1].x, wps[wi + 1].y);
                     let diff = angle_diff(want, pa);
                     if diff.abs() > 10.0 {
@@ -2703,6 +3490,7 @@ fn main() {
             println!("drive: stopped at wp {}: {}", wi, reason);
             break;
         }
+        drive.flush_raw();
         print_sim_state(&doom, "drive end");
         println!(
             "drive recorded script ({} tics): {}",

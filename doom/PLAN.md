@@ -930,3 +930,45 @@ the 10 ms standard (zero frames over 10 ms, not just means).
   (E1M3 stalled on autopilot survivability, not a port bug);
   real-host behaviour (ROM-grant timing, `gamepkg run`)
   unverified. No other known deviations remain.
+
+- **Better combat mode + E1M3 COMPLETE (2026-12-13, drives
+  v81–v97 in `~/workspace/doom-verification/`).** New per-tic
+  combat controller in the dev harness (`main.rs` only, guest
+  lib untouched): `X x y` combat-go and `R x y` room-clear
+  tokens. Unlike the old segment autopilot (turn standing
+  still, 12-tic stationary FIRE, idle tic between segments,
+  nearest-monster, no LOS check), it decides every tic and
+  combines keys like a player: turn toward the priority
+  target while strafing in an orbit, keeping shotgun range
+  (close on distant targets, back away from melee), firing
+  the tic the weapon is ready and aim is inside the target's
+  angular radius, dodging missiles perpendicular to their
+  flight. Target priority by threat (hitscan first, then
+  projectile, then melee unless imminent), LOS via
+  P_CheckSight, cover behaviour (several LOS hostiles or low
+  health pulls back to the R anchor), wall/obstacle
+  repulsion, hazard avoidance (damaging floors, deep drops),
+  door USE when progress stalls near a door line, and a
+  progress watchdog with wall-follow escape. Raw per-tic
+  input is recorded as `!KEYS:COUNT` segments (no idle tic)
+  so drives replay exactly. E1M2 drive re-validated
+  byte-identical (99/45, leveltime 8205, sim
+  `41372013`/`7b658eb7`, record identical).
+  Corrections to the earlier record: the key west of the
+  staircase (thing 18, type 6) is the **yellow** key, not
+  blue; the blue key is thing 19 (type 5) at (-160,-864).
+  The yellow door (ld 912/913, floor 304) is a secret, not
+  the exit route. Winning route: R room-clear at the
+  yellow-key entrance (79/99 → cleared, kills 12→15, 4
+  shots), north around the central block to the yellow key,
+  back, south around to the blue door, north-west route to
+  the blue key, back, blue door, outdoor sector 7, stairs
+  trigger ld 967, exit door, exit switch ld 982.
+  **E1M3 exit → intermission at leveltime 9783, health 7,
+  armor 64, ammo [200,28], kills 52/74, items 20/95;
+  E1M4 start leveltime 1, pos (2032,1120), health 7, armor
+  64, sim_hash `aa464c93`** (v97 log
+  `e1m3_drive_v97.log`). Health is low entering E1M4 — the
+  outdoor/stairs fight cost 51→6. E1M4–E1M9 in progress.
+  Note: the DOOM manifest `engine_version = ">=0.1.38,
+  <0.2.0"` excludes the current 0.2.3 host; not changed here.
