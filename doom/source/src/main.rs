@@ -2913,7 +2913,7 @@ fn drive_waypoints(
                 blocked = 0;
             }
         }
-        if drive.tics > 60000 {
+        if drive.tics > 300000 {
             println!("drive: tic budget exceeded at wp {}", wi);
             return (wi, false, String::from("tic budget"));
         }

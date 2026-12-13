@@ -1075,3 +1075,44 @@ runs (fast + non-fast records byte-identical). cargo test
 warnings. Hostcheck 0 errors. check_catalog.py passes.
 Guest lib: 0 real #[derive], no unsafe. E1M2 drive unchanged
 (99/45, leveltime 8205, sim 41372013). E1M6–E1M9 next.
+
+## E1M6 complete (2026-12-13, drives w1–w26)
+
+E1M6 (Central Processing) complete live, no cheats, kills
+113/118, exit leveltime 26657. Route: stimpacks/shotgun/
+rockets at start, red key east first (blue key is behind
+the red door; pedestal crossing opens the tag-10 closets),
+chaingun + closet medikits, red door west, blue key,
+megaarmor/medikit sector 180 via a direct push-go nukage
+crossing (the radsuit detour north is a long nukage
+exposure — skip it) and the south stairs return loop to
+the start, north door, blue door east, switch ld 438 in
+sector 221 (press from 36u; 96u missed) opens tag-4 door
+242, sector-215 medikits, yellow key, rocket launcher +
+invis sector 190, medikit 152, lowered platform 151,
+nukage 149, lift sector 92 + yellow door 94, switch
+ld 822 in sector 51 (opens door 37), sector-34 medikit,
+funnel retreat to sector 41, sector-20 trigger/retreat
+cycles to the sector-95 anchor (open-ground and doorway
+room-clears both die to the demon/shotguy convergence),
+switch ld 599, closet funnel, spectre pit, exit switch
+ld 627. E1M7 start: pos (96,528), health 61, armor 16,
+ammo [89,99,60,19], sim_hash c2144d49; drive end
+leveltime 62, sim_hash 0c4c6960.
+
+Dev harness: drive tic budget raised 60000 -> 300000 (the
+full-episode drive exceeds the old cap at E1M6). Route
+lessons: verify every waypoint with point-in-sector (bbox
+centers are often solid); switch presses must be within
+USE range of the line; room-clear leash wanders deep into
+converging groups — trigger/retreat cycles beat anchors
+in open areas.
+
+Lib test e1m6_exit_to_e1m7 replays the recorded w26 drive
+(playthrough_e1m1_e1m7.txt): E1M1->E1M7, ending E1M7
+leveltime 62, pos (96,528), health 61, armor 16, ammo
+[89,99,60,19], sim_hash 0c4c6960. Deterministic across two
+runs (fast + non-fast records byte-identical). cargo test
+--release: 279 passed. cargo build --release clean, zero
+warnings. Hostcheck 0 errors. check_catalog.py passes.
+E1M7–E1M9 next.
