@@ -1260,3 +1260,15 @@ complete, not pinned. Verification at this checkpoint:
 cargo test --release 281 passed, hostcheck 0 errors,
 check_catalog.py passes, E1M2 end state unchanged
 (99/45, leveltime 8205, E1M3 start sim 41372013).
+Best endgame spine after z150: chaingun plat wait W 160→200,
+W 17 before basin dash, X (not Z) alcove leg, then W 21 after
+basin room-clear or dash side -1: alcove reached at 56 HP,
+kills 61/72, items 8/43, secrets 1/2; bridge/underpass leg
+to sector 16 still lethal (ranged sector-16 monsters +
+closet spectres; X legs stall on cover retreat and time out
+alive at 40–52 HP, Z legs die crossing). Reverted endgame
+experiments: map-9 goal-progress bias, wider melee keep-away,
+rocket group range floor 145 (splash deaths). E1M9 completion
+needs a fundamentally better exit fight or ~30 more HP/armor
+entering the basin; green-armor NE pit and west-stimpack
+underpass routes were tried and cost more than they return.
