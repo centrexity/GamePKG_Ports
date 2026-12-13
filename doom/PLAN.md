@@ -1116,3 +1116,100 @@ runs (fast + non-fast records byte-identical). cargo test
 --release: 279 passed. cargo build --release clean, zero
 warnings. Hostcheck 0 errors. check_catalog.py passes.
 E1M7–E1M9 next.
+
+## E1M7 complete (2026-12-13, drives x1–x25)
+
+E1M7 (Computer Station) complete live, no cheats, kills
+78/84, exit leveltime 22665, exit pos (1935,-2319).
+Route: shellbox, door 62 south to sector 13, east to lift
+sector 23 tag 1, east strip sector 27 (goal (1440,-464);
+aiming at sector-26 floor drops the player west off the
+lift), yellow key sector 47, yellow door 39 south,
+sector-116 trigger/retreat vs the tag-3 platform shotguys
+(open entry dies), west through red door sector 2, lift
+sector 70, red key sector 73, back east (health fell to
+12; medikit sector 12 via stairs 53–59), red door 79,
+blue key sector 76 grabbed from below the platform (32
+step, do not goal the key pos), yellow door, east around
+sector-36 platform, blue door 89, south route 85/86/144/87
+(sector-82 step traps steering), switch ld 762 in sector
+128 from (352,-1760) facing north (opens door 104; 83u
+facing south missed), door 104, medikit sector 108, exit
+switch ld 810 facing east. Skipped: megaarmor sector 3
+nukage, soulsphere sector 71 (narrow stair entry timed
+out). E1M8 start: pos (-128,-224), health 77, armor 64,
+ammo [72,100,60,19], owned 0x9f (no plasma; cells
+unusable), sim_hash bf7bd649; drive end leveltime 62,
+sim_hash e27f9bbe.
+
+Lib test e1m7_exit_to_e1m8 replays the recorded x25 drive
+(playthrough_e1m1_e1m8.txt). Deterministic across two runs
+(fast + non-fast records byte-identical).
+
+## E1M8 complete — episode finale (2026-12-13, drives y1–y13)
+
+E1M8 (Phobos Anomaly) complete live, no cheats, kills
+16/27, secrets 1/1, finale leveltime 5793, end pos
+(606,6491) health 6, armor 45, ammo [56,100,60,7],
+sim_hash b80002c7. Route: switch ld 141 lowers sector
+10, demon-pit room-clear (8 kills, 77->27 HP), soulsphere
+sector 24 (127 HP), sector 32 medikit + green armor
+(124/99), corridor sector 26, lift sector 28 tag 6,
+trigger baron doors ld 176 tag 5 at (416,2700), retreat
+push-go to corridor mouth (416,2432), room-clear funnel:
+both barons dead untouched at 124/99, 12 rockets fired.
+Arena rocketbox (416,3904) + medikit (416,4032), drop to
+pit sector 29, switch ld 233 spec 7 at (320,4370) facing
+north builds the tag-9 stairs (spec 7 is a switch, not a
+walk trigger — diagonal corner crossings do nothing),
+climb to teleporter pad sector 68, spec-11 end pit
+sector 66 drains health to 6 and ends the episode.
+
+Combat mode (dev harness only): boss-class targets
+(Bruiser/Knight/Cyborg/Spider) get rocket preference at
+dist > 150 and range-keeping radial (back away under
+260, approach over 340) so the baron never closes to
+melee/splash. Before this, chaingun orbit at 100–150u
+emptied 72 bullets killing ~1 baron and died (y1–y5);
+open-arena and ammobox-grab variants also died. New Dash
+token `V x y` (per-tic strafe-run steering, no combat)
+added for timed windows; unused by the pinned drives.
+Earlier levels unchanged: every y-drive prefix reproduced
+the pinned intermissions/sims through E1M7 (E1M2 end
+99/45, leveltime 8205, sim 41372013).
+
+Lib test e1m8_finale_episode_complete replays the
+recorded y13 drive (playthrough_e1m1_finale.txt):
+E1M1->FINALE. Deterministic across two runs (fast +
+non-fast records byte-identical, md5
+355956e12638c034432890974134e20f).
+
+## E1M9 not reached — secret-exit chain blocker
+
+E1M9 is the secret level, reached only from E1M3's secret
+exit switch ld 785 spec 51 in sector 35. The pinned
+full-episode drive took E1M3's normal exit, so E1M9 was
+attempted as a branch drive (z1–z36 in
+~/workspace/doom-verification/, prefix = pinned tokens
+through E1M3 wp333). Chain mapped: blue-key area platform
+sector 165 (floor 176, tag 2) lowers via walk triggers
+ld 116 (sector 120/124), ld 235 (166/167), ld 396
+(151/152); stepping on it crosses ld 231 spec 2 opening
+secret door sector 167; north through 166/154/153/157/
+156/159 to switch ld 360 spec 20 tag 27 in sector 173,
+which raises nukage pit sector 66; then door sector 51
+(opened by crossing ld 988 spec 2 tag 12 in the pit),
+52, door 53 (ld 54 tag 48), sector 32, cross ld 88
+tag 51 opening doors 33/34, sector 31, doors 45/43,
+sector 35 secret exit. Blocker: the tag-2 platform window
+is ~129 tics (down 12 + wait 105 + up 12 at speed 4);
+the ld 116 trigger is ~1050u from the platform and the
+controller's best sprint (push-go waypoints, Dash token,
+pre-positioning east of the trigger) arrives at the
+platform edge ~15 tics after it has risen past step
+height, every variant. No port bug found; the guest sim
+matches vanilla plat timing. E1M9 itself (147 sectors)
+was not attempted. Remaining open overall: E1M9 via the
+secret chain, real-host run (needs Jeffrey's creator key
+or a maintainer release), 0.2.3 host acceptance of the
+engine_version bound.

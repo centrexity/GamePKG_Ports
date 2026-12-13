@@ -786,6 +786,13 @@ enum WpKind {
     // anchor (cover) when several hostiles have LOS or health
     // is low, orbits a single hostile otherwise.
     RoomClear,
+    // Dash: per-tic strafe-run steering toward (x,y) with no
+    // combat, no turn-in-place: forward/strafe keys are
+    // decomposed from the desired heading while turning
+    // gradually. For timed platform windows (E1M3 secret
+    // platform tag 2) where Go's turn-in-place and
+    // CombatGo's obstacle blending miss the window.
+    Dash,
 }
 
 #[derive(Clone, Copy)]
@@ -856,6 +863,11 @@ fn parse_drive_spec(spec: &str) -> Vec<Waypoint> {
                 let x: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
                 let y: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
                 out.push(Waypoint { kind: WpKind::Go, x, y, n: 0, sprint: false, close: false, turn: true });
+            }
+            "V" => {
+                let x: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
+                let y: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
+                out.push(Waypoint { kind: WpKind::Dash, x, y, n: 0, sprint: true, close: false, turn: false });
             }
             "U" => out.push(Waypoint { kind: WpKind::Use, x: 0, y: 0, n: 0, sprint: false, close: false, turn: false }),
             "W" => {
@@ -1620,8 +1632,16 @@ fn combat_drive(
         if let Some(t) = best {
             face = t.4;
             let melee = matches!(t.5, MobjType::Sergeant | MobjType::Shadows);
+            let boss = matches!(
+                t.5,
+                MobjType::Bruiser | MobjType::Knight | MobjType::Cyborg | MobjType::Spider
+            );
             // Radial component: +1 toward target, -1 away.
-            let radial = if melee {
+            let radial = if boss {
+                // Bosses: hold rocket range, never let the
+                // baron close to melee/splash distance.
+                if t.3 < 260.0 { -1.0 } else if t.3 > 340.0 { 0.7 } else { 0.0 }
+            } else if melee {
                 if t.3 < 150.0 { -1.0 } else if t.3 > 230.0 { 0.7 } else { 0.0 }
             } else if t.3 > 210.0 {
                 1.0
@@ -1894,7 +1914,19 @@ fn combat_drive(
             let ready = p.readyweapon;
             // Prefer: chaingun at range / vs many, shotgun
             // close, plasma if owned, pistol as fallback.
-            let want = if p.weaponowned[WeaponType::Plasma.as_usize()] && cells > 0 && t.3 > 90.0 {
+            let want = if rockets > 0
+                && p.weaponowned[WeaponType::Missile.as_usize()]
+                && matches!(
+                    t.5,
+                    MobjType::Bruiser | MobjType::Knight | MobjType::Cyborg | MobjType::Spider
+                )
+                && t.3 > 150.0
+            {
+                // Boss-class targets: rockets out-damage the
+                // chaingun and the splash punishes the
+                // baron's slow advance (E1M8 arena).
+                WeaponType::Missile
+            } else if p.weaponowned[WeaponType::Plasma.as_usize()] && cells > 0 && t.3 > 90.0 {
                 WeaponType::Plasma
             } else if p.weaponowned[WeaponType::Chaingun.as_usize()]
                 && bullets > 0
@@ -2021,6 +2053,46 @@ fn drive_waypoints(
         }
         let wp = wps[wi];
         match wp.kind {
+            WpKind::Dash => {
+                let dx = (wp.x - px) as f64;
+                let dy = (wp.y - py) as f64;
+                let dist = (dx * dx + dy * dy).sqrt();
+                if dist < 32.0 {
+                    println!(
+                        "drive: dash arrived wp {} G ({},{}) pos=({},{}) health={} leveltime={} sim_hash={:08x}",
+                        wi, wp.x, wp.y, px, py, health,
+                        doom.level.leveltime, doom.sim_hash()
+                    );
+                    wi = wi + 1;
+                    blocked = 0;
+                    continue;
+                }
+                let want = angle_to(px, py, wp.x, wp.y);
+                let diff = angle_diff(want, pa).to_radians();
+                let mut keys: Vec<u8> = vec![input::KEY_RSHIFT];
+                if diff.cos() > 0.25 {
+                    keys.push(input::KEY_UPARROW);
+                } else if diff.cos() < -0.25 {
+                    keys.push(input::KEY_DOWNARROW);
+                }
+                if diff.sin() > 0.25 {
+                    keys.push(input::KEY_STRAFE_L);
+                } else if diff.sin() < -0.25 {
+                    keys.push(input::KEY_STRAFE_R);
+                }
+                if diff.abs() > 0.09 {
+                    keys.push(if diff > 0.0 {
+                        input::KEY_LEFTARROW
+                    } else {
+                        input::KEY_RIGHTARROW
+                    });
+                }
+                drive.segment(doom, &keys, 1);
+                blocked = blocked + 1;
+                if blocked > 3000 {
+                    return (wi, false, String::from("dash stuck"));
+                }
+            }
             WpKind::Go => {
                 let dx = (wp.x - px) as f64;
                 let dy = (wp.y - py) as f64;
