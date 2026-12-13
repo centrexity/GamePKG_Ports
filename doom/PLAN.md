@@ -972,3 +972,27 @@ the 10 ms standard (zero frames over 10 ms, not just means).
   outdoor/stairs fight cost 51→6. E1M4–E1M9 in progress.
   Note: the DOOM manifest `engine_version = ">=0.1.38,
   <0.2.0"` excludes the current 0.2.3 host; not changed here.
+
+## Combat mode v2 + E1M4 complete (2026-12-13, drives v98–v115)
+
+Combat controller additions (main.rs only): target-abandon (no
+damage for 450 tics → ignore 350 tics, stops doorway fights);
+chaingun preference vs 2+ LOS hostiles, with shotgun kept vs
+melee targets under 210u; tighter shotgun aim tolerance
+atan(12/dist) clamped 3–12°; X tokens retreat toward their
+start position as cover when outnumbered (3+ LOS) or health
+<35. E1M2 drive re-validated unchanged (99/45, sim
+41372013/7b658eb7).
+
+E1M4 (Command Control) complete live, no cheats (v115):
+entered at 90 HP / 74 armor (E1M3 exit improved by the
+exit-plateau medikit detour + combat v2), medikit/stimpack
+detours, lift, chaingun, blue key — the tag-1 walk-trigger
+doors close after a wait, so the route re-triggers them via
+the north ring line (ld 676) both entering and leaving the
+blue-key ring. Stepwise room-clears south to the blue door
+and west to the yellow key, green armor + medikit, platform
+switch ld 592 pressed from 24u (63u missed), yellow door,
+raised platform to the exit ledge, exit switch ld 554.
+E1M4 kills 27/54. E1M5 start: pos (-224,-624), health 24,
+armor 93, ammo [239,43,20,1], sim_hash fed64cb9.

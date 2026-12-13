@@ -1321,6 +1321,10 @@ fn combat_drive(
     let mut escape_dir: f64 = 1.0;
     let mut use_cooldown_until: u64 = 0;
     let mut use_target: Option<(i32, i32)> = None;
+    let mut target_since: u64 = drive.tics;
+    let mut target_hp: i32 = i32::MAX;
+    let start_pos: Option<(i32, i32)> = player_state(doom).map(|(x, y, _, _)| (x, y));
+    let mut ignored: Vec<(usize, u64)> = Vec::new();
     loop {
         if drive.tics - start_tics > 7000 {
             drive.flush_raw();
@@ -1396,6 +1400,9 @@ fn combat_drive(
             if !c.7 || c.3 >= engage_cap {
                 continue;
             }
+            if ignored.iter().any(|(idx, until)| *idx == c.0 && drive.tics < *until) {
+                continue;
+            }
             let base = match c.5 {
                 MobjType::Chainguy => 0.0,
                 MobjType::Shotguy => 10.0,
@@ -1417,6 +1424,25 @@ fn combat_drive(
             if score < best_score {
                 best_score = score;
                 best = Some(*c);
+            }
+        }
+        // Abandon a target that takes no damage for a long
+        // stretch (unreachable / behind a door edge): ignore
+        // it for a while and make progress instead of
+        // fighting in a doorway for thousands of tics.
+        if let Some(t) = best {
+            if Some(t.0) != cur_target || t.6 < target_hp {
+                target_since = drive.tics;
+                target_hp = t.6;
+            } else if drive.tics - target_since > 450 {
+                println!(
+                    "drive: combat abandoning target idx={} type={} dist={:.0} wp {} leveltime={}",
+                    t.0, t.5 as i32, t.3, wi, doom.level.leveltime
+                );
+                ignored.push((t.0, drive.tics + 350));
+                target_since = drive.tics;
+                target_hp = i32::MAX;
+                best = None;
             }
         }
         cur_target = best.map(|c| c.0);
@@ -1585,7 +1611,7 @@ fn combat_drive(
             let mut vy = a_rad.sin() * radial + a_rad.cos() * tang * orbit;
             // Cover: several LOS hostiles or low health pulls
             // toward the anchor (doorway/choke) while firing.
-            let cover = anchor.filter(|_| los_count >= 3 || health < 35);
+            let cover = anchor.or(start_pos).filter(|_| los_count >= 3 || health < 35);
             if let Some((ax, ay)) = cover {
                 let dx = (ax - px) as f64;
                 let dy = (ay - py) as f64;
@@ -1839,7 +1865,10 @@ fn combat_drive(
                 WeaponType::Plasma
             } else if p.weaponowned[WeaponType::Chaingun.as_usize()]
                 && bullets > 0
-                && (t.3 > 185.0 || shells == 0)
+                && (t.3 > 185.0 || shells == 0 || los_count >= 2)
+                && !(matches!(t.5, MobjType::Sergeant | MobjType::Shadows)
+                    && t.3 < 210.0
+                    && shells > 0)
             {
                 WeaponType::Chaingun
             } else if p.weaponowned[WeaponType::Shotgun.as_usize()] && shells > 0 {
@@ -1873,7 +1902,7 @@ fn combat_drive(
                     _ => StateNum::Pistol,
                 };
                 let aim_tol = if want == WeaponType::Shotgun {
-                    (20.0f64 / t.3.max(1.0)).atan().to_degrees().clamp(5.0, 20.0)
+                    (12.0f64 / t.3.max(1.0)).atan().to_degrees().clamp(3.0, 12.0)
                 } else {
                     6.0
                 };
