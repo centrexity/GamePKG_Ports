@@ -786,12 +786,14 @@ enum WpKind {
     // anchor (cover) when several hostiles have LOS or health
     // is low, orbits a single hostile otherwise.
     RoomClear,
-    // Dash: per-tic strafe-run steering toward (x,y) with no
-    // combat, no turn-in-place: forward/strafe keys are
-    // decomposed from the desired heading while turning
-    // gradually. For timed platform windows (E1M3 secret
-    // platform tag 2) where Go's turn-in-place and
-    // CombatGo's obstacle blending miss the window.
+    // Dash: per-tic strafe-run (SR40) toward (x,y) with no
+    // combat: forward + strafe + run held every tic, facing
+    // offset 38.66 degrees from the travel direction, for
+    // 21.35 u/tic vs 16.67 straight. For timed platform
+    // windows (E1M3 secret platform tag 2) where Go's
+    // turn-in-place and CombatGo's obstacle blending miss
+    // the window. `n` picks the strafe side (1 left,
+    // 2 right, 0 auto).
     Dash,
 }
 
@@ -865,9 +867,20 @@ fn parse_drive_spec(spec: &str) -> Vec<Waypoint> {
                 out.push(Waypoint { kind: WpKind::Go, x, y, n: 0, sprint: false, close: false, turn: true });
             }
             "V" => {
+                // Strafe-run dash (SR40): per-tic forward +
+                // strafe + run with the facing held ~38.7
+                // degrees off the travel direction, the
+                // classic vanilla speed tech (21.35 u/tic vs
+                // 16.67 straight). Optional third arg picks
+                // the strafe side: -1 left, 1 right, absent
+                // or 0 = whichever needs less turning at
+                // dash start. For timed platform windows
+                // (E1M3 secret platform tag 2).
                 let x: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
                 let y: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
-                out.push(Waypoint { kind: WpKind::Dash, x, y, n: 0, sprint: true, close: false, turn: false });
+                let s: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
+                let n: u32 = if s < 0 { 1 } else if s > 0 { 2 } else { 0 };
+                out.push(Waypoint { kind: WpKind::Dash, x, y, n, sprint: true, close: false, turn: false });
             }
             "U" => out.push(Waypoint { kind: WpKind::Use, x: 0, y: 0, n: 0, sprint: false, close: false, turn: false }),
             "W" => {
@@ -920,7 +933,7 @@ fn parse_drive_spec(spec: &str) -> Vec<Waypoint> {
                 let d: i32 = parts.next().unwrap_or("0").parse::<i32>().unwrap_or(0);
                 out.push(Waypoint { kind: WpKind::Face, x: d, y: 0, n: 0, sprint: false, close: false, turn: false });
             }
-            "2" | "3" => {
+            "2" | "3" | "4" | "5" | "6" | "7" => {
                 out.push(Waypoint {
                     kind: WpKind::Weapon,
                     x: head.parse::<i32>().unwrap_or(2),
@@ -1682,6 +1695,27 @@ fn combat_drive(
                     vy += dy / d * 1.4;
                 }
             }
+            // Melee pack repulsion: orbiting the priority
+            // target walks into the other demons. Every
+            // melee monster inside bite-approach range
+            // pushes the desired direction away from it,
+            // strongest inside 110u. Scoped to multi-hostile
+            // fights so single-demon drives are unchanged.
+            if los_count >= 3 {
+                for c in &cands {
+                    if c.7
+                        && matches!(c.5, MobjType::Sergeant | MobjType::Shadows)
+                        && c.3 < 180.0
+                        && c.3 > 1.0
+                    {
+                        let dx = (px - c.1) as f64;
+                        let dy = (py - c.2) as f64;
+                        let w = (180.0 - c.3) / 180.0 * 2.2;
+                        vx += dx / c.3 * w;
+                        vy += dy / c.3 * w;
+                    }
+                }
+            }
             desired = Some(vy.atan2(vx).to_degrees());
         } else {
             // No engagement: head for the goal (X) or return to
@@ -1926,13 +1960,26 @@ fn combat_drive(
                 // chaingun and the splash punishes the
                 // baron's slow advance (E1M8 arena).
                 WeaponType::Missile
+            } else if rockets > 0
+                && p.weaponowned[WeaponType::Missile.as_usize()]
+                && los_count >= 2
+                && t.3 > 190.0
+                && t.3 < 430.0
+            {
+                // Packed group at splash-safe range: one
+                // rocket into the pack (demon room, red-key
+                // room) beats single-target fire.
+                WeaponType::Missile
             } else if p.weaponowned[WeaponType::Plasma.as_usize()] && cells > 0 && t.3 > 90.0 {
                 WeaponType::Plasma
             } else if p.weaponowned[WeaponType::Chaingun.as_usize()]
                 && bullets > 0
-                && (t.3 > 185.0 || shells == 0 || los_count >= 2)
+                && (t.3 > 185.0
+                    || shells == 0
+                    || los_count >= 2
+                    || (matches!(t.5, MobjType::Sergeant | MobjType::Shadows) && t.3 > 120.0))
                 && !(matches!(t.5, MobjType::Sergeant | MobjType::Shadows)
-                    && t.3 < 210.0
+                    && t.3 < 120.0
                     && shells > 0)
             {
                 WeaponType::Chaingun
@@ -2019,6 +2066,10 @@ fn drive_waypoints(
     // does not burn all its ammo on a target it cannot hit.
     let mut target: Option<(usize, i32, u32)> = None;
     let mut ignored: Vec<(usize, u64)> = Vec::new();
+    // Strafe-run dash state: (waypoint index, strafe side
+    // -1 left / +1 right), chosen at dash start and held for
+    // the whole dash so the facing offset does not flip.
+    let mut dash_side: Option<(usize, i32)> = None;
     while wi < wps.len() {
         // Death or level change ends the drive for this leg.
         let (px, py, pa, health) = match player_state(doom) {
@@ -2054,42 +2105,70 @@ fn drive_waypoints(
         let wp = wps[wi];
         match wp.kind {
             WpKind::Dash => {
+                // Strafe-run (SR40): hold forward + strafe +
+                // run with the facing offset atan(40/50) =
+                // 38.66 degrees from the travel direction.
+                // Terminal velocity is sqrt(16.67^2 +
+                // 13.33^2) = 21.35 u/tic, vs 16.67 for a
+                // straight run. Per-tic raw keys (no idle
+                // tic — the old segment(1) dash ran at half
+                // speed and converged to facing the goal,
+                // which is just straight running).
                 let dx = (wp.x - px) as f64;
                 let dy = (wp.y - py) as f64;
                 let dist = (dx * dx + dy * dy).sqrt();
-                if dist < 32.0 {
+                if dist < 40.0 {
+                    let (sec, sfloor, _) = player_sector_info(doom);
                     println!(
-                        "drive: dash arrived wp {} G ({},{}) pos=({},{}) health={} leveltime={} sim_hash={:08x}",
-                        wi, wp.x, wp.y, px, py, health,
+                        "drive: dash arrived wp {} G ({},{}) pos=({},{}) sector={} floor={} health={} leveltime={} sim_hash={:08x}",
+                        wi, wp.x, wp.y, px, py, sec, sfloor, health,
                         doom.level.leveltime, doom.sim_hash()
                     );
                     wi = wi + 1;
                     blocked = 0;
+                    dash_side = None;
                     continue;
                 }
-                let want = angle_to(px, py, wp.x, wp.y);
-                let diff = angle_diff(want, pa).to_radians();
-                let mut keys: Vec<u8> = vec![input::KEY_RSHIFT];
-                if diff.cos() > 0.25 {
-                    keys.push(input::KEY_UPARROW);
-                } else if diff.cos() < -0.25 {
-                    keys.push(input::KEY_DOWNARROW);
-                }
-                if diff.sin() > 0.25 {
-                    keys.push(input::KEY_STRAFE_L);
-                } else if diff.sin() < -0.25 {
-                    keys.push(input::KEY_STRAFE_R);
-                }
-                if diff.abs() > 0.09 {
+                let travel = angle_to(px, py, wp.x, wp.y);
+                let side: i32 = match dash_side {
+                    Some((dwi, s)) if dwi == wi => s,
+                    _ => {
+                        let s = if wp.n == 1 {
+                            -1
+                        } else if wp.n == 2 {
+                            1
+                        } else {
+                            let dl = angle_diff(travel - 38.66, pa).abs();
+                            let dr = angle_diff(travel + 38.66, pa).abs();
+                            if dl <= dr { -1 } else { 1 }
+                        };
+                        println!(
+                            "drive: dash start wp {} G ({},{}) pos=({},{}) angle={:.0} side={} dist={:.0} leveltime={}",
+                            wi, wp.x, wp.y, px, py, pa, s, dist,
+                            doom.level.leveltime
+                        );
+                        dash_side = Some((wi, s));
+                        s
+                    }
+                };
+                let facing = travel + (side as f64) * 38.66;
+                let diff = angle_diff(facing, pa);
+                let mut keys: Vec<u8> = vec![input::KEY_RSHIFT, input::KEY_UPARROW];
+                keys.push(if side < 0 {
+                    input::KEY_STRAFE_L
+                } else {
+                    input::KEY_STRAFE_R
+                });
+                if diff.abs() > 1.5 {
                     keys.push(if diff > 0.0 {
                         input::KEY_LEFTARROW
                     } else {
                         input::KEY_RIGHTARROW
                     });
                 }
-                drive.segment(doom, &keys, 1);
+                drive.tic_raw(doom, &keys);
                 blocked = blocked + 1;
-                if blocked > 3000 {
+                if blocked > 900 {
                     return (wi, false, String::from("dash stuck"));
                 }
             }

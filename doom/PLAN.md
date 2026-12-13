@@ -1213,3 +1213,50 @@ was not attempted. Remaining open overall: E1M9 via the
 secret chain, real-host run (needs Jeffrey's creator key
 or a maintainer release), 0.2.3 host acceptance of the
 engine_version bound.
+
+## E1M9 reached — secret chain solved, exit endgame open
+
+(2026-12-13, drives z37–z150 in ~/workspace/doom-verification/.)
+
+Timed platform beaten: root cause was the dev Dash token —
+`segment()` holds keys then runs one idle tic (half speed)
+and steering faced the goal (straight run). Rewritten as
+SR40 strafe-run: per-tic RUN+UP+STRAFE_L/R via tic_raw,
+facing offset atan(40/50) ≈ 38.66°, side held for the whole
+dash (`V x y [side]`). Combined with a momentum-preserving
+ld 116 trigger crossing (staging slide SE of the trigger,
+dash NW across it at full speed), the platform is reached
+with large margin: dash legs t5726→5756→5778, platform
+sector 165 floor 128 at leveltime 5818. Secret exit fired
+first in z42; current best spine (z126) exits E1M3 at
+85 HP / 81 armor, kills 34/74, secret exit leveltime
+10105, E1M9 start sim 101947bf. Combat changes kept
+(dev harness only): melee-pack repulsion (los >= 3, melee
+within 180u), rockets vs groups (los >= 2, 190–430u),
+chaingun vs melee beyond 120u, weapon tokens 4–7.
+Reverted after breaking E1M3: hitscan orbit-flip 12,
+stronger cover pull, melee target priority, stronger pack
+repulsion (3.0), goal-progress bias. E1M3 soulsphere
+(thing 9) investigated and geometrically sealed in single
+player (ld 434 crossing blocked by step check, east ledge
+ML_BLOCKING, no teleporters); do not retry.
+
+E1M9 facts: key-door D1 specs are 32 blue / 33 red /
+34 yellow (swapped vs DR; port matches vanilla p_doors.c,
+no guest change). Proven route: yellow key west (barrel +
+room-clear) → NW rocket launcher/medikits → run-go return
+→ south-stairs red key (barrels + room-clear + SE stimpack/
+medikit, health 100) → chaingun secret via plat-124 reverse
+entry from sector 120 → SW red door east entry + stairs
+funnel → switch ld 362 (opens blue-room door 130) → blue
+medikit door → blue demons room-clear → blue key → blue
+door → exit basin. Best drive z126: basin entry 75 HP,
+kills 57/72, switch alcove reached at 31 HP after pressing
+ld 567 (bridge sector 17 raises); dies on the bridge/
+underpass leg to sector 16 (best kills 61/72, z149/z150).
+Exit endgame damage (~75 HP from basin entry) exceeds the
+health budget; alcove leg alone costs ~36 HP. E1M9 not yet
+complete, not pinned. Verification at this checkpoint:
+cargo test --release 281 passed, hostcheck 0 errors,
+check_catalog.py passes, E1M2 end state unchanged
+(99/45, leveltime 8205, E1M3 start sim 41372013).
