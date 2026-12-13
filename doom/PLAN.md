@@ -1013,3 +1013,17 @@ the crossing and kill the player (51 HP / 88 armor) in every
 variant tried (X, Y, stepwise R, north/south openings).
 Blue key, its switch ld 420 (tag 7), blue door and exit are
 route-mapped but not yet reached live.
+
+## Playthrough pinned + verification (2026-12-13)
+
+Lib test e1m3_e1m4_exit_to_e1m5 replays the recorded v115
+drive (playthrough_e1m1_e1m5.txt, raw ! segments + weapon
+digits supported in the test runner): E1M1->E1M5, ending
+E1M5 leveltime 42, pos (-224,-624), health 24, armor 93,
+ammo [239,43,20,1], sim_hash 81437bab. Two live drives
+deterministic identical. cargo test --release: 277 passed.
+cargo build --release clean. Hostcheck 0 errors.
+check_catalog.py passes. Guest lib: 0 real #[derive], no
+unsafe, std::fs test-only. E1M2 drive unchanged
+(99/45, sim 41372013/7b658eb7). Engine-version note stands:
+manifest >=0.1.38,<0.2.0 excludes the 0.2.3 host; not widened.
