@@ -31,26 +31,26 @@ The stable catalog contains ports that have completed the GamePKG native-service
 
 | Port | Recipe | Requirements |
 | --- | --- | --- |
-| GamePKG - 2048 | [2048](2048) | GamePKG with native services |
-| GamePKG - Arkanoo | [arkanoo](arkanoo) | GamePKG with native services |
-| PC - DOOM | [doom](doom) | GamePKG 0.1.38 or newer and your own DOOM.WAD/DOOM2.WAD |
 | GB - Pokemon Yellow | [pokemon-yellow](pokemon-yellow) | GamePKG native services and your own clean Pokemon Yellow (UE) ROM. No ROM or extracted assets are included. |
 | GC - Super Mario Sunshine | [super-mario-sunshine](super-mario-sunshine) | GamePKG native services and your own supported GMSE01 disc image (including RVZ). No Nintendo code or assets are included. See [SMS.md](SMS.md). |
-| N64 - Blast Corps | [blast-corps](blast-corps) | GamePKG 0.1.38 or newer and your own Blast Corps (USA) (Rev 1) ROM. No ROM or extracted assets are included. |
-| PS1 - Twisted Metal 2 | [twisted-metal-2](twisted-metal-2) | GamePKG 0.1.38 or newer and your own Twisted Metal 2 (USA) PS1 disc. No ROM or extracted assets are included. |
 
-These recipes remain in the repository but are not in the stable catalog until their
-games move from built-in engines to GamePKG native services:
+These recipes remain in the repository but are not in the stable catalog:
 
 | Port | Recipe | Status |
 | --- | --- | --- |
+| GamePKG - 2048 | [2048](2048) | Legacy `game_tick` entry; source preview until migrated to `game_main` |
+| GamePKG - Arkanoo | [arkanoo](arkanoo) | Legacy `game_tick` entry; source preview until migrated to `game_main` |
+| PC - DOOM | [doom](doom) | Legacy `game_tick` entry; source preview until migrated to `game_main` |
+| N64 - Blast Corps | [blast-corps](blast-corps) | Legacy `game_tick` entry; source preview until migrated to `game_main` |
+| PS1 - Twisted Metal 2 | [twisted-metal-2](twisted-metal-2) | Legacy `game_tick` entry; source preview until migrated to `game_main` |
 | PC - Cube 2: Sauerbraten | [cube2](cube2) | Built-in engine; source preview |
 | SNES - Zelda3 | [zelda3](zelda3) | Built-in engine; source preview |
 | XBOX - Halo: Combat Evolved | [halo](halo) | Built-in engine; source preview |
 | XBOX - Burnout 3: Takedown | [takedawn](takedawn) | Built-in engine; source preview |
 
-GamePKG 0.1.38 rejects packages that still use the old runtime, so these four are
-deliberately absent from the release catalog rather than published as broken entries.
+GamePKG 0.3.2 rejects the legacy native `game_tick` entry, and 0.1.38 rejects the
+old runtime, so these are deliberately absent from the release catalog rather
+than published as broken entries.
 
 ## Native gameplay preview
 

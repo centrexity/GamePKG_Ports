@@ -36,7 +36,9 @@ assert set(catalog_ids)<=set(recipes), (set(catalog_ids)-set(recipes))
 preview=set(recipes)-set(catalog_ids)
 for game_id in preview:
  m=tomllib.loads((ROOT/recipes[game_id]/'manifest.toml').read_text())
- assert not m.get('native_services'), f'{game_id} is migrated and must be in the release catalog'
+ # A preview may be unmigrated, or migrated but still on the retired native
+ # game_tick entry. Only game_main packages belong in the release catalog.
+ assert not m.get('native_services') or m.get('native_service_entry')=='game_tick', f'{game_id} is migrated and must be in the release catalog'
 assert 'com.gamepkg.halo' in preview, 'Halo must wait for native-services migration'
 halo_recipe=tomllib.loads((halo/'manifest.toml').read_text())
 assert halo_recipe['version']=='0.1.0' and not halo_recipe.get('requires_rom')
@@ -45,6 +47,7 @@ for game in catalog['games']:
  name=recipes[game['id']];source=ROOT/name;m=tomllib.loads((source/'manifest.toml').read_text())
  assert game['version']==m['version'] and game['id']==m['id']
  assert m.get('native_services') is True and not m.get('builtin_engine'), f'{game["id"]} is not on native services'
+ assert m.get('native_service_entry','game_main')!='game_tick', f'{game["id"]} still uses the retired native game_tick entry'
  # Catalog previews may explain host/data requirements beyond signed descriptions.
  assert m.get('description')
  assert isinstance(game.get('description'),str) and 0<len(game['description'])<=2048 and not any(ord(c)<32 for c in game['description'])
