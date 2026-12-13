@@ -169,7 +169,7 @@ impl Game {
         if self.history.len() == 128 {
             self.history.remove(0);
         }
-        self.history.push(self.position.copy());
+        self.history.extend([self.position.copy()]);
         self.position.cells = cells;
         self.position.score = self.position.score.saturating_add(gained) & !3;
         self.best = self.best.max(self.position.score);
@@ -200,7 +200,7 @@ impl Game {
         let position = read_position(bytes, 24, best)?;
         let mut history = Vec::new();
         for index in 0..count {
-            history.push(read_position(bytes, 52 + index * 28, best)?);
+            history.extend([read_position(bytes, 52 + index * 28, best)?]);
         }
         Some(Game {
             position,

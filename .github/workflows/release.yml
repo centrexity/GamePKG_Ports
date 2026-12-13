@@ -52,10 +52,11 @@ jobs:
             --notes "Signed port packages for $tag. Import ports.gamepkglist. Packages contain no ROMs, WADs, Halo maps, disc images, or OpenCE source." \
             "$RUNNER_TEMP/ports-release/2048.gamepkg" \
             "$RUNNER_TEMP/ports-release/arkanoo.gamepkg" \
-            "$RUNNER_TEMP/ports-release/zelda3.gamepkg" \
             "$RUNNER_TEMP/ports-release/doom.gamepkg" \
-            "$RUNNER_TEMP/ports-release/cube2.gamepkg" \
-            "$RUNNER_TEMP/ports-release/halo.gamepkg" \
+            "$RUNNER_TEMP/ports-release/pokemon-yellow.gamepkg" \
+            "$RUNNER_TEMP/ports-release/sms-port.gamepkg" \
+            "$RUNNER_TEMP/ports-release/blastcorps.gamepkg" \
+            "$RUNNER_TEMP/ports-release/tm2.gamepkg" \
             "$RUNNER_TEMP/ports-release/ports.gamepkglist" \
             "$RUNNER_TEMP/ports-release/creator-identity.json" \
             "$RUNNER_TEMP/ports-release/ports.sha256"

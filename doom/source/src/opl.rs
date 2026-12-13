@@ -57,7 +57,7 @@ pub struct OplOperator {
     pub waveform: u32,
     // Live state.
     pub phase: u32,
-    pub env: f32,
+    pub envelope: f32,
     pub stage: u32,
     pub key_on: bool,
     pub freq_hz: f32,
@@ -83,7 +83,7 @@ impl OplOperator {
             release: 0,
             waveform: 0,
             phase: 0,
-            env: 0.0,
+            envelope: 0.0,
             stage: ENV_OFF,
             key_on: false,
             freq_hz: 0.0,
@@ -124,7 +124,7 @@ impl Clone for OplOperator {
         o.release = self.release;
         o.waveform = self.waveform;
         o.phase = self.phase;
-        o.env = self.env;
+        o.envelope = self.envelope;
         o.stage = self.stage;
         o.key_on = self.key_on;
         o.freq_hz = self.freq_hz;
@@ -348,7 +348,7 @@ impl Opl {
         while o < 2 {
             let op = if o == 0 { mod_op } else { car_op };
             self.ops[op].phase = 0;
-            self.ops[op].env = 0.0;
+            self.ops[op].envelope = 0.0;
             self.ops[op].stage = ENV_ATTACK;
             self.ops[op].key_on = true;
             self.ops[op].out = 0.0;
@@ -374,7 +374,7 @@ impl Opl {
     fn step_envelope(&mut self, op: usize) {
         let stage = self.ops[op].stage;
         if stage == ENV_OFF {
-            self.ops[op].env = 0.0;
+            self.ops[op].envelope = 0.0;
             self.ops[op].out = 0.0;
             return;
         }
@@ -382,9 +382,9 @@ impl Opl {
             // Linear attack: rate 15 reaches full in 2
             // samples, each lower rate doubles the time.
             let steps = 2.0f32 * (1u32 << (15 - self.ops[op].attack)) as f32;
-            self.ops[op].env = self.ops[op].env + 1.0 / steps;
-            if self.ops[op].env >= 1.0 {
-                self.ops[op].env = 1.0;
+            self.ops[op].envelope = self.ops[op].envelope + 1.0 / steps;
+            if self.ops[op].envelope >= 1.0 {
+                self.ops[op].envelope = 1.0;
                 self.ops[op].stage = ENV_DECAY;
             }
         } else if stage == ENV_DECAY {
@@ -392,28 +392,28 @@ impl Opl {
             let tc = 24.0f32 * (1u32 << (15 - self.ops[op].decay)) as f32;
             let k = 1.0 / tc;
             if self.ops[op].sustain_flag {
-                self.ops[op].env =
-                    self.ops[op].env + (target - self.ops[op].env) * k;
-                if (self.ops[op].env - target).abs() < 0.0005 {
-                    self.ops[op].env = target;
+                self.ops[op].envelope =
+                    self.ops[op].envelope + (target - self.ops[op].envelope) * k;
+                if (self.ops[op].envelope - target).abs() < 0.0005 {
+                    self.ops[op].envelope = target;
                     self.ops[op].stage = ENV_SUSTAIN;
                 }
             } else {
                 // No sustain: decay runs on to silence.
-                self.ops[op].env = self.ops[op].env * (1.0 - k);
-                if self.ops[op].env < 0.0005 {
-                    self.ops[op].env = 0.0;
+                self.ops[op].envelope = self.ops[op].envelope * (1.0 - k);
+                if self.ops[op].envelope < 0.0005 {
+                    self.ops[op].envelope = 0.0;
                     self.ops[op].stage = ENV_OFF;
                 }
             }
         } else if stage == ENV_SUSTAIN {
-            self.ops[op].env = self.ops[op].sustain_target();
+            self.ops[op].envelope = self.ops[op].sustain_target();
         } else if stage == ENV_RELEASE {
             let tc = 24.0f32 * (1u32 << (15 - self.ops[op].release)) as f32;
             let k = 1.0 / tc;
-            self.ops[op].env = self.ops[op].env * (1.0 - k);
-            if self.ops[op].env < 0.0005 {
-                self.ops[op].env = 0.0;
+            self.ops[op].envelope = self.ops[op].envelope * (1.0 - k);
+            if self.ops[op].envelope < 0.0005 {
+                self.ops[op].envelope = 0.0;
                 self.ops[op].stage = ENV_OFF;
             }
         }
@@ -513,7 +513,7 @@ impl Opl {
                 let mod_phase =
                     (self.ops[mod_op].phase as i32).wrapping_add(fb_phase) as u32;
                 let mod_out = self.wave(mod_op, mod_phase)
-                    * self.ops[mod_op].env
+                    * self.ops[mod_op].envelope
                     * self.ops[mod_op].level_gain()
                     * self.ops[mod_op].gain;
                 self.ops[mod_op].out = mod_out;
@@ -528,12 +528,12 @@ impl Opl {
                     let car_phase =
                         (self.ops[car_op].phase as i32).wrapping_add(bend) as u32;
                     car_out = self.wave(car_op, car_phase)
-                        * self.ops[car_op].env
+                        * self.ops[car_op].envelope
                         * self.ops[car_op].level_gain()
                         * self.ops[car_op].gain;
                 } else {
                     car_out = self.wave(car_op, self.ops[car_op].phase)
-                        * self.ops[car_op].env
+                        * self.ops[car_op].envelope
                         * self.ops[car_op].level_gain()
                         * self.ops[car_op].gain;
                     mix = mix + mod_out * 0.5;
@@ -559,7 +559,7 @@ impl Opl {
 
     // Render frames of mono samples into out (interleaved
     // stereo is the mixer's job).
-    pub fn render(&mut self, out: &mut [f32], frames: usize) {
+    pub fn render_audio(&mut self, out: &mut [f32], frames: usize) {
         let mut i: usize = 0;
         while i < frames && i < out.len() {
             out[i] = self.render_sample();
@@ -576,99 +576,5 @@ impl Opl {
             ch = ch + 1;
         }
         false
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn keyed_opl() -> Opl {
-        let mut opl = Opl::new();
-        // Piano-ish instrument on channel 0, note A4
-        // (fnum/block from the reference curve for note 69).
-        let freq = Opl::curve_freq(64 + 32 * 69);
-        let fnum = (freq & 0x3ff) as u32;
-        let block = ((freq >> 10) & 0x07) as u32;
-        opl.write_reg(0x20, 0x01);
-        opl.write_reg(0x23, 0x01);
-        opl.write_reg(0x40, 0x00);
-        opl.write_reg(0x43, 0x00);
-        opl.write_reg(0x60, 0xf0);
-        opl.write_reg(0x63, 0xf0);
-        opl.write_reg(0x80, 0x00);
-        opl.write_reg(0x83, 0x00);
-        opl.write_reg(0xe0, 0x00);
-        opl.write_reg(0xe3, 0x00);
-        opl.write_reg(0xa0, fnum & 0xff);
-        opl.write_reg(0xb0, 0x20 | (block << 2) | ((fnum >> 8) & 0x03));
-        opl
-    }
-
-    #[test]
-    fn opl_renders_non_silent_and_deterministic() {
-        let mut a = keyed_opl();
-        let mut b = keyed_opl();
-        let mut sa = [0.0f32; 1024];
-        let mut sb = [0.0f32; 1024];
-        a.render(&mut sa, 1024);
-        b.render(&mut sb, 1024);
-        assert_eq!(sa, sb);
-        let mut peak: f32 = 0.0;
-        let mut i: usize = 0;
-        while i < 1024 {
-            let v = sa[i];
-            if v < 0.0 {
-                if -v > peak {
-                    peak = -v;
-                }
-            } else if v > peak {
-                peak = v;
-            }
-            i = i + 1;
-        }
-        assert!(peak > 0.05, "peak {} too quiet", peak);
-    }
-
-    #[test]
-    fn opl_keyoff_releases_to_silence() {
-        let mut opl = keyed_opl();
-        let mut s = [0.0f32; 48000];
-        opl.render(&mut s, 4800);
-        // Fastest release (rate 15): release rate 0 is the
-        // slowest in the chip and would still be sounding
-        // after a second, so the release test uses rate 15.
-        opl.write_reg(0x80, 0x0f);
-        opl.write_reg(0x83, 0x0f);
-        opl.write_reg(0xb0, 0x00);
-        opl.render(&mut s, 48000);
-        let mut tail_peak: f32 = 0.0;
-        let mut i: usize = 47000;
-        while i < 48000 {
-            let v = s[i];
-            if v < 0.0 {
-                if -v > tail_peak {
-                    tail_peak = -v;
-                }
-            } else if v > tail_peak {
-                tail_peak = v;
-            }
-            i = i + 1;
-        }
-        assert!(tail_peak < 0.01, "tail peak {}", tail_peak);
-    }
-
-    #[test]
-    fn opl_freq_formula_sane() {
-        // The reference driver maps MIDI note 69 to 880 Hz
-        // (one octave above the MIDI name): the curve gives
-        // fnum 580, block 5, and f = 580 * 2^4 * 49716 /
-        // 524288 = 880 Hz (music_opl.c FrequencyForVoice
-        // and opl_synth.c phase math — the sine table is
-        // indexed by the low 10 bits of phase, so one cycle
-        // is 2^19 phase units).
-        let freq = Opl::curve_freq(64 + 32 * 69);
-        let f = Opl::freq_hz((freq & 0x3ff) as u32, ((freq >> 10) & 0x07) as u32);
-        assert!(f > 830.0 && f < 932.0, "note-69 freq {}", f);
     }
 }

@@ -17,14 +17,6 @@ requires_rom = false
 download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.6/arkanoo.gamepkg"
 
 [[games]]
-id = "com.gamepkg.zelda3"
-description = "Explore Hyrule in the A Link to the Past engine port using your supported USA ROM. Your ROM stays on your drive; no original game data is included in this package."
-title = "SNES - Zelda3 — requires your supported USA ROM"
-version = "0.1.5"
-requires_rom = true
-download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.6/zelda3.gamepkg"
-
-[[games]]
 id = "com.gamepkg.doom"
 description = "Play the classic first-person shooter using your own compatible DOOM or DOOM II WAD. Select your game data once and return to the same files for later sessions."
 title = "PC - DOOM — requires your PC IWAD"
@@ -33,35 +25,12 @@ requires_rom = true
 download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.6/doom.gamepkg"
 
 [[games]]
-id = "com.gamepkg.cube2"
-description = "Build the original Cube 2 engine locally. Requires GamePKG 0.1.18 on Linux and your original Sauerbraten installation; maps, textures and sounds are read in place and are not included."
-title = "PC - Cube 2: Sauerbraten — requires original game data"
-version = "0.1.1"
-requires_rom = false
-download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.6/cube2.gamepkg"
-
-[[games]]
-id = "com.gamepkg.takedawn"
-description = "Build the pinned native Takedawn implementation and prepared Rust game functions locally. Requires GamePKG 0.1.24 on Linux x86-64 or Windows x64, and your supported Xbox USA ISO, read in place."
-title = "XBOX - Burnout 3: Takedown — requires your supported Xbox USA ISO"
-version = "0.1.16"
-requires_rom = true
-download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.7/takedawn.gamepkg"
-
-[[games]]
-id = "com.gamepkg.halo"
-description = "Play Halo: Combat Evolved by building the pinned OpenCE engine on your machine. On 64-bit Linux the default is linux-x86_64. linux-i686 and both Windows cross builds are ready. You supply your own Xbox disc image or extracted maps folder. No Halo assets and no OpenCE source are in this package."
-title = "XBOX - Halo: Combat Evolved — bring your Xbox data"
-version = "0.1.0"
-requires_rom = false
-download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.6/halo.gamepkg"
-[[games]]
 id = "com.gamepkg.pokemon-yellow"
 description = "Dependency-free Rust port of gen1recomp's Yellow engine on GamePKG native services. Select your own clean Pokemon Yellow (UE) ROM; no ROM or extracted assets are included."
 title = "GB - Pokemon Yellow — requires your clean UE ROM"
 version = "0.1.19"
 requires_rom = true
-download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.7/pokemon-yellow.gamepkg"
+download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.6/pokemon-yellow.gamepkg"
 
 [[games]]
 id = "com.gamepkg.sms-port"
@@ -69,7 +38,7 @@ description = "Native Rust Super Mario Sunshine direct-port foundation. Select y
 title = "GC - Super Mario Sunshine — requires your GMSE01 disc"
 version = "0.2.431"
 requires_rom = true
-download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.8/sms-port.gamepkg"
+download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.6/sms-port.gamepkg"
 
 [[games]]
 id = "com.sirdorksalot.blastcorps"
@@ -77,7 +46,7 @@ description = "100% accurate, 100% Rust native port of Blast Corps (USA) (Rev 1)
 title = "N64 - Blast Corps"
 version = "0.1.0"
 requires_rom = true
-download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.8/blastcorps.gamepkg"
+download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.6/blastcorps.gamepkg"
 
 [[games]]
 id = "com.sirdorksalot.tm2"
@@ -85,4 +54,4 @@ description = "100% Rust native port of Twisted Metal 2 (PlayStation, 1996) to G
 title = "PS1 - Twisted Metal 2"
 version = "0.1.0"
 requires_rom = true
-download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.8/tm2.gamepkg"
+download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.6/tm2.gamepkg"

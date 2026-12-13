@@ -86,11 +86,11 @@ pub fn smoke_rectangles(
         let opacity = ((1.0 - progress) * 100.0) as u8;
         let drift = crate::portable_math::sin(time * 0.01 + i as f32) * 30.0 * progress;
         let x = x_base as f32 + drift;
-        rectangles.push(crate::background::BackgroundRectangle {
+        rectangles.extend([crate::background::BackgroundRectangle {
             position: [x as i32 - size as i32 / 2, y as i32 - size as i32 / 2],
             size: [size, size],
             color: 0x64646400 | u32::from(opacity),
-        });
+        }]);
     }
     (0x141414ff, rectangles)
 }
@@ -198,11 +198,11 @@ fn draw_deep_sea(level: u32, frame: u64) -> Background {
         let y_base = rng.range_i32(0, 720);
         let drift_x = crate::portable_math::sin(time * 0.02 + i as f32) * 20.0;
         let drift_y = crate::portable_math::cos(time * 0.03 + i as f32) * 20.0;
-        dots.push(crate::physics::EffectPoint {
+        dots.extend([crate::physics::EffectPoint {
             x: (x_base as f32 + drift_x) as i32,
             y: (y_base as f32 + drift_y) as i32,
             color: 0xc8ffc896,
-        });
+        }]);
     }
     Background {
         color: 0x000514ff,
@@ -228,11 +228,11 @@ fn draw_supernova(level: u32, frame: u64) -> Background {
             let angle = (p as f32 / 32.0) * core::f32::consts::PI * 2.0;
             let x = 640.0 + crate::portable_math::cos(angle) * wave_dist;
             let y = 360.0 + crate::portable_math::sin(angle) * wave_dist;
-            dots.push(crate::physics::EffectPoint {
+            dots.extend([crate::physics::EffectPoint {
                 x: x as i32,
                 y: y as i32,
                 color: 0xff643200 | u32::from(opacity),
-            });
+            }]);
         }
     }
     for i in 0..100u64 {
@@ -345,11 +345,11 @@ pub fn kaleidoscope_segments(frame: u64) -> Vec<crate::background::BackgroundLin
                 [(x - size) as i32, y as i32],
             ];
             for side in 0..4 {
-                segments.push(crate::background::BackgroundLine {
+                segments.extend([crate::background::BackgroundLine {
                     start: vertices[side],
                     end: vertices[(side + 1) % 4],
                     color,
-                });
+                }]);
             }
         }
     }
@@ -383,11 +383,11 @@ pub fn rain_segments(level: u32, frame: u64) -> Vec<crate::background::Backgroun
         let y = y_anim as i32 - 20;
         let x = x_base - (y as f32 * 0.2) as i32;
         if (0..1280).contains(&x) && (0..720).contains(&y) {
-            segments.push(crate::background::BackgroundLine {
+            segments.extend([crate::background::BackgroundLine {
                 start: [x, y],
                 end: [x - 2, y + length],
                 color: 0x9696c896,
-            });
+            }]);
         }
     }
     segments
@@ -409,11 +409,11 @@ pub fn warp_segments(level: u32, frame: u64) -> Vec<crate::background::Backgroun
             let tail = speed * 2.0;
             let tail_x = x - crate::portable_math::cos(angle) * tail;
             let tail_y = y - crate::portable_math::sin(angle) * tail;
-            segments.push(crate::background::BackgroundLine {
+            segments.extend([crate::background::BackgroundLine {
                 start: [x as i32, y as i32],
                 end: [tail_x as i32, tail_y as i32],
                 color,
-            });
+            }]);
         }
     }
     segments
@@ -453,22 +453,22 @@ pub fn cyber_segments(level: u32, frame: u64) -> (u32, Vec<crate::background::Ba
     let color = (u32::from(red) << 24) | (u32::from(green) << 16) | (u32::from(blue) << 8) | 100;
     let mut segments = Vec::new();
     for i in -15..25 {
-        segments.push(crate::background::BackgroundLine {
+        segments.extend([crate::background::BackgroundLine {
             start: [640 + i * spacing, 720],
             end: [640 + i * 10, horizon],
             color,
-        });
+        }]);
     }
     for i in 0..25 {
         let z = 1.0 + i as f32 * 0.5 - (offset / 40.0) * 0.5;
         if z > 0.1 {
             let y = horizon as f32 + (720.0 - horizon as f32) / z;
             if y < 720.0 {
-                segments.push(crate::background::BackgroundLine {
+                segments.extend([crate::background::BackgroundLine {
                     start: [0, y as i32],
                     end: [1280, y as i32],
                     color,
-                });
+                }]);
             }
         }
     }
@@ -502,11 +502,11 @@ pub fn aurora_segments(level: u32, frame: u64) -> (u32, Vec<crate::background::B
                 let wave =
                     crate::portable_math::sin(x as f32 * 0.01 + frame as f32 * speed) * amplitude;
                 let y = (base + wave) as i32;
-                segments.push(crate::background::BackgroundLine {
+                segments.extend([crate::background::BackgroundLine {
                     start: [x, y],
                     end: [x, y + 100],
                     color,
-                });
+                }]);
             }
         } else {
             for y in (0..720).step_by(5) {
@@ -514,11 +514,11 @@ pub fn aurora_segments(level: u32, frame: u64) -> (u32, Vec<crate::background::B
                 let wave =
                     crate::portable_math::sin(y as f32 * 0.01 + frame as f32 * speed) * amplitude;
                 let x = (base + wave) as i32;
-                segments.push(crate::background::BackgroundLine {
+                segments.extend([crate::background::BackgroundLine {
                     start: [x, y],
                     end: [x + 100, y],
                     color,
-                });
+                }]);
             }
         }
     }
@@ -550,11 +550,11 @@ pub fn matrix_rectangles(
                     (255 - j * 20).max(0) as u8
                 };
                 let green = if j == 0 { 255 } else { 150 };
-                rectangles.push(crate::background::BackgroundRectangle {
+                rectangles.extend([crate::background::BackgroundRectangle {
                     position: [x, y],
                     size: [8, 12],
                     color: (green << 16) | u32::from(opacity),
-                });
+                }]);
             }
         }
     }
@@ -589,11 +589,11 @@ pub fn nebula_rectangles(
         for s in (0..size).step_by(10) {
             let side = size - s;
             let offset = s / 2;
-            rectangles.push(crate::background::BackgroundRectangle {
+            rectangles.extend([crate::background::BackgroundRectangle {
                 position: [x + offset, y + offset],
                 size: [side as u32, side as u32],
                 color: tint,
-            });
+            }]);
         }
     }
     (color, rectangles)
@@ -625,11 +625,11 @@ pub fn hex_commands(level: u32, frame: u64) -> (u32, Vec<crate::background::Back
             ) + 1.0)
                 / 2.0;
             let opacity = (10.0 + pulse * 40.0) as u8;
-            commands.push(crate::background::BackgroundCommand {
+            commands.extend([crate::background::BackgroundCommand {
                 kind: 2,
                 values: [x, y, (side - 2) as i32, (side - 2) as i32],
                 color: tint | u32::from(opacity),
-            });
+            }]);
         }
     }
     (color, commands)
@@ -645,16 +645,16 @@ pub fn bubble_commands(level: u32, frame: u64) -> (u32, Vec<crate::background::B
         let y = 720.0 - phase;
         let sway = crate::portable_math::sin(frame as f32 * 0.02 + i as f32) * 10.0;
         let x = x_base as f32 + sway;
-        commands.push(crate::background::BackgroundCommand {
+        commands.extend([crate::background::BackgroundCommand {
             kind: 2,
             values: [x as i32, y as i32, size, size],
             color: 0x64c8ff64,
-        });
-        commands.push(crate::background::BackgroundCommand {
+        }]);
+        commands.extend([crate::background::BackgroundCommand {
             kind: 0,
             values: [x as i32 + 1, y as i32 + 1, 0, 0],
             color: 0xffffff96,
-        });
+        }]);
     }
     (0x001428ff, commands)
 }
@@ -669,25 +669,25 @@ pub fn night_commands(level: u32, frame: u64) -> (u32, Vec<crate::background::Ba
         let side = if rng.ten_percent() { 2 } else { 1 };
         let speed = rng.float(0.05, 0.2);
         let opacity = (crate::portable_math::sin(time * speed + i as f32) * 100.0 + 155.0) as u8;
-        commands.push(crate::background::BackgroundCommand {
+        commands.extend([crate::background::BackgroundCommand {
             kind: 3,
             values: [x, y, side, side],
             color: 0xffffff00 | u32::from(opacity),
-        });
+        }]);
     }
     let sat_x = (time * 0.5) % 1330.0 - 20.0;
     let sat_y = 100.0 + crate::portable_math::sin(time * 0.01) * 20.0;
-    commands.push(crate::background::BackgroundCommand {
+    commands.extend([crate::background::BackgroundCommand {
         kind: 3,
         values: [sat_x as i32, sat_y as i32, 3, 3],
         color: 0xc8c8ffff,
-    });
+    }]);
     if (time as u64 / 30).is_multiple_of(2) {
-        commands.push(crate::background::BackgroundCommand {
+        commands.extend([crate::background::BackgroundCommand {
             kind: 0,
             values: [sat_x as i32 + 1, sat_y as i32 + 1, 0, 0],
             color: 0xff0000ff,
-        });
+        }]);
     }
     let mut rng = Rng::new(((time * 0.005) as u64).wrapping_add(u64::from(level)));
     if rng.thirty_percent() {
@@ -695,11 +695,11 @@ pub fn night_commands(level: u32, frame: u64) -> (u32, Vec<crate::background::Ba
         if progress < 0.3 {
             let x = rng.range_i32(0, 1280) as f32 + progress * 800.0;
             let y = rng.range_i32(0, 360) as f32 + progress * 600.0;
-            commands.push(crate::background::BackgroundCommand {
+            commands.extend([crate::background::BackgroundCommand {
                 kind: 1,
                 values: [x as i32, y as i32, (x - 40.0) as i32, (y - 30.0) as i32],
                 color: 0xffffffc8,
-            });
+            }]);
         }
     }
     (0x00000aff, commands)
@@ -716,38 +716,38 @@ pub fn circuit_commands(
             let y = (row * 100) as i32;
             let opacity = (crate::portable_math::sin(time * 0.05 + (column + row) as f32) * 100.0
                 + 100.0) as u8;
-            commands.push(crate::background::BackgroundCommand {
+            commands.extend([crate::background::BackgroundCommand {
                 kind: 3,
                 values: [x - 2, y - 2, 5, 5],
                 color: 0x00ff0000 | u32::from(opacity),
-            });
+            }]);
             let mut rng =
                 Rng::new(u64::from(level) * 8000 + u64::from(row) * 100 + u64::from(column));
             if rng.seventy_percent() {
                 let phase = (time * 2.0) % 100.0;
-                commands.push(crate::background::BackgroundCommand {
+                commands.extend([crate::background::BackgroundCommand {
                     kind: 1,
                     values: [x, y, x + 100, y],
                     color: 0x00640064,
-                });
-                commands.push(crate::background::BackgroundCommand {
+                }]);
+                commands.extend([crate::background::BackgroundCommand {
                     kind: 3,
                     values: [x + phase as i32, y - 1, 4, 3],
                     color: 0x64ff64c8,
-                });
+                }]);
             }
             if rng.seventy_percent() {
                 let phase = (time * 2.0 + 50.0) % 100.0;
-                commands.push(crate::background::BackgroundCommand {
+                commands.extend([crate::background::BackgroundCommand {
                     kind: 1,
                     values: [x, y, x, y + 100],
                     color: 0x00640064,
-                });
-                commands.push(crate::background::BackgroundCommand {
+                }]);
+                commands.extend([crate::background::BackgroundCommand {
                     kind: 3,
                     values: [x - 1, y + phase as i32, 3, 4],
                     color: 0x64ff64c8,
-                });
+                }]);
             }
         }
     }
@@ -767,19 +767,19 @@ pub fn maze_commands(level: u32, frame: u64) -> (u32, Vec<crate::background::Bac
             } else {
                 [x + 40, y, x, y + 40]
             };
-            commands.push(crate::background::BackgroundCommand {
+            commands.extend([crate::background::BackgroundCommand {
                 kind: 1,
                 values,
                 color: 0x1e1e3cff,
-            });
+            }]);
         }
     }
     let x = (time * 2.0) % 1280.0;
     let y = (time * 1.5) % 720.0;
-    commands.push(crate::background::BackgroundCommand {
+    commands.extend([crate::background::BackgroundCommand {
         kind: 3,
         values: [x as i32 - 3, y as i32 - 3, 6, 6],
         color: 0x00ff00ff,
-    });
+    }]);
     (0x0a0a14ff, commands)
 }

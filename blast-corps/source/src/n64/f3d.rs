@@ -348,7 +348,7 @@ impl Default for F3dStats {
 
 /// The F3D interpreter.
 pub struct F3dInterpreter {
-    pub segments: [Option<Arc<[u8]>>; 16],
+    pub segments: [Option<Arc<Vec<u8>>>; 16],
     pub registry: Vec<TextureEntry>,
     pub rast: Rasterizer,
     pub proj: [[f32; 4]; 4],
@@ -508,7 +508,7 @@ impl F3dInterpreter {
         }
     }
 
-    pub fn set_segment(&mut self, seg: usize, data: Arc<[u8]>) {
+    pub fn set_segment(&mut self, seg: usize, data: Arc<Vec<u8>>) {
         if seg < 16 {
             self.segments[seg] = Some(data);
         }
@@ -516,7 +516,7 @@ impl F3dInterpreter {
 
     pub fn segment_data(&self, seg: usize) -> Option<&[u8]> {
         if seg < 16 {
-            self.segments[seg].as_deref()
+            self.segments[seg].as_deref().map(|data| data.as_slice())
         } else {
             None
         }
@@ -586,7 +586,7 @@ impl F3dInterpreter {
         if bytes.is_empty() {
             return None;
         }
-        self.registry.push(TextureEntry { key: addr, data: bytes });
+        self.registry.extend([TextureEntry { key: addr, data: bytes }]);
         Some(self.registry.len() - 1)
     }
 
@@ -606,7 +606,7 @@ impl F3dInterpreter {
             let start = if tile.size == 0 { tile.palette as usize * 32 } else { 0 };
             let mut i = 0usize;
             while start + i < self.tlut.len() && i < 512 {
-                tlut.push(self.tlut[start + i]);
+                tlut.extend([self.tlut[start + i]]);
                 i += 1;
             }
         }
@@ -887,7 +887,7 @@ impl F3dInterpreter {
             if self.defer_draw {
                 // Phase 8L: buffer for the reverse replay
                 // instead of drawing now.
-                self.deferred.tris.push(DeferredTri {
+                self.deferred.tris.extend([DeferredTri {
                     v: [v0, v1, v2],
                     tex: tex_idx,
                     tex1: tex1_idx,
@@ -900,7 +900,7 @@ impl F3dInterpreter {
                     fog_color,
                     z_write,
                     z_test,
-                });
+                }]);
             } else {
                 self.rast.draw_triangle(
                     &[v0, v1, v2],
@@ -1122,7 +1122,7 @@ impl F3dInterpreter {
                         }
                     } else {
                         if is_push {
-                            self.mv_stack.push(self.mv);
+                            self.mv_stack.extend([self.mv]);
                         }
                         if is_load {
                             self.mv = m;
@@ -1579,7 +1579,7 @@ pub fn scan_bare_texture_indices(dl: &[u8]) -> Vec<u32> {
                 i += 1;
             }
             if !found {
-                out.push(w1);
+                out.extend([w1]);
             }
         }
     }

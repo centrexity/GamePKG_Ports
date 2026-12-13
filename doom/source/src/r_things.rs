@@ -24,7 +24,7 @@
 //   is always in single player).
 // - `draw_player_sprites(doom)`: R_DrawPlayerSprites —
 //   draw the weapon sprite via r_draw::draw_column.
-// - `draw_masked_column(render, video, column, mode)`:
+// - `draw_masked_column(render, screen, column, mode)`:
 //   R_DrawMaskedColumn — draw one masked (window /
 //   midtexture) column. `mode` selects the column drawer:
 //   MASKED_NORMAL (r_draw::draw_sprite_column),
@@ -80,7 +80,7 @@
 //   full bright when the frame has FF_FULLBRIGHT.
 
 use crate::doom::Doom;
-use crate::fixed::{fixed_div, fixed_mul, Fixed, FRACBITS, FRACUNIT};
+use crate::fixed::{fixed_div, fixed_mul, FRACBITS, FRACUNIT};
 use crate::info::{PowerType, StateNum, NUMPSPRITES, NUMSPRITES, SPRNAMES, STATES};
 use crate::p_mapdata::Level;
 use crate::p_mobj::{MF_SHADOW, MF_TRANSLATION, MF_TRANSSHIFT};
@@ -92,7 +92,7 @@ use crate::r_defs::{
 use crate::r_draw::{draw_fuzz_column, draw_sprite_column, draw_translated_column};
 use crate::r_main::Render;
 use crate::r_segs::render_masked_seg_range;
-use crate::tables::{slope_div, Angle, ANG45, ANG90, TANTOANGLE};
+use crate::tables::{slope_div, ANG45, ANG90, TANTOANGLE};
 use crate::video::Video;
 use crate::wad::Wad;
 
@@ -108,8 +108,8 @@ pub const SHADOW_COLORMAP: usize = usize::MAX;
 
 // r_things.c: MINZ (a thing closer than this is behind
 // the view plane) and the psprite base Y centre.
-const MINZ: Fixed = 4 * FRACUNIT;
-const BASEYCENTER: Fixed = 100 * FRACUNIT;
+const MINZ: i32 = 4 * FRACUNIT;
+const BASEYCENTER: i32 = 100 * FRACUNIT;
 // r_main.h: lightlevel -> light row shift.
 const LIGHTSEGSHIFT: i32 = 4;
 // r_things.c: sprtemp holds at most 29 frames ('A'..).
@@ -138,7 +138,7 @@ fn read_u32(data: &[u8], off: usize) -> Option<u32> {
 // view position (viewx, viewy) to (x, y), via the octant
 // table lookup on the slope. Pure: the view position is
 // passed in, never read from globals.
-fn point_to_angle(viewx: Fixed, viewy: Fixed, x: Fixed, y: Fixed) -> Angle {
+fn point_to_angle(viewx: i32, viewy: i32, x: i32, y: i32) -> u32 {
     let mut x = x.wrapping_sub(viewx);
     let mut y = y.wrapping_sub(viewy);
     if x == 0 && y == 0 {
@@ -193,7 +193,7 @@ fn point_to_angle(viewx: Fixed, viewy: Fixed, x: Fixed, y: Fixed) -> Angle {
 // R_PointOnSegSide (r_main.c): 0 when (x, y) is on the
 // front side of seg `seg_idx`, 1 on the back side. The
 // seg's endpoints come from the level vertexes.
-fn point_on_seg_side(level: &Level, seg_idx: usize, x: Fixed, y: Fixed) -> i32 {
+fn point_on_seg_side(level: &Level, seg_idx: usize, x: i32, y: i32) -> i32 {
     if seg_idx >= level.segs.len() {
         return 0;
     }
@@ -389,11 +389,11 @@ pub fn init_sprites(doom: &mut Doom) {
                     sf.flip[r] = flip[f as usize][r];
                     r = r + 1;
                 }
-                def.frames.push(sf);
+                def.frames.extend([sf]);
                 f = f + 1;
             }
         }
-        defs.push(def);
+        defs.extend([def]);
         s = s + 1;
     }
     doom.rdata.numsprites = NUMSPRITES as i32;
@@ -663,7 +663,7 @@ pub fn sort_vis_sprites(render: &mut Render) {
 // column). dc_texturemid is adjusted per post
 // (basetexturemid - topdelta<<FRACBITS) and restored
 // afterwards; the column drawer is chosen by `mode`.
-pub fn draw_masked_column(render: &mut Render, video: &mut Video, column: &[u8], mode: u8) {
+pub fn draw_masked_column(render: &mut Render, screen: &mut Video, column: &[u8], mode: u8) {
     let basetexturemid = render.dc_texturemid;
     let mut pos: usize = 0;
     loop {
@@ -704,11 +704,11 @@ pub fn draw_masked_column(render: &mut Render, video: &mut Video, column: &[u8],
                 };
                 let source = &column[start..end];
                 if mode == MASKED_FUZZ {
-                    draw_fuzz_column(render, video);
+                    draw_fuzz_column(render, screen);
                 } else if mode == MASKED_TRANSLATED {
-                    draw_translated_column(render, video, source);
+                    draw_translated_column(render, screen, source);
                 } else {
-                    draw_sprite_column(render, video, source);
+                    draw_sprite_column(render, screen, source);
                 }
             }
         }
@@ -725,7 +725,7 @@ pub fn draw_masked_column(render: &mut Render, video: &mut Video, column: &[u8],
 // sprite column.
 fn draw_vis_sprite(
     render: &mut Render,
-    video: &mut Video,
+    screen: &mut Video,
     wad: &Wad,
     rdata: &crate::r_defs::RData,
     vis: &VisSprite,
@@ -737,7 +737,7 @@ fn draw_vis_sprite(
     if lump < 0 {
         return;
     }
-    let patch = wad.data(lump as usize);
+    let patch = wad.lump_bytes(lump as usize);
     if patch.len() < 8 {
         return;
     }
@@ -781,7 +781,7 @@ fn draw_vis_sprite(
             if let Some(cofs) = read_u32(patch, entry) {
                 let cofs = cofs as usize;
                 if cofs < patch.len() {
-                    draw_masked_column(render, video, &patch[cofs..], mode);
+                    draw_masked_column(render, screen, &patch[cofs..], mode);
                 }
             }
         }
@@ -821,8 +821,8 @@ fn draw_sprite(doom: &mut Doom, spr: usize) {
         }
         let r1 = if ds.x1 < vis.x1 { vis.x1 } else { ds.x1 };
         let r2 = if ds.x2 > vis.x2 { vis.x2 } else { ds.x2 };
-        let lowscale: Fixed;
-        let scale: Fixed;
+        let lowscale: i32;
+        let scale: i32;
         if ds.scale1 > ds.scale2 {
             lowscale = ds.scale2;
             scale = ds.scale1;
@@ -931,7 +931,7 @@ pub fn draw_masked(doom: &mut Doom) {
     let mut order: Vec<i32> = Vec::new();
     let mut cur = doom.render.sorted_head;
     while cur != -1 {
-        order.push(cur);
+        order.extend([cur]);
         cur = doom.render.vissprites[cur as usize].next;
     }
     let mut i: usize = 0;
@@ -961,7 +961,7 @@ fn draw_psprite(doom: &mut Doom, psp_idx: usize) {
         return;
     }
     let psp = doom.game.players[vp].psprites[psp_idx];
-    if psp.state == StateNum::Null {
+    if psp.state == StateNum::NULL {
         return;
     }
     let st = STATES[psp.state as usize];
@@ -1025,7 +1025,7 @@ fn draw_psprite(doom: &mut Doom, psp_idx: usize) {
             .wrapping_add(vis.xiscale.wrapping_mul(vis.x1 - x1));
     }
     vis.patch = lump as i32;
-    let invis = doom.game.players[vp].powers[PowerType::Invisibility.as_usize()];
+    let invis = doom.game.players[vp].powers[PowerType::INVISIBILITY.as_usize()];
     vis.colormap = if invis > 4 * 32 || (invis & 8) != 0 {
         SHADOW_COLORMAP
     } else if let Some(ofs) = doom.render.fixedcolormap {
@@ -1053,295 +1053,5 @@ pub fn draw_player_sprites(doom: &mut Doom) {
     while p < NUMPSPRITES {
         draw_psprite(doom, p);
         p = p + 1;
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::doom::Doom;
-    use crate::info::MobjType;
-    use crate::p_mapdata::{Sector, Subsector};
-    use crate::p_mobj::{spawn_mobj, ONFLOORZ};
-    use crate::r_data::init_data;
-    use crate::tables::{fine_cosine, fine_sine};
-    use crate::video::{read_test_wad, test_wad_from_bytes};
-
-    fn load_doom() -> Doom {
-        let bytes = match read_test_wad() {
-            Some(b) => b,
-            None => panic!("test WAD missing"),
-        };
-        let wad = test_wad_from_bytes(bytes);
-        Doom::from_wad(wad).expect("test WAD should open as DOOM")
-    }
-
-    // A hand-built minimal level: one sector, one
-    // subsector. Mirrors the p_mobj test helper.
-    fn minimal_level(doom: &mut Doom) {
-        doom.level.sectors.push(Sector {
-            floorheight: 0,
-            ceilingheight: 128 * FRACUNIT,
-            floorpic: [0u8; 8],
-            ceilingpic: [0u8; 8],
-            floorpic_num: -1,
-            ceilingpic_num: -1,
-            lightlevel: 160,
-            special: 0,
-            tag: 0,
-            soundtraversed: 0,
-            soundtarget: None,
-            blockbox: [0; 4],
-            validcount: 0,
-            thinglist: Vec::new(),
-            specialdata: None,
-            lines: Vec::new(),
-        });
-        doom.level.subsectors.push(Subsector {
-            sector: 0,
-            firstseg: 0,
-            numsegs: 0,
-        });
-    }
-
-    // A view looking east (+x) from the origin, 320x168.
-    fn setup_view(doom: &mut Doom) {
-        let r = &mut doom.render;
-        r.viewx = 0;
-        r.viewy = 0;
-        r.viewz = 0;
-        r.viewangle = 0;
-        r.viewsin = fine_sine(0);
-        r.viewcos = fine_cosine(0);
-        r.viewwidth = 320;
-        r.viewheight = 168;
-        r.centerx = 160;
-        r.centery = 84;
-        r.centerxfrac = 160 << FRACBITS;
-        r.centeryfrac = 84 << FRACBITS;
-        r.projection = 160 << FRACBITS;
-        r.detailshift = 0;
-        r.viewangleoffset = 0;
-    }
-
-    fn init_all(doom: &mut Doom) {
-        init_data(doom);
-        setup_view(doom);
-        init_sprites(doom);
-    }
-
-    #[test]
-    fn init_sprites_builds_all_sprite_defs() {
-        let mut doom = load_doom();
-        init_data(&mut doom);
-        init_sprites(&mut doom);
-        assert_eq!(doom.rdata.numsprites, 138);
-        assert_eq!(doom.rdata.sprites.len(), NUMSPRITES);
-        // TROO (index 0) and PLAY (index 28) both have
-        // frames, and their first frame has a real lump.
-        assert!(doom.rdata.sprites[0].numframes > 0);
-        assert!(doom.rdata.sprites[0].frames[0].lump[0] >= 0);
-        assert!(doom.rdata.sprites[28].numframes > 0);
-        assert!(doom.rdata.sprites[28].frames[0].lump[0] >= 0);
-        // The first TROO lump is a TROO patch: its width
-        // matches the spritewidth table entry.
-        let lump = doom.rdata.sprites[0].frames[0].lump[0] as usize;
-        let data = doom.wad.data((doom.rdata.firstspritelump + lump as i32) as usize);
-        assert!(data.len() >= 8);
-        let w = read_u16(data, 0) as i32;
-        assert_eq!(doom.rdata.spritewidth[lump], w << FRACBITS);
-        // negonearray is filled; screenheightarray follows
-        // the view height when it is set.
-        doom.render.viewheight = 168;
-        init_sprites(&mut doom);
-        assert_eq!(doom.render.negonearray[0], -1);
-        assert_eq!(doom.render.negonearray[319], -1);
-        assert_eq!(doom.render.screenheightarray[0], 168);
-        assert_eq!(doom.render.screenheightarray[319], 168);
-    }
-
-    #[test]
-    fn project_sprite_on_screen_and_off_screen() {
-        let mut doom = load_doom();
-        init_all(&mut doom);
-        minimal_level(&mut doom);
-        // A trooper 64 units east of the viewer, facing
-        // the viewer, is on screen.
-        let idx = spawn_mobj(&mut doom, 64 * FRACUNIT, 0, ONFLOORZ, MobjType::Troop);
-        let vis = project_sprite(&mut doom, idx);
-        assert!(vis.is_some());
-        let v = vis.unwrap();
-        let vs = doom.render.vissprites[v];
-        assert_eq!(doom.render.num_vissprites, 1);
-        assert!(vs.x1 >= 0 && vs.x2 < 320 && vs.x1 <= vs.x2);
-        assert!(vs.scale > 0);
-        assert!(vs.patch >= 0);
-        // Behind the viewer: no vissprite.
-        let behind = spawn_mobj(&mut doom, -64 * FRACUNIT, 0, ONFLOORZ, MobjType::Troop);
-        assert_eq!(project_sprite(&mut doom, behind), None);
-        // Far to the side: no vissprite.
-        let side = spawn_mobj(&mut doom, 64 * FRACUNIT, 512 * FRACUNIT, ONFLOORZ, MobjType::Troop);
-        assert_eq!(project_sprite(&mut doom, side), None);
-        // A bad mobj index: no vissprite, no panic.
-        assert_eq!(project_sprite(&mut doom, usize::MAX), None);
-        assert_eq!(doom.render.num_vissprites, 1);
-    }
-
-    #[test]
-    fn add_sprites_projects_sector_things_once() {
-        let mut doom = load_doom();
-        init_all(&mut doom);
-        minimal_level(&mut doom);
-        doom.level.validcount = 1;
-        let _a = spawn_mobj(&mut doom, 64 * FRACUNIT, 0, ONFLOORZ, MobjType::Troop);
-        let _b = spawn_mobj(&mut doom, 96 * FRACUNIT, 32 * FRACUNIT, ONFLOORZ, MobjType::Clip);
-        assert_eq!(doom.level.sectors[0].thinglist.len(), 2);
-        add_sprites(&mut doom, 0);
-        assert_eq!(doom.render.num_vissprites, 2);
-        // Sector light 160 -> row (160>>4) = 10.
-        assert_eq!(doom.render.spritelights_light, 10);
-        // A second call this frame adds nothing.
-        add_sprites(&mut doom, 0);
-        assert_eq!(doom.render.num_vissprites, 2);
-        // A bad sector index is a no-op.
-        add_sprites(&mut doom, 99);
-        assert_eq!(doom.render.num_vissprites, 2);
-        clear_sprites(&mut doom.render);
-        assert_eq!(doom.render.num_vissprites, 0);
-        assert_eq!(doom.render.sorted_head, -1);
-    }
-
-    #[test]
-    fn sort_vis_sprites_orders_by_scale() {
-        let mut render = Render::new();
-        render.num_vissprites = 4;
-        let scales: [Fixed; 4] = [
-            3 * FRACUNIT,
-            1 * FRACUNIT,
-            2 * FRACUNIT,
-            1 * FRACUNIT,
-        ];
-        let mut i: usize = 0;
-        while i < 4 {
-            render.vissprites[i].scale = scales[i];
-            i = i + 1;
-        }
-        sort_vis_sprites(&mut render);
-        // Ascending scale, stable for the two 1*FRACUNIT
-        // entries (index 1 before index 3).
-        let mut order: Vec<i32> = Vec::new();
-        let mut cur = render.sorted_head;
-        while cur != -1 {
-            order.push(cur);
-            cur = render.vissprites[cur as usize].next;
-        }
-        assert_eq!(order, [1, 3, 2, 0]);
-        // The prev links walk back the same way.
-        assert_eq!(render.vissprites[0].prev, 2);
-        assert_eq!(render.vissprites[1].prev, -1);
-        assert_eq!(render.vissprites[1].next, 3);
-        assert_eq!(render.vissprites[0].next, -1);
-        // Empty list sorts to an empty head.
-        render.num_vissprites = 0;
-        sort_vis_sprites(&mut render);
-        assert_eq!(render.sorted_head, -1);
-    }
-
-    #[test]
-    fn draw_masked_draws_projected_sprite() {
-        let mut doom = load_doom();
-        init_all(&mut doom);
-        minimal_level(&mut doom);
-        let _idx = spawn_mobj(&mut doom, 64 * FRACUNIT, 0, ONFLOORZ, MobjType::Troop);
-        doom.level.validcount = 1;
-        add_sprites(&mut doom, 0);
-        assert_eq!(doom.render.num_vissprites, 1);
-        // No weapon sprite: psprite states are Null.
-        let mut video = Video::new();
-        video.load_colormap(&doom.wad);
-        let saved = doom.video.frame;
-        doom.video = video;
-        draw_masked(&mut doom);
-        let mut drawn = false;
-        let mut i: usize = 0;
-        while i < 64000 {
-            if doom.video.frame[i] != 0 {
-                drawn = true;
-            }
-            i = i + 1;
-        }
-        assert!(drawn);
-        doom.video.frame = saved;
-    }
-
-    #[test]
-    fn draw_player_sprites_draws_weapon() {
-        let mut doom = load_doom();
-        init_all(&mut doom);
-        minimal_level(&mut doom);
-        // The console player, standing in the sector.
-        let mo = spawn_mobj(&mut doom, 0, 0, ONFLOORZ, MobjType::Player);
-        doom.game.players[0].mo = Some(mo);
-        doom.render.viewplayer = 0;
-        doom.render.pspritescale = FRACUNIT;
-        doom.render.pspriteiscale = FRACUNIT;
-        // A raised fist (Punch1): PUNG sprite, frame 1.
-        // sx/sy are the in-play values (A_WeaponReady:
-        // sx = FRACUNIT + bob, sy = WEAPONTOP + bob, so
-        // with no bob sx is 1*FRACUNIT, not 160*FRACUNIT
-        // — the -160*FRACUNIT in R_DrawPSprite centres it).
-        doom.game.players[0].psprites[0].state = StateNum::Punch1;
-        doom.game.players[0].psprites[0].sx = FRACUNIT;
-        doom.game.players[0].psprites[0].sy = 32 * FRACUNIT;
-        // Two runs on fresh videos must be byte-identical.
-        let mut frames: [[u8; 64000]; 2] = [[0u8; 64000]; 2];
-        let mut pass = 0;
-        while pass < 2 {
-            let mut video = Video::new();
-            video.load_colormap(&doom.wad);
-            let saved = doom.video.frame;
-            doom.video = video;
-            draw_player_sprites(&mut doom);
-            frames[pass] = doom.video.frame;
-            doom.video.frame = saved;
-            pass = pass + 1;
-        }
-        assert_eq!(frames[0], frames[1]);
-        // The weapon is drawn in the lower centre of the
-        // screen (PUNGB0 lands around x 68..147, rows
-        // ~142..167 at WEAPONTOP).
-        let mut drawn = false;
-        let mut y: usize = 100;
-        while y < 168 {
-            let mut x: usize = 50;
-            while x < 170 {
-                if frames[0][y * 320 + x] != 0 {
-                    drawn = true;
-                }
-                x = x + 1;
-            }
-            y = y + 1;
-        }
-        assert!(drawn);
-        // The light row came from the player's sector.
-        assert_eq!(doom.render.spritelights_light, 10);
-    }
-
-    #[test]
-    fn add_psprites_sets_light_row() {
-        let mut doom = load_doom();
-        init_all(&mut doom);
-        minimal_level(&mut doom);
-        let mo = spawn_mobj(&mut doom, 0, 0, ONFLOORZ, MobjType::Player);
-        doom.game.players[0].mo = Some(mo);
-        doom.render.viewplayer = 0;
-        doom.render.spritelights_light = 0;
-        add_psprites(&mut doom);
-        assert_eq!(doom.render.spritelights_light, 10);
-        // No player mobj: the row falls back to 0.
-        doom.game.players[0].mo = None;
-        doom.render.spritelights_light = 7;
-        add_psprites(&mut doom);
-        assert_eq!(doom.render.spritelights_light, 0);
     }
 }

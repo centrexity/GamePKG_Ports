@@ -107,12 +107,12 @@ pub struct Engine {
     /// (built once at load; the passes re-assign cheap Arc
     /// clones instead of re-copying the DL / display data /
     /// matrices every frame).
-    pub level_dl_seg: Arc<[u8]>,
-    pub level_display_seg: Arc<[u8]>,
-    pub level_mtx_seg: Arc<[u8]>,
-    pub vehicle_dl_seg: Arc<[u8]>,
-    pub vehicle_model_seg: Arc<[u8]>,
-    pub vehicle_mtx_seg: Arc<[u8]>,
+    pub level_dl_seg: Arc<Vec<u8>>,
+    pub level_display_seg: Arc<Vec<u8>>,
+    pub level_mtx_seg: Arc<Vec<u8>>,
+    pub vehicle_dl_seg: Arc<Vec<u8>>,
+    pub vehicle_model_seg: Arc<Vec<u8>>,
+    pub vehicle_mtx_seg: Arc<Vec<u8>>,
     pub master_dl: usize,
     pub master_dl_2: usize,
     pub master_dl_3: usize,
@@ -162,7 +162,7 @@ fn identity_matrices(count: usize) -> Vec<u8> {
         let id = mtx_f2l(&identity());
         let mut b = 0usize;
         while b < 64 {
-            out.push(id[b]);
+            out.extend([id[b]]);
             b += 1;
         }
         m += 1;
@@ -234,12 +234,12 @@ impl Engine {
         // Segment bytes are shared (Arc) across frames: the
         // per-frame render passes re-assign cheap Arc clones
         // instead of re-copying the DL / display data / matrices.
-        let level_dl_seg: Arc<[u8]> = Arc::from(level.dl.as_slice());
-        let level_display_seg: Arc<[u8]> = Arc::from(level.display_data());
-        let level_mtx_seg: Arc<[u8]> = Arc::from(identity_matrices(24));
-        let vehicle_dl_seg: Arc<[u8]> = Arc::from(vehicle_dl.as_slice());
-        let vehicle_model_seg: Arc<[u8]> = Arc::from(&vehicle_model[VEHICLE_VTX_BASE..]);
-        let vehicle_mtx_seg: Arc<[u8]> = Arc::from(identity_matrices(32));
+        let level_dl_seg: Arc<Vec<u8>> = Arc::new(level.dl.clone());
+        let level_display_seg: Arc<Vec<u8>> = Arc::new(level.display_data().to_vec());
+        let level_mtx_seg: Arc<Vec<u8>> = Arc::new(identity_matrices(24));
+        let vehicle_dl_seg: Arc<Vec<u8>> = Arc::new(vehicle_dl.clone());
+        let vehicle_model_seg: Arc<Vec<u8>> = Arc::new(vehicle_model[VEHICLE_VTX_BASE..].to_vec());
+        let vehicle_mtx_seg: Arc<Vec<u8>> = Arc::new(identity_matrices(32));
         f3d.set_segment(LEVEL_DL_SEG, level_dl_seg.clone());
         f3d.set_segment(LEVEL_DISPLAY_SEG, level_display_seg.clone());
         f3d.set_segment(LEVEL_MTX_SEG, level_mtx_seg.clone());
@@ -249,10 +249,10 @@ impl Engine {
         let mut i = 0usize;
         while i < indices.len() {
             let decoded = table_decode(rom, indices[i] as usize)?;
-            f3d.registry.push(TextureEntry {
+            f3d.registry.extend([TextureEntry {
                 key: indices[i],
                 data: decoded,
-            });
+            }]);
             i += 1;
         }
         // Vehicle textures: bare offsets-table indices.
@@ -260,10 +260,10 @@ impl Engine {
         let mut i = 0usize;
         while i < vindices.len() {
             let decoded = table_decode(rom, vindices[i] as usize)?;
-            f3d.registry.push(TextureEntry {
+            f3d.registry.extend([TextureEntry {
                 key: vindices[i],
                 data: decoded,
-            });
+            }]);
             i += 1;
         }
         // Gameplay state (carrier, demolition, timer, scoring).

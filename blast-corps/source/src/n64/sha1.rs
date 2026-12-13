@@ -106,8 +106,8 @@ pub fn hex_digest(digest: &[u8; 20]) -> String {
         let byte = digest[i];
         let hi = byte >> 4;
         let lo = byte & 0x0F;
-        out.push(char::from_digit(hi as u32, 16).unwrap_or('0'));
-        out.push(char::from_digit(lo as u32, 16).unwrap_or('0'));
+        out.extend([char::from_digit(hi as u32, 16).unwrap_or('0')]);
+        out.extend([char::from_digit(lo as u32, 16).unwrap_or('0')]);
         i += 1;
     }
     out

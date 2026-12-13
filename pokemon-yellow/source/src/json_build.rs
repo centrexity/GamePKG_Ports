@@ -61,7 +61,7 @@ pub fn jb_string(value: &str) -> String {
 pub fn jb_number(value: usize) -> String {
     let mut out = String::new();
     if value == 0 {
-        out.push('0');
+        out.extend(['0']);
         return out;
     }
     let mut digits = [0u8; 24];
@@ -99,39 +99,39 @@ pub fn jb_boolean(value: bool) -> String {
 
 pub fn jb_array_begin() -> String {
     let mut out = String::new();
-    out.push('[');
+    out.extend(['[']);
     out
 }
 
 pub fn jb_array_add(out: &mut String, value: &str) {
     if out.len() > 1 {
-        out.push(',');
+        out.extend([',']);
     }
     out.push_str(value);
 }
 
 pub fn jb_array_end(out: &mut String) {
-    out.push(']');
+    out.extend([']']);
 }
 
 pub fn jb_object_begin() -> String {
     let mut out = String::new();
-    out.push('{');
+    out.extend(['{']);
     out
 }
 
 pub fn jb_object_add(out: &mut String, key: &str, value: &str) {
     if out.len() > 1 {
-        out.push(',');
+        out.extend([',']);
     }
     jb_quote(key, out);
-    out.push(':');
+    out.extend([':']);
     out.push_str(value);
 }
 
 pub fn jb_object_add_index(out: &mut String, index: usize, value: &str) {
     if out.len() > 1 {
-        out.push(',');
+        out.extend([',']);
     }
     let mut marker = String::from("#");
     marker.push_str(&jb_number(index));
@@ -141,7 +141,7 @@ pub fn jb_object_add_index(out: &mut String, index: usize, value: &str) {
 }
 
 pub fn jb_object_end(out: &mut String) {
-    out.push('}');
+    out.extend(['}']);
 }
 
 pub fn jb_array_of_strings(values: &[String]) -> String {

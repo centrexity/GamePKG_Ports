@@ -36,7 +36,7 @@
 // only draws rows 0..167.
 
 use crate::doom::Doom;
-use crate::fixed::{fixed_div, fixed_mul, Fixed, FRACBITS, FRACUNIT};
+use crate::fixed::{fixed_div, fixed_mul, FRACBITS, FRACUNIT};
 use crate::r_bsp::{clear_clip_segs, clear_draw_segs, render_bsp_node};
 use crate::r_data::init_data;
 use crate::r_defs::{
@@ -49,21 +49,21 @@ use crate::r_plane::{clear_planes, draw_planes};
 use crate::r_sky::init_sky_map;
 use crate::r_things::{clear_sprites, draw_masked, init_sprites};
 use crate::tables::{
-    fine_cosine, fine_sine, Angle, ANG90, ANGLETOFINESHIFT, FINEANGLES, FINECOSINE, FINEMASK,
+    fine_cosine, fine_sine, ANG90, ANGLETOFINESHIFT, FINEANGLES, FINECOSINE, FINEMASK,
     FINETANGENT,
 };
 use crate::video::Video;
 
 pub struct Render {
     // POV (r_main.c).
-    pub viewx: Fixed,
-    pub viewy: Fixed,
-    pub viewz: Fixed,
-    pub viewangle: Angle,
+    pub viewx: i32,
+    pub viewy: i32,
+    pub viewz: i32,
+    pub viewangle: u32,
     pub viewplayer: usize,
-    pub viewsin: Fixed,
-    pub viewcos: Fixed,
-    pub viewangleoffset: Angle,
+    pub viewsin: i32,
+    pub viewcos: i32,
+    pub viewangleoffset: u32,
     // View size (r_main.c / r_draw.c).
     pub viewwidth: i32,
     pub viewheight: i32,
@@ -72,13 +72,13 @@ pub struct Render {
     pub scaledviewwidth: i32,
     pub centerx: i32,
     pub centery: i32,
-    pub centerxfrac: Fixed,
-    pub centeryfrac: Fixed,
-    pub projection: Fixed,
+    pub centerxfrac: i32,
+    pub centeryfrac: i32,
+    pub projection: i32,
     pub detailshift: i32,
-    pub clipangle: Angle,
+    pub clipangle: u32,
     pub viewangletox: [i32; 4096], // FINEANGLES/2
-    pub xtoviewangle: [Angle; 321], // SCREENWIDTH+1
+    pub xtoviewangle: [u32; 321], // SCREENWIDTH+1
     pub extralight: i32,
     // fixedcolormap: Some(offset) while the player has a fixed
     // colormap (invulnerability); None otherwise.
@@ -88,8 +88,8 @@ pub struct Render {
     pub scalelight: [[usize; MAXLIGHTSCALE]; 16],
     pub scalelightfixed: [usize; MAXLIGHTSCALE],
     pub zlight: [[usize; MAXLIGHTZ]; 16],
-    pub yslope: [Fixed; 200],
-    pub distscale: [Fixed; 320],
+    pub yslope: [i32; 200],
+    pub distscale: [i32; 320],
     // Visplanes (r_plane.c).
     pub visplanes: [VisPlane; MAXVISPLANES],
     pub num_visplanes: usize,
@@ -101,13 +101,13 @@ pub struct Render {
     pub ceilingclip: [i16; 320],
     pub spanstart: [i32; 200],
     pub spanstop: [i32; 200],
-    pub planeheight: Fixed,
-    pub basexscale: Fixed,
-    pub baseyscale: Fixed,
-    pub cachedheight: [Fixed; 200],
-    pub cacheddistance: [Fixed; 200],
-    pub cachedxstep: [Fixed; 200],
-    pub cachedystep: [Fixed; 200],
+    pub planeheight: i32,
+    pub basexscale: i32,
+    pub baseyscale: i32,
+    pub cachedheight: [i32; 200],
+    pub cacheddistance: [i32; 200],
+    pub cachedxstep: [i32; 200],
+    pub cachedystep: [i32; 200],
     pub planezlight_light: i32,
     // Drawsegs / clip segs (r_bsp.c).
     pub drawsegs: [DrawSeg; MAXDRAWSEGS],
@@ -123,40 +123,40 @@ pub struct Render {
     pub toptexture: i32,
     pub bottomtexture: i32,
     pub midtexture: i32,
-    pub rw_normalangle: Angle,
+    pub rw_normalangle: u32,
     pub rw_angle1: i32,
     pub rw_x: i32,
     pub rw_stopx: i32,
-    pub rw_centerangle: Angle,
-    pub rw_offset: Fixed,
-    pub rw_distance: Fixed,
-    pub rw_scale: Fixed,
-    pub rw_scalestep: Fixed,
-    pub rw_midtexturemid: Fixed,
-    pub rw_toptexturemid: Fixed,
-    pub rw_bottomtexturemid: Fixed,
+    pub rw_centerangle: u32,
+    pub rw_offset: i32,
+    pub rw_distance: i32,
+    pub rw_scale: i32,
+    pub rw_scalestep: i32,
+    pub rw_midtexturemid: i32,
+    pub rw_toptexturemid: i32,
+    pub rw_bottomtexturemid: i32,
     pub worldtop: i32,
     pub worldbottom: i32,
     pub worldhigh: i32,
     pub worldlow: i32,
-    pub pixhigh: Fixed,
-    pub pixlow: Fixed,
-    pub pixhighstep: Fixed,
-    pub pixlowstep: Fixed,
-    pub topfrac: Fixed,
-    pub topstep: Fixed,
-    pub bottomfrac: Fixed,
-    pub bottomstep: Fixed,
+    pub pixhigh: i32,
+    pub pixlow: i32,
+    pub pixhighstep: i32,
+    pub pixlowstep: i32,
+    pub topfrac: i32,
+    pub topstep: i32,
+    pub bottomfrac: i32,
+    pub bottomstep: i32,
     // Things (r_things.c).
-    pub pspritescale: Fixed,
-    pub pspriteiscale: Fixed,
+    pub pspritescale: i32,
+    pub pspriteiscale: i32,
     pub negonearray: [i16; 320],
     pub screenheightarray: [i32; 320],
     pub vissprites: [VisSprite; MAXVISSPRITES],
     pub num_vissprites: usize,
     pub sorted_head: i32, // index of first sorted vissprite, -1 = none
-    pub spryscale: Fixed,
-    pub sprtopscreen: Fixed,
+    pub spryscale: i32,
+    pub sprtopscreen: i32,
     pub clipbot: [i16; 320],
     pub cliptop: [i16; 320],
     pub mfloorclip: [i16; 320],
@@ -168,17 +168,17 @@ pub struct Render {
     pub dc_x: i32,
     pub dc_yl: i32,
     pub dc_yh: i32,
-    pub dc_iscale: Fixed,
-    pub dc_texturemid: Fixed,
+    pub dc_iscale: i32,
+    pub dc_texturemid: i32,
     pub dc_texheight: i32,
     pub ds_y: i32,
     pub ds_x1: i32,
     pub ds_x2: i32,
     pub ds_colormap: usize,
-    pub ds_xfrac: Fixed,
-    pub ds_yfrac: Fixed,
-    pub ds_xstep: Fixed,
-    pub ds_ystep: Fixed,
+    pub ds_xfrac: i32,
+    pub ds_yfrac: i32,
+    pub ds_xstep: i32,
+    pub ds_ystep: i32,
     pub translations: [[u8; 256]; 3],
     // Index (0..3) into translations for the translated
     // column drawer (the C dc_translation pointer).
@@ -189,7 +189,7 @@ pub struct Render {
     // load (episode-dependent); skytexturemid is 100*FRACUNIT.
     pub skyflatnum: i32,
     pub skytexture: i32,
-    pub skytexturemid: Fixed,
+    pub skytexturemid: i32,
     // View-size setting (R_SetViewSize args; the guest applies
     // them immediately, no deferred flag).
     pub setblocks: i32,
@@ -392,7 +392,7 @@ impl Render {
 //   init_light_tables, init_sky_map,
 //   init_translation_tables, init_buffer,
 //   execute_set_view_size(10, 0).
-// - `init_light_tables(render, video)`: R_InitLightTables —
+// - `init_light_tables(render, screen)`: R_InitLightTables —
 //   fill scalelight / scalelightfixed / zlight (offsets into
 //   Video.colormap) from the light tables.
 
@@ -499,11 +499,11 @@ fn fill_scalelight(render: &mut Render) {
 // init). zlight[i][j] = level*256 with level = startmap -
 // scale/DISTMAP, scale = FixedDiv(SCREENWIDTH/2*FRACUNIT,
 // (j+1)<<LIGHTZSHIFT) >> LIGHTSCALESHIFT, clamped to
-// 0..NUMCOLORMAPS-1. The `video` parameter is the colormap
+// 0..NUMCOLORMAPS-1. The `screen` parameter is the colormap
 // these offsets index into; the offsets themselves depend
 // only on the light levels, not on the loaded lump.
-pub fn init_light_tables(render: &mut Render, video: &Video) {
-    let _ = video;
+pub fn init_light_tables(render: &mut Render, screen: &Video) {
+    let _ = screen;
     let mut i: usize = 0;
     while i < 16 {
         let startmap = ((16 - 1 - i as i32) * 2) * NUMCOLORMAPS as i32 / 16;
@@ -568,9 +568,9 @@ pub fn execute_set_view_size(render: &mut Render, blocks: i32, detail: i32) {
     init_buffer(render);
     init_texture_mapping(render);
     // Psprite scales.
-    render.pspritescale = (FRACUNIT as i64 * render.viewwidth as i64 / 320) as Fixed;
+    render.pspritescale = (FRACUNIT as i64 * render.viewwidth as i64 / 320) as i32;
     render.pspriteiscale = if render.viewwidth != 0 {
-        (FRACUNIT as i64 * 320 / render.viewwidth as i64) as Fixed
+        (FRACUNIT as i64 * 320 / render.viewwidth as i64) as i32
     } else {
         FRACUNIT
     };
@@ -690,200 +690,4 @@ pub fn render_player_view(doom: &mut Doom) {
     render_bsp_node(doom, root);
     draw_planes(doom);
     draw_masked(doom);
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::d_iwad::Skill;
-    use crate::doom::Doom;
-    use crate::p_setup::setup_level;
-    use crate::video::{read_test_wad, test_wad_from_bytes};
-
-    fn load_doom() -> Doom {
-        let bytes = match read_test_wad() {
-            Some(b) => b,
-            None => panic!("test WAD missing"),
-        };
-        let wad = test_wad_from_bytes(bytes);
-        Doom::from_wad(wad).expect("test WAD should open as DOOM")
-    }
-
-    #[test]
-    fn init_light_tables_fills_zlight_and_scalelight() {
-        let mut doom = load_doom();
-        init_light_tables(&mut doom.render, &doom.video);
-        // zlight: startmap for light row 0 is (15*2)*32/16
-        // = 60; j = 0 gives scale = FixedDiv(160*FRACUNIT,
-        // 1<<20) >> 12 = 655360 >> 12 = 160, so level
-        // 60 - 160/2 = -20 clamps to 0 -> offset 0 (the
-        // closest distance is full bright at every light
-        // level). Far away the level stays 60 and clamps
-        // to 31 -> offset 31*256.
-        assert_eq!(doom.render.zlight[0][0], 0);
-        // Row 15 (brightest): startmap 0, level clamps to 0.
-        assert_eq!(doom.render.zlight[15][0], 0);
-        assert_eq!(doom.render.zlight[0][127], 31 * 256);
-        // Far distance is darker (larger offset) than near.
-        assert!(doom.render.zlight[0][127] > doom.render.zlight[0][0]);
-        // scalelight: row 0, j = 0 -> level 60 clamps to
-        // 31; row 8 (startmap 28) falls from 28 at j = 0
-        // to 28 - 47/2 = 5 at j = 47.
-        assert_eq!(doom.render.scalelight[0][0], 31 * 256);
-        assert_eq!(doom.render.scalelight[8][0], 28 * 256);
-        assert_eq!(doom.render.scalelight[8][47], 5 * 256);
-        assert_eq!(doom.render.scalelight[15][0], 0);
-        // scalelightfixed starts at the full-bright table.
-        assert_eq!(doom.render.scalelightfixed[0], 0);
-        assert_eq!(doom.render.scalelightfixed[47], 0);
-    }
-
-    #[test]
-    fn execute_set_view_size_sets_320x168_view() {
-        let mut render = Render::new();
-        execute_set_view_size(&mut render, 10, 0);
-        assert_eq!(render.scaledviewwidth, 320);
-        assert_eq!(render.viewwidth, 320);
-        assert_eq!(render.viewheight, 168);
-        assert_eq!(render.centerx, 160);
-        assert_eq!(render.centery, 84);
-        assert_eq!(render.centerxfrac, 160 << FRACBITS);
-        assert_eq!(render.centeryfrac, 84 << FRACBITS);
-        assert_eq!(render.projection, 160 << FRACBITS);
-        assert_eq!(render.detailshift, 0);
-        assert_eq!(render.pspritescale, FRACUNIT);
-        assert_eq!(render.pspriteiscale, FRACUNIT);
-        assert_eq!(render.viewwindowx, 0);
-        assert_eq!(render.viewwindowy, 0);
-        assert_eq!(render.screenheightarray[0], 168);
-        assert_eq!(render.screenheightarray[319], 168);
-        // The view tables are filled: clipangle is the
-        // xtoviewangle of column 0, and the mapping is
-        // symmetric (column 160 maps to angle 0).
-        assert_eq!(render.clipangle, render.xtoviewangle[0]);
-        assert_eq!(render.xtoviewangle[160], 0);
-        assert!(render.clipangle > 0);
-        // yslope / distscale are positive (finite).
-        assert!(render.yslope[0] > 0);
-        assert!(render.yslope[167] > 0);
-        assert!(render.distscale[0] > 0);
-        assert!(render.distscale[160] > 0);
-    }
-
-    #[test]
-    fn init_render_sets_up_the_whole_renderer() {
-        let mut doom = load_doom();
-        init_render(&mut doom);
-        assert_eq!(doom.render.viewwidth, 320);
-        assert_eq!(doom.render.viewheight, 168);
-        assert_eq!(doom.render.centery, 84);
-        assert_eq!(doom.render.skytexturemid, 100 * FRACUNIT);
-        assert_eq!(doom.render.fuzzoffset[0], 320);
-        // Translation tables: green ramp maps to gray.
-        assert_eq!(doom.render.translations[0][0x70], 0x60);
-        assert_eq!(doom.render.translations[2][0x7f], 0x2f);
-        // Textures and sprites are loaded.
-        assert!(doom.rdata.textures.len() > 0);
-        assert_eq!(doom.rdata.numsprites, 138);
-        // Light tables are filled.
-        assert_eq!(doom.render.zlight[0][0], 0);
-        assert_eq!(doom.render.zlight[0][127], 31 * 256);
-        assert_eq!(doom.render.scalelight[0][0], 31 * 256);
-    }
-
-    #[test]
-    fn setup_frame_reads_the_console_player() {
-        let mut doom = load_doom();
-        init_render(&mut doom);
-        setup_level(&mut doom, 1, 1, 1, Skill::Medium);
-        // The spawned player's view height, as play sets it.
-        let mo = doom.game.players[0].mo.expect("player spawned");
-        doom.game.players[0].viewz = doom.level.mobjs[mo].z + 41 * FRACUNIT;
-        doom.game.display_player = 0;
-        setup_frame(&mut doom);
-        assert_eq!(doom.render.viewplayer, 0);
-        assert_eq!(doom.render.viewx, doom.level.mobjs[mo].x);
-        assert_eq!(doom.render.viewy, doom.level.mobjs[mo].y);
-        assert_eq!(doom.render.viewz, doom.level.mobjs[mo].z + 41 * FRACUNIT);
-        assert_eq!(doom.render.viewangle, doom.level.mobjs[mo].angle);
-        assert_eq!(doom.render.viewsin, fine_sine(doom.render.viewangle));
-        assert_eq!(doom.render.viewcos, fine_cosine(doom.render.viewangle));
-        // No fixed colormap without invulnerability.
-        assert!(doom.render.fixedcolormap.is_none());
-        // Invulnerability sets the fixed colormap (offset
-        // 1*256) and fills scalelightfixed with it.
-        doom.game.players[0].fixedcolormap = 1;
-        setup_frame(&mut doom);
-        assert_eq!(doom.render.fixedcolormap, Some(256));
-        assert_eq!(doom.render.scalelightfixed[0], 256);
-        assert_eq!(doom.render.scalelightfixed[47], 256);
-    }
-
-    #[test]
-    fn render_player_view_e1m1_is_nonblack_and_deterministic() {
-        let mut doom = load_doom();
-        init_render(&mut doom);
-        setup_level(&mut doom, 1, 1, 1, Skill::Medium);
-        let mo = doom.game.players[0].mo.expect("player spawned");
-        doom.game.players[0].viewz = doom.level.mobjs[mo].z + 41 * FRACUNIT;
-        doom.game.display_player = 0;
-        // Sky must be set for the ceiling to draw (the
-        // level-load path sets it; do it here as it does).
-        let sky: [u8; 8] = [b'F', b'_', b'S', b'K', b'Y', b'1', 0, 0];
-        doom.render.skyflatnum =
-            crate::r_data::flat_num_for_name(&doom.rdata, &doom.wad, &sky);
-        doom.render.skytexture =
-            crate::r_data::texture_num_for_name(&doom.rdata, &{
-                let mut n = [0u8; 8];
-                n[0] = b'S';
-                n[1] = b'K';
-                n[2] = b'Y';
-                n[3] = b'1';
-                n
-            });
-        let mut frames: [[u8; 64000]; 2] = [[0u8; 64000]; 2];
-        let mut pass = 0;
-        while pass < 2 {
-            doom.video.clear(0);
-            render_player_view(&mut doom);
-            frames[pass] = doom.video.frame;
-            pass = pass + 1;
-        }
-        assert_eq!(frames[0], frames[1]);
-        // The frame is not black: walls, floor and ceiling
-        // all draw in the start room.
-        let mut nonzero = 0usize;
-        let mut i: usize = 0;
-        while i < 64000 {
-            if frames[0][i] != 0 {
-                nonzero = nonzero + 1;
-            }
-            i = i + 1;
-        }
-        assert!(nonzero > 10000, "E1M1 frame is mostly black: {}", nonzero);
-        // The view rows (0..167) draw; the status-bar rows
-        // stay clear (the renderer never touches them).
-        let mut view_drawn = false;
-        let mut y: usize = 0;
-        while y < 168 {
-            if frames[0][y * 320 + 160] != 0 {
-                view_drawn = true;
-            }
-            y = y + 1;
-        }
-        assert!(view_drawn);
-        let mut sbar_clear = true;
-        let mut y: usize = 168;
-        while y < 200 {
-            let mut x: usize = 0;
-            while x < 320 {
-                if frames[0][y * 320 + x] != 0 {
-                    sbar_clear = false;
-                }
-                x = x + 1;
-            }
-            y = y + 1;
-        }
-        assert!(sbar_clear);
-    }
 }

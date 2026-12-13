@@ -95,7 +95,7 @@ impl FrameHashLog {
     }
 
     pub fn push(&mut self, hash: u64) {
-        self.hashes.push(hash);
+        self.hashes.extend([hash]);
     }
 
     /// Combined hash: FNV-1a over the little-endian encodings

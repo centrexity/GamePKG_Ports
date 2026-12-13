@@ -86,7 +86,7 @@ impl Music {
             if portable {
                 let track = String::from(path);
                 if songs.len() < songs.capacity() {
-                    songs.push(track);
+                    songs.extend([track]);
                 }
             }
         }

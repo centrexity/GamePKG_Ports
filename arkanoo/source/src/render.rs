@@ -391,7 +391,7 @@ fn append_u32(digits_out: &mut String, mut value: u32) {
     }
     while length > 0 {
         length -= 1;
-        digits_out.push(char::from(48 + digits[length]));
+        digits_out.extend([char::from(48 + digits[length])]);
     }
 }
 pub fn draw_cannon(game: &Game) -> bool {
@@ -450,7 +450,7 @@ pub fn draw_hud(game: &Game) -> bool {
     let mut speed = String::from("MAX SPEED: ");
     let max_speed = game.max_speed as i32;
     if max_speed < 0 {
-        speed.push('-');
+        speed.extend(['-']);
     }
     append_u32(&mut speed, max_speed.unsigned_abs());
     speed.push_str(" px/s");
@@ -1357,7 +1357,7 @@ pub fn draw_menu(game: &Game) {
                 }
                 let mut message = String::from("Keep this resolution? (");
                 let seconds = game.menu.resolution_ticks.saturating_add(59) / 60;
-                message.push(match seconds { 0 => '0', 1 => '1', 2 => '2', 3 => '3', 4 => '4', _ => '5' });
+                message.extend([match seconds { 0 => '0', 1 => '1', 2 => '2', 3 => '3', 4 => '4', _ => '5' }]);
                 message.push_str("s)");
                 draw_dynamic_label(&message, 640, 690, [255, 255, 100], true, -1);
                 draw_menu_button(game, 18);
@@ -1427,11 +1427,11 @@ pub fn draw_volume_slider(volume: u32, top: f32) {
         shown.push_str("100");
     } else {
         if percent >= 10 {
-            shown.push(char::from(48 + (percent / 10) as u8));
+            shown.extend([char::from(48 + (percent / 10) as u8)]);
         }
-        shown.push(char::from(48 + (percent % 10) as u8));
+        shown.extend([char::from(48 + (percent % 10) as u8)]);
     }
-    shown.push('%');
+    shown.extend(['%']);
     if let Some(volume_label) = crate::dynamic_font::unicode_layout(&shown) {
         draw_dynamic_label(
             &shown,

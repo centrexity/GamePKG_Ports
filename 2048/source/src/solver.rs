@@ -276,8 +276,8 @@ impl Search {
                 let child = Frame::new(board, frame.depth - 1, probability, false);
                 frame.next += 1;
                 frame.waiting = true;
-                self.frames.push(frame);
-                self.frames.push(child);
+                self.frames.extend([frame]);
+                self.frames.extend([child]);
             } else {
                 let mut next = None;
                 while frame.next < 4 {
@@ -291,8 +291,8 @@ impl Search {
                 }
                 if let Some(child) = next {
                     frame.waiting = true;
-                    self.frames.push(frame);
-                    self.frames.push(child);
+                    self.frames.extend([frame]);
+                    self.frames.extend([child]);
                 } else {
                     self.returned = Some(Answer {
                         valid: frame.valid,

@@ -47,10 +47,10 @@ pub fn walk_chain(memory: &[u32], start: usize) -> Vec<DmaPacket> {
         let mut words: Vec<u32> = Vec::new();
         let mut i: usize = 0;
         while i < count && index + 1 + i < memory.len() {
-            words.push(memory[index + 1 + i]);
+            words.extend([memory[index + 1 + i]]);
             i = i + 1;
         }
-        packets.push(DmaPacket { next: next, words: words });
+        packets.extend([DmaPacket { next: next, words: words }]);
         if is_terminator(next) {
             break;
         }

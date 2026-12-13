@@ -321,7 +321,7 @@ impl LapTracker {
                 if t < self.best_lap_tenths {
                     self.best_lap_tenths = t;
                 }
-                self.lap_times.push(t);
+                self.lap_times.extend([t]);
                 self.lap += 1;
                 self.step = 0;
                 self.lap_start_frame = elapsed_frames;

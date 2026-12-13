@@ -19,7 +19,7 @@ use crate::v_video;
 impl Doom {
     // D_StartTitle: begin the attract sequence.
     pub fn start_title(&mut self) {
-        self.game.action = GameAction::Nothing;
+        self.game.action = GameAction::NOTHING;
         self.game.demosequence = -1;
         self.advance_demo();
     }
@@ -46,13 +46,13 @@ impl Doom {
     // demo2, HELP2, demo3, then back to the title.
     pub fn do_advance_demo(&mut self) {
         let cp = self.game.console_player;
-        self.game.players[cp].state = crate::g_game::PlayerState::Live;
+        self.game.players[cp].state = crate::g_game::PlayerState::LIVE;
         self.game.advance_demo = false;
         self.game.usergame = false;
         self.game.paused = false;
-        self.game.action = GameAction::Nothing;
-        let n: i32 = if self.identity.version == crate::d_iwad::GameVersion::ExeUltimate
-            || self.identity.version == crate::d_iwad::GameVersion::ExeFinal
+        self.game.action = GameAction::NOTHING;
+        let n: i32 = if self.identity.version == crate::d_iwad::GameVersion::EXEULTIMATE
+            || self.identity.version == crate::d_iwad::GameVersion::EXEFINAL
         {
             7
         } else {
@@ -61,31 +61,31 @@ impl Doom {
         self.game.demosequence = (self.game.demosequence + 1) % n;
         match self.game.demosequence {
             0 => {
-                if self.identity.mode == crate::d_iwad::GameMode::Commercial {
+                if self.identity.mode == crate::d_iwad::GameMode::COMMERCIAL {
                     self.game.pagetic = 35 * 11;
                 } else {
                     self.game.pagetic = 170;
                 }
-                self.game.state = GameState::DemoScreen;
+                self.game.state = GameState::DEMOSCREEN;
                 self.set_pagename("TITLEPIC");
                 // Title music (d_main.c D_AdvanceDemo).
-                self.s_start_music(MusicId::Intro);
+                self.s_start_music(MusicId::INTRO);
             }
             1 => self.defer_play_demo("demo1"),
             2 => {
                 self.game.pagetic = 200;
-                self.game.state = GameState::DemoScreen;
+                self.game.state = GameState::DEMOSCREEN;
                 self.set_pagename("CREDIT");
             }
             3 => self.defer_play_demo("demo2"),
             4 => {
-                self.game.state = GameState::DemoScreen;
-                if self.identity.mode == crate::d_iwad::GameMode::Commercial {
+                self.game.state = GameState::DEMOSCREEN;
+                if self.identity.mode == crate::d_iwad::GameMode::COMMERCIAL {
                     self.game.pagetic = 35 * 11;
                     self.set_pagename("TITLEPIC");
                 } else {
                     self.game.pagetic = 200;
-                    if self.identity.mode == crate::d_iwad::GameMode::Retail {
+                    if self.identity.mode == crate::d_iwad::GameMode::RETAIL {
                         self.set_pagename("CREDIT");
                     } else {
                         self.set_pagename("HELP2");
@@ -110,7 +110,7 @@ impl Doom {
     pub fn page_drawer(&mut self) {
         let name = self.game.pagename;
         if let Some(idx) = self.wad.find(&name) {
-            let patch = self.wad.data(idx);
+            let patch = self.wad.lump_bytes(idx);
             v_video::draw_patch(&mut self.video, 0, 0, patch);
         }
     }
@@ -140,8 +140,8 @@ impl Doom {
         // down first and the level render (rows 0..167) draws
         // over it, leaving the backscreen in the status-bar
         // rows 168..199.
-        if self.game.state == GameState::Level
-            && self.game.wipe_state != Some(GameState::Level)
+        if self.game.state == GameState::LEVEL
+            && self.game.wipe_state != Some(GameState::LEVEL)
         {
             fill_back_screen(
                 &mut self.render,
@@ -151,7 +151,7 @@ impl Doom {
             );
         }
         match self.game.state {
-            GameState::Level => {
+            GameState::LEVEL => {
                 if self.tic != 0 {
                     self.hu_erase();
                     // C order (D_Display): AM_Drawer instead
@@ -170,18 +170,18 @@ impl Doom {
                     self.hu_drawer();
                 }
             }
-            GameState::Intermission => {
+            GameState::INTERMISSION => {
                 self.wi_drawer();
             }
-            GameState::Finale => {
+            GameState::FINALE => {
                 self.f_drawer();
             }
-            GameState::DemoScreen => self.page_drawer(),
+            GameState::DEMOSCREEN => self.page_drawer(),
         }
         // Leaving a level resets the palette (C sets
         // PLAYPAL palette 0 on a state change away from
         // GS_LEVEL).
-        if self.game.state != GameState::Level && self.st.palette != 0 {
+        if self.game.state != GameState::LEVEL && self.st.palette != 0 {
             self.video.set_palette(0);
             self.st.palette = 0;
         }

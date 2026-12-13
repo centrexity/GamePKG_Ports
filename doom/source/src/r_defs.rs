@@ -10,7 +10,6 @@
 // no unsafe. Pointer fields from the C code become indices or
 // Option<usize> offsets (None = null).
 
-use crate::fixed::Fixed;
 
 // ---- constants (doomdef.h / r_main.h / r_plane.h / r_bsp.c / r_sky.h) ----
 pub const MAXVISPLANES: usize = 128;
@@ -76,7 +75,7 @@ pub struct Texture {
     pub widthmask: i32,
     // Height in fixed point (height << FRACBITS); used for
     // texture pegging and by raiseToTexture.
-    pub textureheight: Fixed,
+    pub textureheight: i32,
     pub patches: Vec<TexPatch>,
     pub collump: Vec<i32>,
     pub colofs: Vec<usize>,
@@ -148,7 +147,7 @@ impl SpriteDef {
 // ---- visplane (r_defs.h visplane_t) ----
 
 pub struct VisPlane {
-    pub height: Fixed,
+    pub height: i32,
     pub picnum: i32,
     pub lightlevel: i32,
     pub minx: i32,
@@ -188,12 +187,12 @@ pub struct DrawSeg {
     pub curline: usize, // seg index into Level.segs
     pub x1: i32,
     pub x2: i32,
-    pub scale1: Fixed,
-    pub scale2: Fixed,
-    pub scalestep: Fixed,
+    pub scale1: i32,
+    pub scale2: i32,
+    pub scalestep: i32,
     pub silhouette: i32,
-    pub bsilheight: Fixed,
-    pub tsilheight: Fixed,
+    pub bsilheight: i32,
+    pub tsilheight: i32,
     pub sprtopclip: Option<usize>,
     pub sprbottomclip: Option<usize>,
     pub maskedtexturecol: Option<usize>,
@@ -237,14 +236,14 @@ pub struct VisSprite {
     pub next: i32,
     pub x1: i32,
     pub x2: i32,
-    pub gx: Fixed,
-    pub gy: Fixed,
-    pub gz: Fixed,
-    pub gzt: Fixed,
-    pub startfrac: Fixed,
-    pub scale: Fixed,
-    pub xiscale: Fixed, // negative if flipped
-    pub texturemid: Fixed,
+    pub gx: i32,
+    pub gy: i32,
+    pub gz: i32,
+    pub gzt: i32,
+    pub startfrac: i32,
+    pub scale: i32,
+    pub xiscale: i32, // negative if flipped
+    pub texturemid: i32,
     pub patch: i32,
     pub colormap: usize,
     pub mobjflags: i32,
@@ -350,9 +349,9 @@ pub struct RData {
     pub firstspritelump: i32,
     pub lastspritelump: i32,
     pub numspritelumps: i32,
-    pub spritewidth: Vec<Fixed>,
-    pub spriteoffset: Vec<Fixed>,
-    pub spritetopoffset: Vec<Fixed>,
+    pub spritewidth: Vec<i32>,
+    pub spriteoffset: Vec<i32>,
+    pub spritetopoffset: Vec<i32>,
     pub flattranslation: Vec<i32>,
     pub texturetranslation: Vec<i32>,
     pub anims: Vec<Anim>,

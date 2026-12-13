@@ -13,7 +13,6 @@
 // through GamePKG helpers, no macros / aliases / closures /
 // function pointers / dynamic dispatch in the guest path.
 
-pub mod gamepkg;
 pub mod doom;
 pub mod wad;
 
@@ -87,17 +86,31 @@ pub const HID_BACKQUOTE: u32 = 0x35;
 // or on any host failure; the tick then keeps its no-ROM behaviour
 // and retries on a later tick.
 pub fn read_rom_from_grant() -> Option<Vec<u8>> {
-    let grants = gamepkg::grants().ok()?;
-    let grant = grants.iter().find(|g| g.kind == GRANT_KIND_ROM)?;
-    let len = gamepkg::file_size(grant.id).ok()?;
-    if len == 0 || len > ROM_MAX_BYTES {
+    let all_grants = gamepkg::grants().ok()?;
+    let mut grant_id: u64 = 0;
+    let mut found: bool = false;
+    let mut gi: usize = 0;
+    while gi < all_grants.len() {
+        if all_grants[gi].kind == GRANT_KIND_ROM {
+            grant_id = all_grants[gi].id;
+            found = true;
+            break;
+        }
+        gi = gi + 1;
+    }
+    if !found {
         return None;
     }
-    let view = gamepkg::file_rom_view(grant.id, 0, len).ok()?;
-    let mut rom = vec![0u8; len as usize];
+    let rom_len = gamepkg::file_size(grant_id).ok()?;
+    if rom_len == 0 || rom_len > ROM_MAX_BYTES {
+        return None;
+    }
+    let view = gamepkg::file_rom_view(grant_id, 0, rom_len).ok()?;
+    let mut rom: Vec<u8> = Vec::new();
+    rom.resize(rom_len as usize, 0u8);
     let mut offset = 0u64;
-    while offset < len {
-        let end = (offset + ROM_READ_CHUNK).min(len) as usize;
+    while offset < rom_len {
+        let end = (offset + ROM_READ_CHUNK).min(rom_len) as usize;
         let n = gamepkg::scoped_file_read(view, offset, &mut rom[offset as usize..end]).ok()?;
         if n == 0 {
             let _ = gamepkg::scoped_file_close(view);
@@ -133,10 +146,10 @@ impl DoomLoop {
 
     // One host tick: load the WAD on the first tick a grant is
     // present, pump input, run whole 35 Hz tics, and render.
-    pub fn step(&mut self, pad_word: u32) {
+    pub fn step_frame(&mut self, pad_word: u32) {
         if self.doom.is_none() {
-            if let Some(bytes) = read_rom_from_grant() {
-                if let Ok(d) = Doom::new(bytes) {
+            if let Some(rom_bytes) = read_rom_from_grant() {
+                if let Ok(d) = Doom::new(rom_bytes) {
                     self.doom = Some(d);
                 }
             }
@@ -241,7 +254,7 @@ fn pump_input(doom: &mut Doom, pad_word: u32) -> bool {
 // returned unchanged.
 static TICK_LOOP: gamepkg::GameState<Option<DoomLoop>> = gamepkg::GameState::new(None);
 
-pub fn game_tick(input: u32, state: u64) -> u64 {
+pub fn game_tick(keys_word: u32, state: u64) -> u64 {
     let mut guard = match TICK_LOOP.try_lock() {
         Some(g) => g,
         None => return state,
@@ -253,7 +266,7 @@ pub fn game_tick(input: u32, state: u64) -> u64 {
         Some(l) => l,
         None => return state,
     };
-    lo.step(input);
+    lo.step_frame(keys_word);
     lo.present();
     lo.frame
 }

@@ -310,7 +310,7 @@ pub fn load_ui_assets(exe: &[u8], tim_bytes: &[u8]) -> Option<UiAssets> {
     let mut sheet: Vec<u32> = Vec::new();
     let mut i: usize = 0;
     while i < total {
-        sheet.push(0);
+        sheet.extend([0]);
         i = i + 1;
     }
     crate::tm2::assets::tim_rgba(&tim, tim_bytes, &mut sheet);

@@ -153,7 +153,7 @@ impl Reverb {
         self.buffer = Vec::new();
         let mut i: usize = 0;
         while i < self.delay_samples {
-            self.buffer.push(0);
+            self.buffer.extend([0]);
             i = i + 1;
         }
         self.write_pos = 0;

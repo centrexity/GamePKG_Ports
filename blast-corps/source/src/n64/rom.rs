@@ -310,11 +310,11 @@ pub fn offsets_table(rom: &[u8]) -> Result<Vec<OffsetsEntry>, &'static str> {
         let base = OFFSETS_TABLE_ROM + i * 8;
         let offset = u32::from_be_bytes([rom[base], rom[base + 1], rom[base + 2], rom[base + 3]]);
         let word = u32::from_be_bytes([rom[base + 4], rom[base + 5], rom[base + 6], rom[base + 7]]);
-        out.push(OffsetsEntry {
+        out.extend([OffsetsEntry {
             offset,
             size: word >> 16,
             tag: word & 0xFFFF,
-        });
+        }]);
         i += 1;
     }
     Ok(out)

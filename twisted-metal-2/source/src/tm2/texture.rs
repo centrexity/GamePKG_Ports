@@ -176,13 +176,13 @@ pub fn uv_boxes_for_scene(scene: &DmdScene, dmd_bytes: &[u8]) -> Vec<PrimUvBox> 
                     }
                     q = q + 1;
                 }
-                out.push(PrimUvBox {
+                out.extend([PrimUvBox {
                     tpage: prim.tpage,
                     umin: umin as u32,
                     umax: umax as u32,
                     vmin: vmin as u32,
                     vmax: vmax as u32,
-                });
+                }]);
             }
             k = k + 1;
         }
@@ -245,7 +245,7 @@ impl TextureSet {
             }
             i = i + 1;
         }
-        self.cluts.push(block);
+        self.cluts.extend([block]);
     }
 
     // Find the palette a prim's CLUT word selects: the block
@@ -328,7 +328,7 @@ impl TextureSet {
         let mut grid: Vec<Vec<u16>> = Vec::new();
         let mut c: usize = 0;
         while c < GRID_CELLS {
-            grid.push(Vec::new());
+            grid.extend([Vec::new()]);
             c = c + 1;
         }
         let mut i: usize = 0;
@@ -354,7 +354,7 @@ impl TextureSet {
             while cy <= y1 {
                 let mut cx = x0;
                 while cx <= x1 {
-                    grid[cy * GRID_COLS + cx].push(i as u16);
+                    grid[cy * GRID_COLS + cx].extend([i as u16]);
                     cx = cx + 1;
                 }
                 cy = cy + 1;
@@ -429,10 +429,10 @@ impl TextureSet {
         while p < (tim.width * tim.height) as usize {
             let x = (p as u32) % tim.width;
             let y2 = (p as u32) / tim.width;
-            indices.push(tim_index(tim, data, x, y2) as u16);
+            indices.extend([tim_index(tim, data, x, y2) as u16]);
             p = p + 1;
         }
-        self.images.push(TexImage {
+        self.images.extend([TexImage {
             x_px: x_px,
             y: y,
             width: tim.width,
@@ -445,7 +445,7 @@ impl TextureSet {
             clut_count: tim.clut_count,
             clut: tim.clut,
             indices: indices,
-        });
+        }]);
     }
 
     pub fn load_tms(tms: &[u8]) -> TextureSet {
@@ -495,30 +495,30 @@ impl TextureSet {
             let umin = b.umin & (pw - 1);
             let umax = b.umax & (pw - 1);
             if fmt == 3 || umin > umax {
-                ax0.push(0);
-                ay0.push(0);
-                ax1.push(0);
-                ay1.push(0);
-                bfmt.push(4);
-                barea.push(0);
+                ax0.extend([0]);
+                ay0.extend([0]);
+                ax1.extend([0]);
+                ay1.extend([0]);
+                bfmt.extend([4]);
+                barea.extend([0]);
             } else {
                 let x0 = page_x * pw + umin;
                 let x1 = page_x * pw + umax;
                 let y0 = page_y * 256 + b.vmin;
                 let y1 = page_y * 256 + b.vmax;
-                ax0.push(x0);
-                ay0.push(y0);
-                ax1.push(x1);
-                ay1.push(y1);
-                bfmt.push(fmt);
-                barea.push((x1 - x0 + 1) * (y1 - y0 + 1));
+                ax0.extend([x0]);
+                ay0.extend([y0]);
+                ax1.extend([x1]);
+                ay1.extend([y1]);
+                bfmt.extend([fmt]);
+                barea.extend([(x1 - x0 + 1) * (y1 - y0 + 1)]);
             }
             bi = bi + 1;
         }
         let mut covered: Vec<bool> = Vec::new();
         let mut ci: usize = 0;
         while ci < n {
-            covered.push(false);
+            covered.extend([false]);
             ci = ci + 1;
         }
         let mut placed: usize = 0;
@@ -561,7 +561,7 @@ impl TextureSet {
                                     && (ax1[cb] - ax0[cb] + 1) <= iw
                                     && (ay1[cb] - ay0[cb] + 1) <= ih
                                 {
-                                    cand.push(cb);
+                                    cand.extend([cb]);
                                 }
                                 cb = cb + 1;
                             }
@@ -597,7 +597,7 @@ impl TextureSet {
                                     uy0 = ny0;
                                     ux1 = nx1;
                                     uy1 = ny1;
-                                    set.push(b);
+                                    set.extend([b]);
                                     score = score + barea[b];
                                 }
                                 c2 = c2 + 1;
@@ -886,7 +886,7 @@ impl VramMap {
         }
         None
     }
-    pub fn add_record(&mut self, r: VramRecord) { self.records.push(r); }
+    pub fn add_record(&mut self, r: VramRecord) { self.records.extend([r]); }
     pub fn record_count(&self) -> usize { self.records.len() }
     // vramPlaceTexture pixel scan: lower half only (py = 256),
     // pass 0 starts px at 960, pass 1 at 0; px steps 256. The
@@ -1076,7 +1076,7 @@ impl TextureSet {
                     if let Some(rec) = vram.find_record(key) {
                         let x_px = rec.x * (16 / tim.bpp);
                         self.register_tim_image(&tim, tms, x_px, rec.y, rec.clut_x, rec.clut_y, false);
-                        stats.slots.push(Some(rec));
+                        stats.slots.extend([Some(rec)]);
                         stats.reused = stats.reused + 1;
                     } else {
                         let w_cols = tms_cols_for(&tim);
@@ -1102,11 +1102,11 @@ impl TextureSet {
                                     clut_y: cy,
                                 };
                                 vram.add_record(rec);
-                                stats.slots.push(Some(rec));
+                                stats.slots.extend([Some(rec)]);
                                 stats.placed = stats.placed + 1;
                             }
                             _ => {
-                                stats.slots.push(None);
+                                stats.slots.extend([None]);
                                 stats.failed = stats.failed + 1;
                             }
                         }
@@ -1114,7 +1114,7 @@ impl TextureSet {
                 } else {
                     // A TIM the port cannot sample still
                     // occupies its slot column in retail.
-                    stats.slots.push(None);
+                    stats.slots.extend([None]);
                 }
             }
             o = o + 4 + sz;

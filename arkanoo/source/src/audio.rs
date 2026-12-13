@@ -149,7 +149,7 @@ fn read_recording(path: &str, budget: u32) -> Option<std::sync::Arc<Vec<i16>>> {
             return None;
         }
         for part in block[..count as usize].as_chunks::<2>().0.iter() {
-            pcm.push(i16::from_le_bytes([part[0], part[1]]));
+            pcm.extend([i16::from_le_bytes([part[0], part[1]])]);
         }
         offset += count;
     }

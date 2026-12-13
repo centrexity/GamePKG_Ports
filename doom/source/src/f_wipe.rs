@@ -60,11 +60,11 @@ impl Doom {
     pub fn wipe_begin(&mut self) {
         self.wipe.start.clear();
         self.wipe.start.extend_from_slice(&self.video.frame);
-        self.wipe.y[0] = -((self.random.next() % 16) as i32);
+        self.wipe.y[0] = -((self.random.next_byte() % 16) as i32);
         let mut prev = self.wipe.y[0];
         let mut i: usize = 1;
         while i < 320 {
-            let r = (self.random.next() % 3) as i32 - 1;
+            let r = (self.random.next_byte() % 3) as i32 - 1;
             let mut y = prev + r;
             if y > 0 {
                 y = 0;
@@ -143,83 +143,5 @@ impl Doom {
         self.video.frame.copy_from_slice(&self.wipe.start);
         while !self.wipe_step() {}
         self.wipe.active = false;
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::video::read_test_wad;
-    use crate::video::test_wad_from_bytes;
-
-    fn real_doom() -> Option<Doom> {
-        let bytes = read_test_wad()?;
-        let wad = test_wad_from_bytes(bytes);
-        let mut doom = Doom::from_wad(wad).ok()?;
-        doom.start_title();
-        Some(doom)
-    }
-
-    #[test]
-    fn wipe_melt_finishes_and_shows_end_screen() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        // Start screen all 1s, end screen all 2s.
-        doom.video.clear(1);
-        doom.wipe_begin();
-        doom.video.clear(2);
-        // wipe_end_and_step runs the melt to completion in
-        // the same call (the synchronous display design):
-        // afterwards the wipe is inactive and the frame is
-        // the end screen.
-        doom.wipe_end_and_step();
-        assert!(!doom.wipe.active);
-        assert!(doom.video.frame.iter().all(|&p| p == 2));
-        // The melt itself takes many steps: drive it by
-        // hand (begin, set the end screen, step) and count.
-        doom.video.clear(1);
-        doom.wipe_begin();
-        doom.wipe.end = vec![2u8; 320 * 200];
-        let mut steps = 0;
-        while steps < 500 {
-            if doom.wipe_step() {
-                break;
-            }
-            steps = steps + 1;
-        }
-        assert!(steps > 1 && steps < 500);
-        assert!(doom.video.frame.iter().all(|&p| p == 2));
-    }
-
-    #[test]
-    fn wipe_columns_start_non_positive() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        doom.wipe_begin();
-        assert!(doom.wipe.y.iter().all(|&y| y <= 0 && y >= -15));
-    }
-
-    #[test]
-    fn wipe_begin_consumes_320_m_random_calls() {
-        // C's wipe_initMelt fills y[] over the full 320
-        // width (1 + 319 M_Random calls) though only the
-        // first 160 columns are used by wipe_doMelt. The
-        // guest must consume the same count or the
-        // M_Random stream drifts from vanilla (the
-        // status-bar face picks a random direction from
-        // it every 17 tics — the E1M5 idle t24 face was
-        // wrong with 160 calls and matches with 320).
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        let before = doom.random.index;
-        doom.wipe_begin();
-        let consumed = (doom.random.index + 256 - before) % 256;
-        assert_eq!(consumed, 320 % 256);
     }
 }

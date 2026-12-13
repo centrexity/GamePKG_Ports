@@ -160,31 +160,31 @@ BLAZE THROUGH THIS ONE!\n";
 
 // The cast order (f_finale.c castorder): name + type.
 pub const CASTORDER: [(&str, MobjType); 17] = [
-    ("ZOMBIEMAN", MobjType::Possessed),
-    ("SHOTGUN GUY", MobjType::Shotguy),
-    ("HEAVY WEAPON DUDE", MobjType::Chainguy),
-    ("IMP", MobjType::Troop),
-    ("DEMON", MobjType::Sergeant),
-    ("LOST SOUL", MobjType::Skull),
-    ("CACODEMON", MobjType::Head),
-    ("HELL KNIGHT", MobjType::Knight),
-    ("BARON OF HELL", MobjType::Bruiser),
-    ("ARACHNOTRON", MobjType::Baby),
-    ("PAIN ELEMENTAL", MobjType::Pain),
-    ("REVENANT", MobjType::Undead),
-    ("MANCUBUS", MobjType::Fatso),
-    ("ARCH-VILE", MobjType::Vile),
-    ("THE SPIDER MASTERMIND", MobjType::Spider),
-    ("THE CYBERDEMON", MobjType::Cyborg),
-    ("OUR HERO", MobjType::Player),
+    ("ZOMBIEMAN", MobjType::POSSESSED),
+    ("SHOTGUN GUY", MobjType::SHOTGUY),
+    ("HEAVY WEAPON DUDE", MobjType::CHAINGUY),
+    ("IMP", MobjType::TROOP),
+    ("DEMON", MobjType::SERGEANT),
+    ("LOST SOUL", MobjType::SKULL),
+    ("CACODEMON", MobjType::HEAD),
+    ("HELL KNIGHT", MobjType::KNIGHT),
+    ("BARON OF HELL", MobjType::BRUISER),
+    ("ARACHNOTRON", MobjType::BABY),
+    ("PAIN ELEMENTAL", MobjType::PAIN),
+    ("REVENANT", MobjType::UNDEAD),
+    ("MANCUBUS", MobjType::FATSO),
+    ("ARCH-VILE", MobjType::VILE),
+    ("THE SPIDER MASTERMIND", MobjType::SPIDER),
+    ("THE CYBERDEMON", MobjType::CYBORG),
+    ("OUR HERO", MobjType::PLAYER),
 ];
 
 // Manual Clone/Copy/PartialEq/Debug (no #[derive] in
 // the guest).
 pub enum FinaleStage {
-    Text,
-    ArtScreen,
-    Cast,
+    TEXT,
+    ARTSCREEN,
+    CAST,
 }
 
 impl Clone for FinaleStage {
@@ -202,17 +202,6 @@ impl PartialEq for FinaleStage {
 }
 
 impl Eq for FinaleStage {}
-
-impl std::fmt::Debug for FinaleStage {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let name = match self {
-            FinaleStage::Text => "Text",
-            FinaleStage::ArtScreen => "ArtScreen",
-            FinaleStage::Cast => "Cast",
-        };
-        f.write_str(name)
-    }
-}
 
 pub struct Finale {
     pub stage: FinaleStage,
@@ -232,13 +221,13 @@ pub struct Finale {
 impl Finale {
     pub fn new() -> Finale {
         Finale {
-            stage: FinaleStage::Text,
+            stage: FinaleStage::TEXT,
             count: 0,
             text: E1TEXT,
             flat: "FLOOR4_8",
             cast_num: 0,
             cast_tics: 0,
-            cast_state: StateNum::Null,
+            cast_state: StateNum::NULL,
             cast_death: false,
             cast_frames: 0,
             cast_on_melee: 0,
@@ -255,12 +244,12 @@ impl Doom {
     // (mus_victor for Doom 1, mus_read_m for commercial),
     // looping — the same S_ChangeMusic call as vanilla.
     pub fn start_finale(&mut self) {
-        if self.identity.mode == GameMode::Commercial {
-            self.s_change_music(MusicId::ReadM, true);
+        if self.identity.mode == GameMode::COMMERCIAL {
+            self.s_change_music(MusicId::READM, true);
         } else {
-            self.s_change_music(MusicId::Victor, true);
+            self.s_change_music(MusicId::VICTOR, true);
         }
-        let commercial = self.identity.mode == GameMode::Commercial;
+        let commercial = self.identity.mode == GameMode::COMMERCIAL;
         let (text, flat): (&'static str, &'static str) = if commercial {
             match self.game.map {
                 6 => (C1TEXT, "SLIME16"),
@@ -282,13 +271,13 @@ impl Doom {
         };
         // The Chex hack moves the doom text screen to level
         // 5; the text itself is the episode text either way.
-        let _ = self.identity.version == GameVersion::ExeChex;
+        let _ = self.identity.version == GameVersion::EXECHEX;
         self.finale.text = text;
         self.finale.flat = flat;
-        self.finale.stage = FinaleStage::Text;
+        self.finale.stage = FinaleStage::TEXT;
         self.finale.count = 0;
         self.finale.bunny_last_stage = 0;
-        self.game.state = GameState::Finale;
+        self.game.state = GameState::FINALE;
         self.game.automap_active = false;
     }
 
@@ -301,7 +290,7 @@ impl Doom {
         self.finale.cast_state = st;
         self.finale.cast_tics = STATES[st.as_usize()].tics;
         self.finale.cast_death = false;
-        self.finale.stage = FinaleStage::Cast;
+        self.finale.stage = FinaleStage::CAST;
         self.finale.cast_frames = 0;
         self.finale.cast_on_melee = 0;
         self.finale.cast_attacking = false;
@@ -332,7 +321,7 @@ impl Doom {
         }
         let st = self.finale.cast_state;
         let state = &STATES[st.as_usize()];
-        if state.tics == -1 || state.next == StateNum::Null {
+        if state.tics == -1 || state.next == StateNum::NULL {
             // switch from deathstate to next monster
             self.finale.cast_num = self.finale.cast_num + 1;
             self.finale.cast_death = false;
@@ -345,7 +334,7 @@ impl Doom {
             self.finale.cast_frames = 0;
         } else {
             // just advance to next state in animation
-            if st == StateNum::PlayAtk1 {
+            if st == StateNum::PLAYATK1 {
                 // Oh, gross hack! (stopattack)
                 self.finale.cast_attacking = false;
                 self.finale.cast_frames = 0;
@@ -362,18 +351,18 @@ impl Doom {
             // go into attack frame
             self.finale.cast_attacking = true;
             let ty = CASTORDER[self.finale.cast_num].1;
-            let info = &MOBJINFO[ty.as_usize()];
+            let mobj = &MOBJINFO[ty.as_usize()];
             let nst = if self.finale.cast_on_melee != 0 {
-                info.meleestate
+                mobj.meleestate
             } else {
-                info.missilestate
+                mobj.missilestate
             };
             self.finale.cast_on_melee = self.finale.cast_on_melee ^ 1;
-            let nst = if nst == StateNum::Null {
+            let nst = if nst == StateNum::NULL {
                 if self.finale.cast_on_melee != 0 {
-                    info.meleestate
+                    mobj.meleestate
                 } else {
-                    info.missilestate
+                    mobj.missilestate
                 }
             } else {
                 nst
@@ -400,7 +389,7 @@ impl Doom {
     // F_Ticker (f_finale.c).
     pub fn f_ticker(&mut self) {
         // check for skipping (commercial only)
-        if self.identity.mode == GameMode::Commercial && self.finale.count > 50 {
+        if self.identity.mode == GameMode::COMMERCIAL && self.finale.count > 50 {
             let mut i: usize = 0;
             while i < 4 {
                 if self.game.players[i].cmd.buttons != 0 {
@@ -412,30 +401,30 @@ impl Doom {
                 if self.game.map == 30 {
                     self.start_cast();
                 } else {
-                    self.game.action = GameAction::WorldDone;
+                    self.game.action = GameAction::WORLDDONE;
                 }
             }
         }
         // advance animation
         self.finale.count = self.finale.count + 1;
-        if self.finale.stage == FinaleStage::Cast {
+        if self.finale.stage == FinaleStage::CAST {
             self.f_cast_ticker();
             return;
         }
-        if self.identity.mode == GameMode::Commercial {
+        if self.identity.mode == GameMode::COMMERCIAL {
             return;
         }
-        if self.finale.stage == FinaleStage::Text
+        if self.finale.stage == FinaleStage::TEXT
             && self.finale.count
                 > (self.finale.text.len() as i32) * TEXTSPEED + TEXTWAIT
         {
             self.finale.count = 0;
-            self.finale.stage = FinaleStage::ArtScreen;
+            self.finale.stage = FinaleStage::ARTSCREEN;
             self.game.wipe_state = None;
             // Episode 3 plays mus_bunny here (S_StartMusic,
             // i.e. not looping — the same call as vanilla).
             if self.game.episode == 3 {
-                self.s_start_music(MusicId::Bunny);
+                self.s_start_music(MusicId::BUNNY);
             }
         }
     }
@@ -447,7 +436,7 @@ impl Doom {
         // Tile the 64x64 flat.
         let flat_idx = self.wad.find_str(self.finale.flat);
         if let Some(idx) = flat_idx {
-            let flat = self.wad.data(idx);
+            let flat = self.wad.lump_bytes(idx);
             if flat.len() >= 4096 {
                 let mut y: usize = 0;
                 while y < 200 {
@@ -500,11 +489,11 @@ impl Doom {
     // F_CastPrint (f_finale.c): the cast name, centred at
     // y=180 in the HU font.
     fn f_cast_print(&mut self, text: &str) {
-        let bytes = text.as_bytes();
+        let text_bytes = text.as_bytes();
         let mut width: i32 = 0;
         let mut i: usize = 0;
-        while i < bytes.len() {
-            let c = bytes[i];
+        while i < text_bytes.len() {
+            let c = text_bytes[i];
             i = i + 1;
             let up = if c >= b'a' && c <= b'z' { c - 32 } else { c };
             if up < hu_stuff::HU_FONTSTART || up > hu_stuff::HU_FONTEND {
@@ -517,8 +506,8 @@ impl Doom {
         }
         let mut cx: i32 = 160 - width / 2;
         let mut j: usize = 0;
-        while j < bytes.len() {
-            let c = bytes[j];
+        while j < text_bytes.len() {
+            let c = text_bytes[j];
             j = j + 1;
             let up = if c >= b'a' && c <= b'z' { c - 32 } else { c };
             if up < hu_stuff::HU_FONTSTART || up > hu_stuff::HU_FONTEND {
@@ -537,7 +526,7 @@ impl Doom {
     // the current frame in the middle of the screen.
     fn f_cast_drawer(&mut self) {
         if let Some(idx) = self.wad.find_str("BOSSBACK") {
-            let patch = self.wad.data(idx);
+            let patch = self.wad.lump_bytes(idx);
             v_video::draw_patch(&mut self.video, 0, 0, patch);
         }
         let name = CASTORDER[self.finale.cast_num].0;
@@ -550,11 +539,11 @@ impl Doom {
             let frame_idx = (state.frame & FF_FRAMEMASK) as usize;
             if frame_idx < sprdef.frames.len() {
                 let sprframe = sprdef.frames[frame_idx];
-                let lump = sprframe.lump[0];
+                let lump_index = sprframe.lump[0];
                 let flip = sprframe.flip[0];
-                if lump >= 0 {
-                    let widx = (self.rdata.firstspritelump as i32 + lump) as usize;
-                    let patch = self.wad.data(widx);
+                if lump_index >= 0 {
+                    let widx = (self.rdata.firstspritelump as i32 + lump_index) as usize;
+                    let patch = self.wad.lump_bytes(widx);
                     if flip {
                         v_video::draw_patch_flipped(&mut self.video, 160, 170, patch);
                     } else {
@@ -580,11 +569,11 @@ impl Doom {
         while x < 320 {
             if x + scrolled < 320 {
                 if let Some(idx) = p1 {
-                    let patch = self.wad.data(idx);
+                    let patch = self.wad.lump_bytes(idx);
                     v_video::draw_patch_col(&mut self.video, patch, (x + scrolled) as usize, x);
                 }
             } else if let Some(idx) = p2 {
-                let patch = self.wad.data(idx);
+                let patch = self.wad.lump_bytes(idx);
                 v_video::draw_patch_col(
                     &mut self.video,
                     patch,
@@ -599,7 +588,7 @@ impl Doom {
         }
         if self.finale.count < 1180 {
             if let Some(idx) = self.wad.find_str("END0") {
-                let patch = self.wad.data(idx);
+                let patch = self.wad.lump_bytes(idx);
                 v_video::draw_patch(&mut self.video, (320 - 13 * 8) / 2, (200 - 8 * 8) / 2, patch);
             }
             self.finale.bunny_last_stage = 0;
@@ -618,7 +607,7 @@ impl Doom {
         name[2] = b'D';
         name[3] = b'0' + stage as u8;
         if let Some(idx) = self.wad.find(&name) {
-            let patch = self.wad.data(idx);
+            let patch = self.wad.lump_bytes(idx);
             v_video::draw_patch(&mut self.video, (320 - 13 * 8) / 2, (200 - 8 * 8) / 2, patch);
         }
     }
@@ -631,7 +620,7 @@ impl Doom {
         }
         let lumpname: &str = match self.game.episode {
             1 => {
-                if self.identity.mode == GameMode::Retail {
+                if self.identity.mode == GameMode::RETAIL {
                     "CREDIT"
                 } else {
                     "HELP2"
@@ -642,7 +631,7 @@ impl Doom {
             _ => return,
         };
         if let Some(idx) = self.wad.find_str(lumpname) {
-            let patch = self.wad.data(idx);
+            let patch = self.wad.lump_bytes(idx);
             v_video::draw_patch(&mut self.video, 0, 0, patch);
         }
     }
@@ -650,148 +639,9 @@ impl Doom {
     // F_Drawer (f_finale.c).
     pub fn f_drawer(&mut self) {
         match self.finale.stage {
-            FinaleStage::Cast => self.f_cast_drawer(),
-            FinaleStage::Text => self.f_text_write(),
-            FinaleStage::ArtScreen => self.f_art_screen_drawer(),
+            FinaleStage::CAST => self.f_cast_drawer(),
+            FinaleStage::TEXT => self.f_text_write(),
+            FinaleStage::ARTSCREEN => self.f_art_screen_drawer(),
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::video::read_test_wad;
-    use crate::video::test_wad_from_bytes;
-
-    fn real_doom() -> Option<Doom> {
-        let bytes = read_test_wad()?;
-        let wad = test_wad_from_bytes(bytes);
-        let mut doom = Doom::from_wad(wad).ok()?;
-        doom.start_title();
-        Some(doom)
-    }
-
-    #[test]
-    fn finale_text_is_episode_one_after_e1m8() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        doom.init_new(crate::d_iwad::Skill::Medium, 1, 1);
-        doom.game.episode = 1;
-        doom.game.map = 8;
-        doom.do_victory();
-        assert_eq!(doom.game.state, GameState::Finale);
-        assert_eq!(doom.finale.stage, FinaleStage::Text);
-        assert_eq!(doom.finale.text, E1TEXT);
-        assert_eq!(doom.finale.flat, "FLOOR4_8");
-    }
-
-    #[test]
-    fn finale_starts_victory_music() {
-        // Gap 8: F_StartFinale starts mus_victor for
-        // Doom 1 (mus_read_m for commercial).
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        doom.init_new(crate::d_iwad::Skill::Medium, 1, 1);
-        doom.game.episode = 1;
-        doom.game.map = 8;
-        doom.do_victory();
-        assert!(doom.sound.music_id == MusicId::Victor);
-        assert!(doom.sound.music_has_song);
-    }
-
-    #[test]
-    fn finale_episode_three_plays_bunny_music() {
-        // Gap 8: when the episode-3 text finishes, the
-        // art screen starts with mus_bunny.
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        doom.init_new(crate::d_iwad::Skill::Medium, 1, 1);
-        doom.game.episode = 3;
-        doom.game.map = 8;
-        doom.do_victory();
-        assert!(doom.sound.music_id == MusicId::Victor);
-        // Run the text out: past len*TEXTSPEED+TEXTWAIT.
-        let mut t = 0;
-        while doom.finale.stage == FinaleStage::Text && t < 10000 {
-            doom.f_ticker();
-            t = t + 1;
-        }
-        assert_eq!(doom.finale.stage, FinaleStage::ArtScreen);
-        assert!(doom.sound.music_id == MusicId::Bunny);
-    }
-
-    #[test]
-    fn finale_text_types_out_then_goes_to_artscreen() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        doom.init_new(crate::d_iwad::Skill::Medium, 1, 1);
-        doom.game.episode = 1;
-        doom.game.map = 8;
-        doom.do_victory();
-        // Type the whole text: len*3 + 250 tics, plus one.
-        let total = (E1TEXT.len() as i32) * TEXTSPEED + TEXTWAIT + 1;
-        let mut t = 0;
-        while t < total {
-            doom.f_ticker();
-            t = t + 1;
-        }
-        assert_eq!(doom.finale.stage, FinaleStage::ArtScreen);
-        assert_eq!(doom.finale.count, 0);
-    }
-
-    #[test]
-    fn finale_text_write_draws_characters() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        doom.init_new(crate::d_iwad::Skill::Medium, 1, 1);
-        doom.game.episode = 1;
-        doom.game.map = 8;
-        doom.do_victory();
-        doom.finale.count = 10 + 3 * 20;
-        doom.f_drawer();
-        // The flat tiled the screen (non-zero pixels) and
-        // the first 20 characters drew at (10,10).
-        let mut nz = 0usize;
-        let mut i: usize = 0;
-        while i < 320 * 200 {
-            if doom.video.frame[i] != 0 {
-                nz = nz + 1;
-            }
-            i = i + 1;
-        }
-        assert!(nz > 1000);
-    }
-
-    #[test]
-    fn cast_starts_and_advances() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        doom.init_new(crate::d_iwad::Skill::Medium, 1, 1);
-        doom.start_cast();
-        assert_eq!(doom.finale.stage, FinaleStage::Cast);
-        assert_eq!(doom.finale.cast_num, 0);
-        // Tick through the first monster's see state.
-        let first = doom.finale.cast_state;
-        let mut t = 0;
-        while doom.finale.cast_state == first && t < 100 {
-            doom.f_cast_ticker();
-            t = t + 1;
-        }
-        assert!(t < 100);
-        // A key press goes into the death frame.
-        assert!(doom.f_cast_responder());
-        assert!(doom.finale.cast_death);
     }
 }

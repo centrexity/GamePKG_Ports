@@ -34,7 +34,7 @@ pub fn new_gpu() -> Gpu {
     let mut vram: Vec<u16> = Vec::new();
     let mut i: usize = 0;
     while i < VRAM_WIDTH * VRAM_HEIGHT {
-        vram.push(0);
+        vram.extend([0]);
         i = i + 1;
     }
     Gpu {
@@ -639,14 +639,14 @@ impl Gpu {
             let mut pix: Vec<u16> = Vec::new();
             let mut i: usize = 0;
             while i < count && 3 + i < words.len() {
-                pix.push((words[3 + i] & 0xffff) as u16);
-                pix.push(((words[3 + i] >> 16) & 0xffff) as u16);
+                pix.extend([(words[3 + i] & 0xffff) as u16]);
+                pix.extend([((words[3 + i] >> 16) & 0xffff) as u16]);
                 i = i + 1;
             }
             let mut flat: Vec<u16> = Vec::new();
             let mut j: usize = 0;
             while j < w * h && j < pix.len() {
-                flat.push(pix[j]);
+                flat.extend([pix[j]]);
                 j = j + 1;
             }
             self.load_image(x, y, w as i32, h as i32, &flat);

@@ -176,7 +176,7 @@ fn decompress_rgba16(rom: &[u8], offset: usize, expected: usize) -> Result<Vec<u
     let mut out = Vec::with_capacity(expected / 2);
     let mut i = 0usize;
     while i + 1 < bytes.len() {
-        out.push(u16::from_be_bytes([bytes[i], bytes[i + 1]]));
+        out.extend([u16::from_be_bytes([bytes[i], bytes[i + 1]])]);
         i += 2;
     }
     Ok(out)

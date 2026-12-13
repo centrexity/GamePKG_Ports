@@ -235,7 +235,7 @@ fn inflate_stored(reader: &mut BitReader, out: &mut Vec<u8>) -> Result<(), &'sta
     // header reads above, bitbuf holds whole buffered bytes.
     let mut remaining = len;
     while reader.bitcnt >= 8 && remaining > 0 {
-        out.push((reader.bitbuf & 0xFF) as u8);
+        out.extend([(reader.bitbuf & 0xFF) as u8]);
         reader.bitbuf >>= 8;
         reader.bitcnt -= 8;
         remaining -= 1;
@@ -348,7 +348,7 @@ fn inflate_block(
     loop {
         let symbol = lit.decode(reader)?;
         if symbol < 256 {
-            out.push(symbol as u8);
+            out.extend([symbol as u8]);
         } else if symbol == 256 {
             return Ok(());
         } else if symbol < 286 {
@@ -366,7 +366,7 @@ fn inflate_block(
             let mut copied = 0usize;
             while copied < length {
                 let byte = out[out.len() - distance];
-                out.push(byte);
+                out.extend([byte]);
                 copied += 1;
             }
         } else {

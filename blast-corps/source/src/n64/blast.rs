@@ -232,7 +232,7 @@ pub fn blast_decode_stream(data: &[u8], a3: u8) -> Result<(Vec<u8>, usize), &'st
     let mut window: Vec<u8> = Vec::new();
     let mut i = 0usize;
     while i < window_size {
-        window.push(0);
+        window.extend([0]);
         i += 1;
     }
     let mut out: Vec<u8> = Vec::new();
@@ -255,7 +255,7 @@ pub fn blast_decode_stream(data: &[u8], a3: u8) -> Result<(Vec<u8>, usize), &'st
                 Ok(value) => value as u8,
                 Err(_) => break,
             };
-            out.push(literal);
+            out.extend([literal]);
             window[t1] = literal;
             t1 = (t1 + 1) & mask;
         } else {
@@ -273,7 +273,7 @@ pub fn blast_decode_stream(data: &[u8], a3: u8) -> Result<(Vec<u8>, usize), &'st
             let mut k = 0usize;
             while k < length {
                 let byte = window[(offset + k) & mask];
-                out.push(byte);
+                out.extend([byte]);
                 window[t1] = byte;
                 t1 = (t1 + 1) & mask;
                 k += 1;
@@ -316,8 +316,8 @@ fn decode_blast1(data: &[u8]) -> Result<Vec<u8>, &'static str> {
         if t0 & 0x8000 == 0 {
             let hi = ((t0 & 0xFFC0) << 1) & 0xFFFF;
             let value = (t0 & 0x3F) | hi;
-            out.push((value >> 8) as u8);
-            out.push((value & 0xFF) as u8);
+            out.extend([(value >> 8) as u8]);
+            out.extend([(value & 0xFF) as u8]);
         } else {
             let count = (t0 & 0x1F) as usize;
             let offset = ((t0 & 0x7FFF) >> 5) as usize;
@@ -333,8 +333,8 @@ fn decode_blast1(data: &[u8]) -> Result<Vec<u8>, &'static str> {
                 let b0 = out[src];
                 let b1 = out[src + 1];
                 src += 2;
-                out.push(b0);
-                out.push(b1);
+                out.extend([b0]);
+                out.extend([b1]);
                 n += 1;
             }
         }
@@ -357,10 +357,10 @@ fn decode_blast2(data: &[u8]) -> Result<Vec<u8>, &'static str> {
                 | (((t0 & 0x0780) as u32) << 13)
                 | (((t0 & 0x78) as u32) << 9)
                 | (((t0 & 7) as u32) << 5);
-            out.push((value >> 24) as u8);
-            out.push((value >> 16) as u8);
-            out.push((value >> 8) as u8);
-            out.push((value & 0xFF) as u8);
+            out.extend([(value >> 24) as u8]);
+            out.extend([(value >> 16) as u8]);
+            out.extend([(value >> 8) as u8]);
+            out.extend([(value & 0xFF) as u8]);
         } else {
             let count = (t0 & 0x1F) as usize;
             let offset = ((t0 & 0x7FE0) >> 4) as usize;
@@ -378,10 +378,10 @@ fn decode_blast2(data: &[u8]) -> Result<Vec<u8>, &'static str> {
                 let b2 = out[src + 2];
                 let b3 = out[src + 3];
                 src += 4;
-                out.push(b0);
-                out.push(b1);
-                out.push(b2);
-                out.push(b3);
+                out.extend([b0]);
+                out.extend([b1]);
+                out.extend([b2]);
+                out.extend([b3]);
                 n += 1;
             }
         }
@@ -400,8 +400,8 @@ fn decode_blast3(data: &[u8]) -> Result<Vec<u8>, &'static str> {
         let t0 = read_u16_be(data, i);
         i += 2;
         if t0 & 0x8000 == 0 {
-            out.push((((t0 >> 8) << 1) & 0xFF) as u8);
-            out.push((((t0 & 0xFF) << 1) & 0xFF) as u8);
+            out.extend([(((t0 >> 8) << 1) & 0xFF) as u8]);
+            out.extend([(((t0 & 0xFF) << 1) & 0xFF) as u8]);
         } else {
             let count = (t0 & 0x1F) as usize;
             let offset = ((t0 & 0x7FFF) >> 5) as usize;
@@ -417,8 +417,8 @@ fn decode_blast3(data: &[u8]) -> Result<Vec<u8>, &'static str> {
                 let b0 = out[src];
                 let b1 = out[src + 1];
                 src += 2;
-                out.push(b0);
-                out.push(b1);
+                out.extend([b0]);
+                out.extend([b1]);
                 n += 1;
             }
         }
@@ -440,8 +440,8 @@ fn decode_blast6(data: &[u8]) -> Result<Vec<u8>, &'static str> {
         if t0 & 0x8000 == 0 {
             let a = (t0 >> 8) & 0xFF;
             let b = t0 & 0xFF;
-            out.push(((((a & 0x38) << 2) | ((a & 0x07) << 1)) & 0xFF) as u8);
-            out.push(((((b & 0x38) << 2) | ((b & 0x07) << 1)) & 0xFF) as u8);
+            out.extend([((((a & 0x38) << 2) | ((a & 0x07) << 1)) & 0xFF) as u8]);
+            out.extend([((((b & 0x38) << 2) | ((b & 0x07) << 1)) & 0xFF) as u8]);
         } else {
             let count = (t0 & 0x1F) as usize;
             let offset = ((t0 & 0x7FFF) >> 5) as usize;
@@ -457,8 +457,8 @@ fn decode_blast6(data: &[u8]) -> Result<Vec<u8>, &'static str> {
                 let b0 = out[src];
                 let b1 = out[src + 1];
                 src += 2;
-                out.push(b0);
-                out.push(b1);
+                out.extend([b0]);
+                out.extend([b1]);
                 n += 1;
             }
         }
@@ -484,12 +484,12 @@ fn decode_blast4(data: &[u8], lut: &[u8]) -> Result<Vec<u8>, &'static str> {
             let lo = t0 & 0xFF;
             let e0 = read_u16_be(lut, (hi & 0xFE) as usize);
             let v0 = (e0.wrapping_shl(1) | (hi & 1)) as u16;
-            out.push((v0 >> 8) as u8);
-            out.push((v0 & 0xFF) as u8);
+            out.extend([(v0 >> 8) as u8]);
+            out.extend([(v0 & 0xFF) as u8]);
             let e1 = read_u16_be(lut, (lo & 0xFE) as usize);
             let v1 = (e1.wrapping_shl(1) | (t0 & 1)) as u16;
-            out.push((v1 >> 8) as u8);
-            out.push((v1 & 0xFF) as u8);
+            out.extend([(v1 >> 8) as u8]);
+            out.extend([(v1 & 0xFF) as u8]);
         } else {
             let count = (t0 & 0x1F) as usize;
             let offset = ((t0 & 0x7FE0) >> 4) as usize;
@@ -507,10 +507,10 @@ fn decode_blast4(data: &[u8], lut: &[u8]) -> Result<Vec<u8>, &'static str> {
                 let b2 = out[src + 2];
                 let b3 = out[src + 3];
                 src += 4;
-                out.push(b0);
-                out.push(b1);
-                out.push(b2);
-                out.push(b3);
+                out.extend([b0]);
+                out.extend([b1]);
+                out.extend([b2]);
+                out.extend([b3]);
                 n += 1;
             }
         }
@@ -539,10 +539,10 @@ fn decode_blast5(data: &[u8], lut: &[u8]) -> Result<Vec<u8>, &'static str> {
                 | (((entry & 0x03E0) as u32) << 14)
                 | (((entry & 0x1F) as u32) << 11)
                 | low;
-            out.push((value >> 24) as u8);
-            out.push((value >> 16) as u8);
-            out.push((value >> 8) as u8);
-            out.push((value & 0xFF) as u8);
+            out.extend([(value >> 24) as u8]);
+            out.extend([(value >> 16) as u8]);
+            out.extend([(value >> 8) as u8]);
+            out.extend([(value & 0xFF) as u8]);
         } else {
             let count = (t0 & 0x1F) as usize;
             let offset = ((t0 & 0x7FE0) >> 4) as usize;
@@ -560,10 +560,10 @@ fn decode_blast5(data: &[u8], lut: &[u8]) -> Result<Vec<u8>, &'static str> {
                 let b2 = out[src + 2];
                 let b3 = out[src + 3];
                 src += 4;
-                out.push(b0);
-                out.push(b1);
-                out.push(b2);
-                out.push(b3);
+                out.extend([b0]);
+                out.extend([b1]);
+                out.extend([b2]);
+                out.extend([b3]);
                 n += 1;
             }
         }

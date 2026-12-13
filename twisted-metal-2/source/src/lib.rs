@@ -606,7 +606,7 @@ fn host_rom_bytes(index: u32, offset: u64, len: usize) -> Vec<u8> {
         let got = got as usize;
         let mut i: usize = 0;
         while i < got {
-            out.push(chunk[i]);
+            out.extend([chunk[i]]);
             i = i + 1;
         }
         off = off + (got as u64);
@@ -638,10 +638,10 @@ fn host_dir_entries(index: u32, extent: u32, size: u32) -> Vec<(Vec<u8>, tm2::cd
             let mut v: Vec<u8> = Vec::new();
             let mut i: usize = 0;
             while i < e.name_len && i < 32 {
-                v.push(name[i]);
+                v.extend([name[i]]);
                 i = i + 1;
             }
-            out.push((v, e));
+            out.extend([(v, e)]);
         }
         off = off + len;
     }
@@ -679,17 +679,17 @@ fn iso_file_name(stem: &str, ext: &str) -> Vec<u8> {
     let mut out: Vec<u8> = Vec::new();
     let mut i: usize = 0;
     while i < stem.len() {
-        out.push(stem.as_bytes()[i]);
+        out.extend([stem.as_bytes()[i]]);
         i = i + 1;
     }
-    out.push(b'.');
+    out.extend([b'.']);
     let mut j: usize = 0;
     while j < ext.len() {
-        out.push(ext.as_bytes()[j]);
+        out.extend([ext.as_bytes()[j]]);
         j = j + 1;
     }
-    out.push(b';');
-    out.push(b'1');
+    out.extend([b';']);
+    out.extend([b'1']);
     out
 }
 
@@ -794,16 +794,16 @@ pub fn bundle_from_host(arena: usize, car: usize) -> Option<ArenaBundle> {
     let mut second: Vec<u8> = Vec::new();
     let mut i: usize = 0;
     while i < arena_stem.len() {
-        second.push(arena_stem.as_bytes()[i]);
+        second.extend([arena_stem.as_bytes()[i]]);
         i = i + 1;
     }
-    second.push(b'2');
-    second.push(b'.');
-    second.push(b'T');
-    second.push(b'M');
-    second.push(b'S');
-    second.push(b';');
-    second.push(b'1');
+    second.extend([b'2']);
+    second.extend([b'.']);
+    second.extend([b'T']);
+    second.extend([b'M']);
+    second.extend([b'S']);
+    second.extend([b';']);
+    second.extend([b'1']);
     if let Some(e) = host_find_file(&tmss, &second) {
         let t = host_file_bytes(0, e);
         let _ = textures.add_tms(&t);
@@ -1377,13 +1377,13 @@ impl GameLoop {
     let mut i: usize = 0;
     let total = (internal[0] * internal[1]) as usize;
     while i < total {
-        framebuffer.push(0);
+        framebuffer.extend([0]);
         i = i + 1;
     }
     let mut present_rgba: Vec<u8> = Vec::new();
     let mut j: usize = 0;
     while j < render::PRESENT_RGBA_LEN {
-        present_rgba.push(0);
+        present_rgba.extend([0]);
         j = j + 1;
     }
     let frame: u64 = 0;

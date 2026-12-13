@@ -1,6 +1,6 @@
 // Names share their immutable prefix. Tail edits retain only changed suffixes.
 pub enum Name {
-    Compact(std::sync::Arc<str>),
+    Compact(std::sync::Arc<String>),
     Large(std::sync::Arc<String>, usize),
     Edited(std::sync::Arc<NameEdit>),
 }
@@ -35,14 +35,14 @@ impl NameEdit {
         {
             self.end += character.len_utf8();
         } else {
-            self.suffix.push(character);
+            self.suffix.extend([character]);
         }
     }
 }
 impl Name {
     pub fn from_string(value: String) -> Self {
         if value.len() <= 64 {
-            Self::Compact(std::sync::Arc::from(value))
+            Self::Compact(std::sync::Arc::new(value))
         } else {
             let end = value.len();
             Self::Large(std::sync::Arc::new(value), end)
@@ -50,7 +50,7 @@ impl Name {
     }
     pub fn name_segments(&self) -> [&str; 2] {
         match self {
-            Self::Compact(value) => [value.as_ref(), ""],
+            Self::Compact(value) => [value.as_str(), ""],
             Self::Large(value, end) => [value.get(..*end).unwrap_or(""), ""],
             Self::Edited(value) => [
                 value.base.get(..value.end).unwrap_or(""),
@@ -94,7 +94,7 @@ impl Name {
     }
     pub fn into_string(self) -> String {
         match self {
-            Self::Compact(value) => String::from(value.as_ref()),
+            Self::Compact(value) => String::from(value.as_str()),
             Self::Large(value, end) => match std::sync::Arc::try_unwrap(value) {
                 Ok(owned) if end == owned.len() => owned,
                 Ok(owned) => String::from(owned.get(..end).unwrap_or("")),
@@ -119,7 +119,7 @@ impl Name {
     pub fn pop(&mut self) {
         match self {
             Self::Compact(value) => {
-                let mut owned = String::from(value.as_ref());
+                let mut owned = String::from(value.as_str());
                 owned.pop();
                 *self = Self::from_string(owned);
             }
@@ -142,8 +142,8 @@ impl Name {
     pub fn push(&mut self, character: char) {
         match self {
             Self::Compact(value) => {
-                let mut owned = String::from(value.as_ref());
-                owned.push(character);
+                let mut owned = String::from(value.as_str());
+                owned.extend([character]);
                 *self = Self::from_string(owned);
             }
             Self::Large(value, end) => {
@@ -153,11 +153,11 @@ impl Name {
                     if *end != owned.len() {
                         *owned = String::from(owned.get(..*end).unwrap_or(""));
                     }
-                    owned.push(character);
+                    owned.extend([character]);
                     *end = owned.len();
                 } else {
                     let mut suffix = String::new();
-                    suffix.push(character);
+                    suffix.extend([character]);
                     *self = Self::Edited(std::sync::Arc::new(NameEdit {
                         base: value.clone(),
                         end: *end,
@@ -263,13 +263,13 @@ impl Pattern {
         for row in 0..10 {
             for col in 0..20 {
                 let cell = self.pattern_get_cell(row * 20 + col);
-                content.push(if cell <= 8 {
+                content.extend([if cell <= 8 {
                     char::from(cell + 48)
                 } else {
                     '*'
-                });
+                }]);
             }
-            content.push('\n');
+            content.extend(['\n']);
         }
         content
     }
@@ -425,7 +425,7 @@ impl Editor {
         for (index, pattern) in self.patterns.iter_mut().enumerate() {
             if pattern.name.equals(&self.name) {
                 if let Some(undo) = self.backup.as_mut() {
-                    undo.push((index, Some(pattern.pattern_unpack())));
+                    undo.extend([(index, Some(pattern.pattern_unpack()))]);
                 }
                 pattern.pattern_pack(self.cells);
                 self.save_requested = true;
@@ -439,9 +439,13 @@ impl Editor {
         let Some(pattern) = Pattern::pattern_from_cells(self.name.clone(), self.cells) else {
             return false;
         };
-        self.patterns.insert(index, pattern);
+        self.patterns.extend([pattern]);
+        let patterns_len = self.patterns.len();
+        if index < patterns_len {
+            self.patterns[index..patterns_len].rotate_right(1);
+        }
         if let Some(undo) = self.backup.as_mut() {
-            undo.push((index, None));
+            undo.extend([(index, None)]);
         }
         self.save_requested = true;
         true
@@ -482,7 +486,11 @@ impl Editor {
                 high = middle;
             }
         }
-        patterns.insert(low, entry);
+        patterns.extend([entry]);
+        let patterns_len = patterns.len();
+        if low < patterns_len {
+            patterns[low..patterns_len].rotate_right(1);
+        }
         true
     }
     pub fn editor_load(&mut self) {

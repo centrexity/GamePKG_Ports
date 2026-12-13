@@ -30,14 +30,21 @@ for manifest_path in ROOT.glob('*/manifest.toml'):
     recipes[recipe['id']]=manifest_path.parent.name
 catalog_ids=[game['id'] for game in catalog['games']]
 assert len(catalog_ids)==len(set(catalog_ids))
-assert set(catalog_ids)==set(recipes), (set(catalog_ids)^set(recipes))
-halo_entry=next(g for g in catalog['games'] if g['id']=='com.gamepkg.halo')
-assert halo_entry['version']=='0.1.0' and halo_entry['requires_rom'] is False
-assert 'i686' in halo_entry['description'] and 'No Halo assets' in halo_entry['description'] and 'no OpenCE source' in halo_entry['description']
-assert halo_entry['download_url'].endswith('/v0.1.6/halo.gamepkg')
+assert set(catalog_ids)<=set(recipes), (set(catalog_ids)-set(recipes))
+# Recipes that have not yet moved to GamePKG native services stay in the
+# repository but are deliberately absent from the stable release catalog.
+preview=set(recipes)-set(catalog_ids)
+for game_id in preview:
+ m=tomllib.loads((ROOT/recipes[game_id]/'manifest.toml').read_text())
+ assert not m.get('native_services'), f'{game_id} is migrated and must be in the release catalog'
+assert 'com.gamepkg.halo' in preview, 'Halo must wait for native-services migration'
+halo_recipe=tomllib.loads((halo/'manifest.toml').read_text())
+assert halo_recipe['version']=='0.1.0' and not halo_recipe.get('requires_rom')
+assert '32-bit' in halo_recipe['description'] and 'No Halo assets' in halo_recipe['description'] and 'no OpenCE source' in halo_recipe['description']
 for game in catalog['games']:
  name=recipes[game['id']];source=ROOT/name;m=tomllib.loads((source/'manifest.toml').read_text())
  assert game['version']==m['version'] and game['id']==m['id']
+ assert m.get('native_services') is True and not m.get('builtin_engine'), f'{game["id"]} is not on native services'
  # Catalog previews may explain host/data requirements beyond signed descriptions.
  assert m.get('description')
  assert isinstance(game.get('description'),str) and 0<len(game['description'])<=2048 and not any(ord(c)<32 for c in game['description'])

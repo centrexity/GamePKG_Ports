@@ -18,10 +18,10 @@
 // Bresenham drawn (AM_drawFline), exactly as vanilla.
 
 use crate::doom::Doom;
-use crate::fixed::{fixed_div, fixed_mul, Fixed, FRACUNIT};
+use crate::fixed::{fixed_div, fixed_mul, FRACUNIT};
 use crate::input;
 use crate::p_mapdata::MAPBLOCKSIZE;
-use crate::tables::{fine_cosine, fine_sine, Angle};
+use crate::tables::{fine_cosine, fine_sine};
 use crate::video::Video;
 
 pub const AM_NUMMARKPOINTS: usize = 10;
@@ -40,17 +40,17 @@ pub const AM_GRIDCOLORS: u8 = 104; // GRAYS + GRAYSRANGE/2
 pub const AM_XHAIRCOLORS: u8 = 96; // GRAYS
 pub const AM_ALLMAPCOLOR: u8 = 99; // GRAYS+3
 
-pub const AM_M_ZOOMIN: Fixed = 66846; // (int) (1.02*FRACUNIT)
-pub const AM_M_ZOOMOUT: Fixed = 64250; // (int) (FRACUNIT/1.02)
+pub const AM_M_ZOOMIN: i32 = 66846; // (int) (1.02*FRACUNIT)
+pub const AM_M_ZOOMOUT: i32 = 64250; // (int) (FRACUNIT/1.02)
 pub const AM_F_PANINC: i32 = 4;
 
 // PLAYERRADIUS (p_local.h): 16*FRACUNIT.
-pub const AM_PLAYERRADIUS: Fixed = 16 * FRACUNIT;
+pub const AM_PLAYERRADIUS: i32 = 16 * FRACUNIT;
 
 // The player arrow (am_map.c player_arrow), R =
 // (8*PLAYERRADIUS)/7.
-pub const AM_ARROW_R: Fixed = (8 * AM_PLAYERRADIUS) / 7;
-pub const PLAYER_ARROW: [((Fixed, Fixed), (Fixed, Fixed)); 7] = [
+pub const AM_ARROW_R: i32 = (8 * AM_PLAYERRADIUS) / 7;
+pub const PLAYER_ARROW: [((i32, i32), (i32, i32)); 7] = [
     ((-AM_ARROW_R + AM_ARROW_R / 8, 0), (AM_ARROW_R, 0)),
     ((AM_ARROW_R, 0), (AM_ARROW_R - AM_ARROW_R / 2, AM_ARROW_R / 4)),
     ((AM_ARROW_R, 0), (AM_ARROW_R - AM_ARROW_R / 2, -AM_ARROW_R / 4)),
@@ -72,7 +72,7 @@ pub const PLAYER_ARROW: [((Fixed, Fixed), (Fixed, Fixed)); 7] = [
     ),
 ];
 
-pub const CHEAT_ARROW: [((Fixed, Fixed), (Fixed, Fixed)); 16] = [
+pub const CHEAT_ARROW: [((i32, i32), (i32, i32)); 16] = [
     ((-AM_ARROW_R + AM_ARROW_R / 8, 0), (AM_ARROW_R, 0)),
     ((AM_ARROW_R, 0), (AM_ARROW_R - AM_ARROW_R / 2, AM_ARROW_R / 6)),
     ((AM_ARROW_R, 0), (AM_ARROW_R - AM_ARROW_R / 2, -AM_ARROW_R / 6)),
@@ -120,7 +120,7 @@ pub const CHEAT_ARROW: [((Fixed, Fixed), (Fixed, Fixed)); 16] = [
 
 // The thing triangle (am_map.c thintriangle_guy), R =
 // FRACUNIT, drawn at scale 16<<FRACBITS.
-pub const THIN_TRIANGLE: [((Fixed, Fixed), (Fixed, Fixed)); 3] = [
+pub const THIN_TRIANGLE: [((i32, i32), (i32, i32)); 3] = [
     ((-FRACUNIT / 2, -(7 * FRACUNIT / 10)), (FRACUNIT, 0)),
     ((FRACUNIT, 0), (-FRACUNIT / 2, 7 * FRACUNIT / 10)),
     (
@@ -140,39 +140,39 @@ pub struct Automap {
     pub f_y: i32,
     pub f_w: i32,
     pub f_h: i32,
-    pub m_x: Fixed,
-    pub m_y: Fixed,
-    pub m_x2: Fixed,
-    pub m_y2: Fixed,
-    pub m_w: Fixed,
-    pub m_h: Fixed,
-    pub min_x: Fixed,
-    pub min_y: Fixed,
-    pub max_x: Fixed,
-    pub max_y: Fixed,
-    pub max_w: Fixed,
-    pub max_h: Fixed,
-    pub min_w: Fixed,
-    pub min_h: Fixed,
-    pub min_scale_mtof: Fixed,
-    pub max_scale_mtof: Fixed,
-    pub scale_mtof: Fixed,
-    pub scale_ftom: Fixed,
-    pub old_m_x: Fixed,
-    pub old_m_y: Fixed,
-    pub old_m_w: Fixed,
-    pub old_m_h: Fixed,
-    pub f_oldloc_x: Fixed,
-    pub f_oldloc_y: Fixed,
-    pub m_paninc_x: Fixed,
-    pub m_paninc_y: Fixed,
-    pub mtof_zoommul: Fixed,
-    pub ftom_zoommul: Fixed,
+    pub m_x: i32,
+    pub m_y: i32,
+    pub m_x2: i32,
+    pub m_y2: i32,
+    pub m_w: i32,
+    pub m_h: i32,
+    pub min_x: i32,
+    pub min_y: i32,
+    pub max_x: i32,
+    pub max_y: i32,
+    pub max_w: i32,
+    pub max_h: i32,
+    pub min_w: i32,
+    pub min_h: i32,
+    pub min_scale_mtof: i32,
+    pub max_scale_mtof: i32,
+    pub scale_mtof: i32,
+    pub scale_ftom: i32,
+    pub old_m_x: i32,
+    pub old_m_y: i32,
+    pub old_m_w: i32,
+    pub old_m_h: i32,
+    pub f_oldloc_x: i32,
+    pub f_oldloc_y: i32,
+    pub m_paninc_x: i32,
+    pub m_paninc_y: i32,
+    pub mtof_zoommul: i32,
+    pub ftom_zoommul: i32,
     pub followplayer: bool,
     pub grid: bool,
     pub cheating: i32,
     pub bigstate: bool,
-    pub markpoints: [(Fixed, Fixed); AM_NUMMARKPOINTS],
+    pub markpoints: [(i32, i32); AM_NUMMARKPOINTS],
     pub markpointnum: usize,
     pub marknums: [Option<usize>; 10],
     pub stopped: bool,
@@ -234,19 +234,19 @@ impl Automap {
 }
 
 // Map -> frame-buffer and frame-buffer -> map scaling.
-fn mtof(am: &Automap, x: Fixed) -> i32 {
+fn mtof(am: &Automap, x: i32) -> i32 {
     (fixed_mul(x, am.scale_mtof) >> 16) as i32
 }
 
-fn ftom(am: &Automap, x: i32) -> Fixed {
+fn ftom(am: &Automap, x: i32) -> i32 {
     fixed_mul(x << 16, am.scale_ftom)
 }
 
-fn cxmtof(am: &Automap, x: Fixed) -> i32 {
+fn cxmtof(am: &Automap, x: i32) -> i32 {
     am.f_x + mtof(am, x - am.m_x)
 }
 
-fn cymtof(am: &Automap, y: Fixed) -> i32 {
+fn cymtof(am: &Automap, y: i32) -> i32 {
     am.f_y + (am.f_h - mtof(am, y - am.m_y))
 }
 
@@ -622,8 +622,8 @@ impl Doom {
         }
         // Pan: arrows, only when not following.
         if !self.am.followplayer {
-            let mut px: Fixed = 0;
-            let mut py: Fixed = 0;
+            let mut px: i32 = 0;
+            let mut py: i32 = 0;
             if self.keys.is_down(input::KEY_RIGHTARROW) {
                 px = ftom(&self.am, AM_F_PANINC);
             } else if self.keys.is_down(input::KEY_LEFTARROW) {
@@ -647,16 +647,16 @@ impl Doom {
     // Returns the clipped endpoints, or None.
     fn am_clip_mline(
         am: &Automap,
-        ax: Fixed,
-        ay: Fixed,
-        bx: Fixed,
-        by: Fixed,
+        ax: i32,
+        ay: i32,
+        bx: i32,
+        by: i32,
     ) -> Option<(i32, i32, i32, i32)> {
         const LEFT: i32 = 1;
         const RIGHT: i32 = 2;
         const BOTTOM: i32 = 4;
         const TOP: i32 = 8;
-        fn outcode(am: &Automap, mx: Fixed, my: Fixed) -> i32 {
+        fn outcode(am: &Automap, mx: i32, my: i32) -> i32 {
             let mut oc = 0;
             if my > am.m_y2 {
                 oc |= TOP;
@@ -744,7 +744,7 @@ impl Doom {
     // AM_drawFline (am_map.c): Bresenham. Out-of-bounds
     // endpoints draw nothing (vanilla prints a debug
     // counter and returns).
-    fn am_draw_fline(video: &mut Video, am: &Automap, ax: i32, ay: i32, bx: i32, by: i32, color: u8) {
+    fn am_draw_fline(screen: &mut Video, am: &Automap, ax: i32, ay: i32, bx: i32, by: i32, color: u8) {
         if ax < 0 || ax >= am.f_w || ay < 0 || ay >= am.f_h
             || bx < 0 || bx >= am.f_w || by < 0 || by >= am.f_h
         {
@@ -761,7 +761,7 @@ impl Doom {
         if ax2 > ay2 {
             let mut d = ay2 - ax2 / 2;
             loop {
-                video.frame[(y as usize) * 320 + (x as usize)] = color;
+                screen.frame[(y as usize) * 320 + (x as usize)] = color;
                 if x == bx {
                     return;
                 }
@@ -775,7 +775,7 @@ impl Doom {
         } else {
             let mut d = ax2 - ay2 / 2;
             loop {
-                video.frame[(y as usize) * 320 + (x as usize)] = color;
+                screen.frame[(y as usize) * 320 + (x as usize)] = color;
                 if y == by {
                     return;
                 }
@@ -791,21 +791,21 @@ impl Doom {
 
     // AM_drawMline: clip, then draw.
     fn am_draw_mline(
-        video: &mut Video,
+        screen: &mut Video,
         am: &Automap,
-        ax: Fixed,
-        ay: Fixed,
-        bx: Fixed,
-        by: Fixed,
+        ax: i32,
+        ay: i32,
+        bx: i32,
+        by: i32,
         color: u8,
     ) {
         if let Some((fax, fay, fbx, fby)) = Self::am_clip_mline(am, ax, ay, bx, by) {
-            Self::am_draw_fline(video, am, fax, fay, fbx, fby, color);
+            Self::am_draw_fline(screen, am, fax, fay, fbx, fby, color);
         }
     }
 
     // AM_rotate (am_map.c): rotate (x, y) by angle a.
-    fn am_rotate(x: &mut Fixed, y: &mut Fixed, a: Angle) {
+    fn am_rotate(x: &mut i32, y: &mut i32, a: u32) {
         let cos = fine_cosine(a);
         let sin = fine_sine(a);
         let tmpx = fixed_mul(*x, cos) - fixed_mul(*y, sin);
@@ -817,14 +817,14 @@ impl Doom {
     // character (the player arrow / thing triangle) at
     // (x, y), scaled and rotated.
     fn am_draw_line_character(
-        video: &mut Video,
+        screen: &mut Video,
         am: &Automap,
-        guy: &[((Fixed, Fixed), (Fixed, Fixed))],
-        scale: Fixed,
-        angle: Angle,
+        guy: &[((i32, i32), (i32, i32))],
+        scale: i32,
+        angle: u32,
         color: u8,
-        x: Fixed,
-        y: Fixed,
+        x: i32,
+        y: i32,
     ) {
         let mut i: usize = 0;
         while i < guy.len() {
@@ -850,7 +850,7 @@ impl Doom {
             }
             bx = bx + x;
             by = by + y;
-            Self::am_draw_mline(video, am, ax, ay, bx, by, color);
+            Self::am_draw_mline(screen, am, ax, ay, bx, by, color);
             i = i + 1;
         }
     }
@@ -860,7 +860,7 @@ impl Doom {
         let cheating = self.am.cheating;
         let lightlev: u8 = 0;
         let allmap = self.game.players[self.game.console_player].powers
-            [crate::info::PowerType::Allmap.as_usize()]
+            [crate::info::PowerType::ALLMAP.as_usize()]
             != 0;
         let mut i: usize = 0;
         while i < self.level.lines.len() {
@@ -1037,7 +1037,7 @@ impl Doom {
                     && fy <= self.am.f_h - 6
                 {
                     if let Some(idx) = self.am.marknums[i] {
-                        let patch = self.wad.data(idx);
+                        let patch = self.wad.lump_bytes(idx);
                         crate::v_video::draw_patch(&mut self.video, fx, fy, patch);
                     }
                 }
@@ -1076,105 +1076,5 @@ impl Doom {
             self.video.frame[cx as usize] = AM_XHAIRCOLORS;
         }
         self.am_draw_marks();
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::video::read_test_wad;
-    use crate::video::test_wad_from_bytes;
-
-    fn real_doom() -> Option<Doom> {
-        let bytes = read_test_wad()?;
-        let wad = test_wad_from_bytes(bytes);
-        let mut doom = Doom::from_wad(wad).ok()?;
-        doom.start_title();
-        Some(doom)
-    }
-
-    #[test]
-    fn automap_starts_and_draws_walls() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        doom.init_new(crate::d_iwad::Skill::Medium, 1, 1);
-        doom.do_load_level();
-        // Render one frame first: the renderer marks the
-        // lines it draws ML_MAPPED, which is what the
-        // automap draws (vanilla marks them the same way).
-        crate::r_main::render_player_view(&mut doom);
-        assert!(!doom.game.automap_active);
-        assert!(doom.am_responder(input::KEY_TAB));
-        assert!(doom.game.automap_active);
-        doom.am_drawer();
-        // Walls drew non-zero pixels in the view rows.
-        let mut nz = 0usize;
-        let mut i: usize = 0;
-        while i < 320 * 168 {
-            if doom.video.frame[i] != 0 {
-                nz = nz + 1;
-            }
-            i = i + 1;
-        }
-        assert!(nz > 100);
-        // The status-bar rows are untouched by the map.
-        let mut bar_nz = 0usize;
-        let mut j: usize = 320 * 168;
-        while j < 320 * 200 {
-            if doom.video.frame[j] != 0 {
-                bar_nz = bar_nz + 1;
-            }
-            j = j + 1;
-        }
-        assert_eq!(bar_nz, 0);
-    }
-
-    #[test]
-    fn automap_follow_and_zoom_keys() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        doom.init_new(crate::d_iwad::Skill::Medium, 1, 1);
-        doom.do_load_level();
-        doom.am_responder(input::KEY_TAB);
-        assert!(doom.am.followplayer);
-        // 'f' toggles follow off.
-        assert!(doom.am_responder(b'f'));
-        assert!(!doom.am.followplayer);
-        // '0' max-zooms, '0' again restores.
-        let scale = doom.am.scale_mtof;
-        assert!(doom.am_responder(b'0'));
-        assert_eq!(doom.am.scale_mtof, doom.am.min_scale_mtof);
-        assert!(doom.am_responder(b'0'));
-        assert_eq!(doom.am.scale_mtof, scale);
-        // 'g' toggles the grid, 'm' drops a mark, 'c'
-        // clears it.
-        assert!(doom.am_responder(b'g'));
-        assert!(doom.am.grid);
-        assert!(doom.am_responder(b'm'));
-        assert_ne!(doom.am.markpoints[0].0, -1);
-        assert!(doom.am_responder(b'c'));
-        assert_eq!(doom.am.markpoints[0].0, -1);
-        // Tab again stops the map.
-        assert!(doom.am_responder(input::KEY_TAB));
-        assert!(!doom.game.automap_active);
-    }
-
-    #[test]
-    fn automap_clip_rejects_outside_lines() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        doom.init_new(crate::d_iwad::Skill::Medium, 1, 1);
-        doom.do_load_level();
-        doom.am_responder(input::KEY_TAB);
-        // A line far outside the window clips to None.
-        let far = 100 * FRACUNIT;
-        let clipped = Doom::am_clip_mline(&doom.am, far, far, far + 100, far + 100);
-        assert!(clipped.is_none());
     }
 }

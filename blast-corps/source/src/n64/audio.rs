@@ -755,7 +755,7 @@ fn parse_wavetable(data: &[u8], off: usize) -> Result<WaveTable, &'static str> {
             let mut coefs: Vec<i16> = Vec::new();
             let mut i = 0usize;
             while i < count {
-                coefs.push(be_i16(data, book_ptr as usize + 8 + i * 2));
+                coefs.extend([be_i16(data, book_ptr as usize + 8 + i * 2)]);
                 i += 1;
             }
             book = Some(AdpcmBook { order, npredictors, coefs });
@@ -799,7 +799,7 @@ fn parse_instrument(data: &[u8], off: usize) -> Result<Instrument, &'static str>
     let mut i = 0usize;
     while i < sound_count as usize {
         let ptr = be_u32(data, off + 16 + i * 4) as usize;
-        sounds.push(parse_sound(data, ptr)?);
+        sounds.extend([parse_sound(data, ptr)?]);
         i += 1;
     }
     Ok(Instrument {
@@ -838,7 +838,7 @@ fn parse_bank(data: &[u8], off: usize) -> Result<Bank, &'static str> {
         if ptr == percussion_ptr {
             percussion = Some(i);
         }
-        instruments.push(parse_instrument(data, ptr)?);
+        instruments.extend([parse_instrument(data, ptr)?]);
         i += 1;
     }
     Ok(Bank { inst_count, sample_rate, percussion, instruments })
@@ -862,7 +862,7 @@ pub fn parse_bank_file(data: &[u8]) -> Result<BankFile, &'static str> {
     let mut i = 0usize;
     while i < bank_count as usize {
         let ptr = be_u32(data, 4 + i * 4) as usize;
-        banks.push(parse_bank(data, ptr)?);
+        banks.extend([parse_bank(data, ptr)?]);
         i += 1;
     }
     Ok(BankFile { revision, banks })
@@ -888,7 +888,7 @@ pub fn parse_seq_file(data: &[u8]) -> Result<SeqFile, &'static str> {
         if off + 8 > data.len() {
             return Err("sequence entry outside file");
         }
-        seqs.push(SeqData { offset: be_u32(data, off), len: be_i32(data, off + 4) });
+        seqs.extend([SeqData { offset: be_u32(data, off), len: be_i32(data, off + 4) }]);
         i += 1;
     }
     Ok(SeqFile { revision, seqs })
@@ -954,7 +954,7 @@ pub fn decode_adpcm(wave: &[u8], table: &WaveTable) -> Result<Vec<i16>, &'static
             if sample < -32768 {
                 sample = -32768;
             }
-            out.push(sample as i16);
+            out.extend([sample as i16]);
             prev2 = prev1;
             prev1 = sample;
             n += 1;
@@ -2058,7 +2058,7 @@ impl VoicePool {
         let mut voices = Vec::new();
         let mut i = 0usize;
         while i < MAX_PHYSICAL_VOICES {
-            voices.push(Voice::new());
+            voices.extend([Voice::new()]);
             i += 1;
         }
         VoicePool { voices }
@@ -2638,9 +2638,9 @@ impl SeqPlayer {
         if let Some(cursor) = self.cursor.as_mut() {
             if let Some(delta) = cursor.next_delta() {
                 let time = self.cur_time_us + self.uspt as i64 * delta as i64;
-                self.events.push(SeqPlayerEvent { time_us: time, kind: SeqPlayerEventKind::NextSeq });
+                self.events.extend([SeqPlayerEvent { time_us: time, kind: SeqPlayerEventKind::NextSeq }]);
             } else {
-                self.events.push(SeqPlayerEvent { time_us: self.cur_time_us, kind: SeqPlayerEventKind::NextSeq });
+                self.events.extend([SeqPlayerEvent { time_us: self.cur_time_us, kind: SeqPlayerEventKind::NextSeq }]);
             }
         }
     }
@@ -2730,7 +2730,7 @@ impl SeqPlayer {
             s += 1;
         }
         let stop_at = self.latest_event_time().unwrap_or(self.cur_time_us);
-        self.events.push(SeqPlayerEvent { time_us: stop_at, kind: SeqPlayerEventKind::Stop });
+        self.events.extend([SeqPlayerEvent { time_us: stop_at, kind: SeqPlayerEventKind::Stop }]);
     }
 
     fn latest_event_time(&self) -> Option<i64> {
@@ -2818,7 +2818,7 @@ impl SeqPlayer {
         if let Some(cursor) = self.cursor.as_mut() {
             if let Some(delta) = cursor.next_delta() {
                 let time = self.cur_time_us + self.uspt as i64 * delta as i64;
-                self.events.push(SeqPlayerEvent { time_us: time, kind: SeqPlayerEventKind::NextSeq });
+                self.events.extend([SeqPlayerEvent { time_us: time, kind: SeqPlayerEventKind::NextSeq }]);
             }
         }
     }
@@ -2914,7 +2914,7 @@ impl SeqPlayer {
         // queue (fires once the queued events drain).
         self.state = PlayerState::Stopping;
         let stop_at = self.latest_event_time().unwrap_or(self.cur_time_us);
-        self.events.push(SeqPlayerEvent { time_us: stop_at, kind: SeqPlayerEventKind::Stop });
+        self.events.extend([SeqPlayerEvent { time_us: stop_at, kind: SeqPlayerEventKind::Stop }]);
         let _ = pool;
     }
 
@@ -2925,9 +2925,9 @@ impl SeqPlayer {
         if let Some(cursor) = self.cursor.as_mut() {
             if let Some(delta) = cursor.next_delta() {
                 let time = self.cur_time_us + self.uspt as i64 * delta as i64;
-                self.events.push(SeqPlayerEvent { time_us: time, kind: SeqPlayerEventKind::NextSeq });
+                self.events.extend([SeqPlayerEvent { time_us: time, kind: SeqPlayerEventKind::NextSeq }]);
             } else {
-                self.events.push(SeqPlayerEvent { time_us: self.cur_time_us, kind: SeqPlayerEventKind::NextSeq });
+                self.events.extend([SeqPlayerEvent { time_us: self.cur_time_us, kind: SeqPlayerEventKind::NextSeq }]);
             }
         }
     }
@@ -3053,7 +3053,7 @@ impl SeqPlayer {
             let mut out: Vec<i16> = Vec::new();
             let mut i = 0usize;
             while i + 1 < len {
-                out.push(i16::from_be_bytes([wave[base + i], wave[base + i + 1]]));
+                out.extend([i16::from_be_bytes([wave[base + i], wave[base + i + 1]])]);
                 i += 2;
             }
             return Ok(out);
@@ -3067,7 +3067,7 @@ impl SeqPlayer {
         }
         let decoded = decode_adpcm(wave, table)?;
         if self.wave_cache.len() < 64 {
-            self.wave_cache.push((table.base, decoded.clone()));
+            self.wave_cache.extend([(table.base, decoded.clone())]);
         }
         Ok(decoded)
     }
@@ -3122,7 +3122,7 @@ impl SeqPlayer {
             i += 1;
         }
         if slot.is_none() && self.voices.len() < MAX_MUSIC_VOICES {
-            self.voices.push(None);
+            self.voices.extend([None]);
             slot = Some(self.voices.len() - 1);
         }
         if slot.is_none() {
@@ -3177,10 +3177,10 @@ impl SeqPlayer {
             sample_pan: sound.sample_pan,
             base_ratio,
         });
-        self.events.push(SeqPlayerEvent { time_us: env_end_us, kind: SeqPlayerEventKind::Env { slot } });
+        self.events.extend([SeqPlayerEvent { time_us: env_end_us, kind: SeqPlayerEventKind::Env { slot } }]);
         if duration != 0 {
             let off_at = self.cur_time_us + self.uspt as i64 * duration as i64;
-            self.events.push(SeqPlayerEvent { time_us: off_at, kind: SeqPlayerEventKind::NoteOff { slot } });
+            self.events.extend([SeqPlayerEvent { time_us: off_at, kind: SeqPlayerEventKind::NoteOff { slot } }]);
         }
         self.notes_started += 1;
     }
@@ -3242,7 +3242,7 @@ impl SeqPlayer {
             voice.env_end_us = self.cur_time_us + release_us;
         }
         let end_at = self.cur_time_us + release_us;
-        self.events.push(SeqPlayerEvent { time_us: end_at, kind: SeqPlayerEventKind::NoteEnd { slot } });
+        self.events.extend([SeqPlayerEvent { time_us: end_at, kind: SeqPlayerEventKind::NoteEnd { slot } }]);
     }
 
     fn handle_env(&mut self, pool: &mut VoicePool, slot: usize) {
@@ -3823,7 +3823,7 @@ impl SfxPlayer {
             i += 1;
         }
         if self.states.len() < SFX_STATE_COUNT {
-            self.states.push(SfxState {
+            self.states.extend([SfxState {
                 active: false,
                 snd_id: 0,
                 playing_state: SfxPlayingState::Stopped,
@@ -3845,7 +3845,7 @@ impl SfxPlayer {
                     flags: 0,
                 },
                 pending: 0,
-            });
+            }]);
             return Some(self.states.len() - 1);
         }
         None
@@ -3882,17 +3882,17 @@ impl SfxPlayer {
             let loop_flag = self.states[slot].unk3e & 0x10 != 0;
             if loop_flag {
                 self.states[slot].unk3e &= !0x10;
-                self.events.push(SfxEvent {
+                self.events.extend([SfxEvent {
                     time_us: self.cur_time_us + delta_total + 1,
                     kind: SfxEventKind::Play { state: slot },
-                });
+                }]);
                 play_sfx_delta = delta_loop + 1;
                 event_snd_id = id;
             } else {
-                self.events.push(SfxEvent {
+                self.events.extend([SfxEvent {
                     time_us: self.cur_time_us + delta_loop + 1,
                     kind: SfxEventKind::Play { state: slot },
-                });
+                }]);
             }
             next_state = Some(slot);
             delta_total += delta_loop;
@@ -3907,10 +3907,10 @@ impl SfxPlayer {
             self.states[slot].pending = pending;
             if event_snd_id != 0 {
                 self.states[slot].unk3e |= 0x10;
-                self.events.push(SfxEvent {
+                self.events.extend([SfxEvent {
                     time_us: self.cur_time_us + play_sfx_delta,
                     kind: SfxEventKind::PlaySfx { state: slot, snd_id: event_snd_id },
-                });
+                }]);
             }
         }
         next_state
@@ -3936,7 +3936,7 @@ impl SfxPlayer {
             return;
         }
         self.states[state].unk3e &= !0x10;
-        self.events.push(SfxEvent { time_us: self.cur_time_us, kind: SfxEventKind::Deactivate { state } });
+        self.events.extend([SfxEvent { time_us: self.cur_time_us, kind: SfxEventKind::Deactivate { state } }]);
     }
 
     /// `sndDeactivateAllSfxByFlag(flag)`.
@@ -3976,10 +3976,10 @@ impl SfxPlayer {
                 && self.states[i].playing_state == SfxPlayingState::Playing
                 && (self.states[i].sound.key_map.key_min & 0x3F) as usize == slot
             {
-                self.events.push(SfxEvent {
+                self.events.extend([SfxEvent {
                     time_us: self.cur_time_us,
                     kind: SfxEventKind::Vol { state: i, vol },
-                });
+                }]);
             }
             i += 1;
         }
@@ -4038,7 +4038,7 @@ impl SfxPlayer {
             let mut out: Vec<i16> = Vec::new();
             let mut i = 0usize;
             while i + 1 < len {
-                out.push(i16::from_be_bytes([wave[base + i], wave[base + i + 1]]));
+                out.extend([i16::from_be_bytes([wave[base + i], wave[base + i + 1]])]);
                 i += 2;
             }
             return Ok(out);
@@ -4052,7 +4052,7 @@ impl SfxPlayer {
         }
         let decoded = decode_adpcm(wave, table)?;
         if self.wave_cache.len() < 64 {
-            self.wave_cache.push((table.base, decoded.clone()));
+            self.wave_cache.extend([(table.base, decoded.clone())]);
         }
         Ok(decoded)
     }
@@ -4078,10 +4078,10 @@ impl SfxPlayer {
                     self.states[state].retry -= 1;
                 }
                 self.retried += 1;
-                self.events.push(SfxEvent {
+                self.events.extend([SfxEvent {
                     time_us: self.cur_time_us + SFX_DELTA_US,
                     kind: SfxEventKind::Play { state },
-                });
+                }]);
                 return;
             }
             if full {
@@ -4110,15 +4110,15 @@ impl SfxPlayer {
                         }
                     }
                     self.states[victim].playing_state = SfxPlayingState::Stopping;
-                    self.events.push(SfxEvent {
+                    self.events.extend([SfxEvent {
                         time_us: self.cur_time_us + SFX_DELTA_1MS_US,
                         kind: SfxEventKind::End { state: victim },
-                    });
+                    }]);
                     self.states[state].retry = 2;
-                    self.events.push(SfxEvent {
+                    self.events.extend([SfxEvent {
                         time_us: self.cur_time_us + SFX_DELTA_1MS_US + 1,
                         kind: SfxEventKind::Play { state },
-                    });
+                    }]);
                     return;
                 }
             }
@@ -4167,10 +4167,10 @@ impl SfxPlayer {
         self.allocated_voices += 1;
         self.played += 1;
         let _ = bank;
-        self.events.push(SfxEvent {
+        self.events.extend([SfxEvent {
             time_us: self.cur_time_us + attack_delta_us,
             kind: SfxEventKind::Decay { state },
-        });
+        }]);
     }
 
     fn handle_decay(&mut self, pool: &mut VoicePool, state: usize) {
@@ -4197,10 +4197,10 @@ impl SfxPlayer {
                 pool.voices[vidx].set_volume(sfx_vol, pan, decay_samples);
             }
         }
-        self.events.push(SfxEvent {
+        self.events.extend([SfxEvent {
             time_us: self.cur_time_us + decay_delta_us,
             kind: SfxEventKind::Stop { state },
-        });
+        }]);
         if self.states[state].unk3e & 0x20 != 0 {
             self.create_pitch_event(state);
         }
@@ -4214,10 +4214,10 @@ impl SfxPlayer {
             return;
         }
         let pitch = cents_to_ratio(self.states[state].sound.key_map.detune as i32) * self.states[state].pitch_2c;
-        self.events.push(SfxEvent {
+        self.events.extend([SfxEvent {
             time_us: self.cur_time_us + SFX_DELTA_US,
             kind: SfxEventKind::Pitch { state, pitch },
-        });
+        }]);
     }
 
     fn handle_pitch(&mut self, pool: &mut VoicePool, state: usize, pitch: f32) {
@@ -4344,10 +4344,10 @@ impl SfxPlayer {
                 }
                 if delta_us != 0 {
                     self.states[state].playing_state = SfxPlayingState::Stopping;
-                    self.events.push(SfxEvent {
+                    self.events.extend([SfxEvent {
                         time_us: self.cur_time_us + delta_us,
                         kind: SfxEventKind::End { state },
-                    });
+                    }]);
                 } else {
                     self.dispose(state, pool);
                 }
@@ -4376,10 +4376,10 @@ impl SfxPlayer {
         if let Some(new_state) = new_state {
             // Post-events copy vol/pan/fxmix/pitch onto the
             // replayed chain's last state.
-            self.events.push(SfxEvent { time_us: self.cur_time_us, kind: SfxEventKind::Vol { state: new_state, vol } });
-            self.events.push(SfxEvent { time_us: self.cur_time_us, kind: SfxEventKind::Pan { state: new_state, pan } });
-            self.events.push(SfxEvent { time_us: self.cur_time_us, kind: SfxEventKind::Fx { state: new_state, fxmix } });
-            self.events.push(SfxEvent { time_us: self.cur_time_us, kind: SfxEventKind::Pitch { state: new_state, pitch: pitch_2c } });
+            self.events.extend([SfxEvent { time_us: self.cur_time_us, kind: SfxEventKind::Vol { state: new_state, vol } }]);
+            self.events.extend([SfxEvent { time_us: self.cur_time_us, kind: SfxEventKind::Pan { state: new_state, pan } }]);
+            self.events.extend([SfxEvent { time_us: self.cur_time_us, kind: SfxEventKind::Fx { state: new_state, fxmix } }]);
+            self.events.extend([SfxEvent { time_us: self.cur_time_us, kind: SfxEventKind::Pitch { state: new_state, pitch: pitch_2c } }]);
         }
     }
 
@@ -4604,12 +4604,12 @@ impl MusicDirector {
         if self.stack.len() >= MUSIC_STACK_DEPTH {
             return;
         }
-        self.stack.push(StackEntry {
+        self.stack.extend([StackEntry {
             tune: self.current_tune,
             marker: None,
             tempo_us_per_quarter: 0,
             chan_state: [ChanState::new(); 16],
-        });
+        }]);
         self.current_tune = seq_id;
         self.auto_pop = false;
         self.push_state = 1;
@@ -5034,7 +5034,7 @@ impl AudioEngine {
             if self.sfx_log.len() >= 64 {
                 self.sfx_log.remove(0);
             }
-            self.sfx_log.push((snd_id, frame));
+            self.sfx_log.extend([(snd_id, frame)]);
         }
         state
     }

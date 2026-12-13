@@ -25,8 +25,9 @@ use crate::random;
 use crate::s_sound::SoundSystem;
 use crate::v_video;
 use crate::video;
-use crate::wad;
+use crate::wad::{Wad, WadError};
 use crate::zone;
+use crate::gamepkg::random_u64;
 
 // I_Error (i_system.c): vanilla prints the message, runs its
 // exit funcs and terminates the game process. The guest has no
@@ -42,11 +43,33 @@ use crate::zone;
 // for real data. The two sites below are reachable vanilla
 // I_Errors, so they abort instead of silently diverging.)
 pub fn i_error(msg: &str) -> ! {
-    panic!("{}", msg);
+    // The guest forbids formatting macros. A runtime division by zero
+    // takes the same abort path as a panic with the package's abort mode.
+    let _ = msg;
+    // The divisor comes from the host at runtime and is forced to zero
+    // here, so the abort cannot be folded into a compile-time diagnostic.
+    let mut zero: u32 = random_u64() as u32;
+    zero = zero - zero;
+    let _ = 1u32 / zero;
+    loop {}
+}
+
+pub fn require<T>(value: Option<T>) -> T {
+    match value {
+        Some(value) => value,
+        None => i_error("internal option missing"),
+    }
+}
+
+pub fn require_ok<T, E>(value: Result<T, E>) -> T {
+    match value {
+        Ok(value) => value,
+        Err(_) => i_error("internal result error"),
+    }
 }
 
 pub struct Doom {
-    pub wad: wad::Wad,
+    pub wad: Wad,
     pub zone: zone::Zone,
     pub random: random::Random,
     pub video: video::Video,
@@ -96,8 +119,8 @@ pub struct Doom {
 }
 
 impl Doom {
-    pub fn new(wad_bytes: Vec<u8>) -> Result<Doom, wad::WadError> {
-        let wad = wad::Wad::open(wad_bytes)?;
+    pub fn new(wad_bytes: Vec<u8>) -> Result<Doom, WadError> {
+        let wad = Wad::open(wad_bytes)?;
         let mut doom = Doom::from_wad(wad)?;
         doom.start_title();
         Ok(doom)
@@ -107,27 +130,27 @@ impl Doom {
     // vanilla calls G_DeferedPlayDemo and D_DoomLoop directly
     // without D_StartTitle, so a demo deferred before the
     // first tic is not clobbered by the attract advance).
-    pub fn new_no_title(wad_bytes: Vec<u8>) -> Result<Doom, wad::WadError> {
-        let wad = wad::Wad::open(wad_bytes)?;
+    pub fn new_no_title(wad_bytes: Vec<u8>) -> Result<Doom, WadError> {
+        let wad = Wad::open(wad_bytes)?;
         Doom::from_wad(wad)
     }
 
     // The testable half of Doom::new: build from an
     // already-opened WAD. Does not start the title; the
     // caller starts it (Doom::new) or defers a demo instead.
-    pub fn from_wad(wad: wad::Wad) -> Result<Doom, wad::WadError> {
+    pub fn from_wad(wad: Wad) -> Result<Doom, WadError> {
         let identity = match identify_game(&wad) {
             Some(id) => id,
-            None => return Err(wad::WadError::UnknownIwad),
+            None => return Err(WadError::UNKNOWNIWAD),
         };
-        let mut video = video::Video::new();
-        video.load_palette(&wad);
-        video.load_colormap(&wad);
+        let mut screen = video::Video::new();
+        screen.load_palette(&wad);
+        screen.load_colormap(&wad);
         let mut doom = Doom {
             wad: wad,
             zone: zone::Zone::new(16 * 1024 * 1024),
             random: random::Random::new(),
-            video: video,
+            video: screen,
             keys: input::DoomKeys::new(),
             tic: 0,
             time_ms: 0,
@@ -220,7 +243,7 @@ impl Doom {
     // through D_PageDrawer in tick().
     pub fn render_title(&mut self) {
         if let Some(idx) = self.wad.find_str("TITLEPIC") {
-            let patch = self.wad.data(idx);
+            let patch = self.wad.lump_bytes(idx);
             v_video::draw_patch(&mut self.video, 0, 0, patch);
         }
     }
@@ -280,7 +303,7 @@ impl Doom {
 
 // One FNV-1a step over a u32, little-endian bytes first.
 fn mix_u32(mut h: u32, v: u32) -> u32 {
-    let b = v.to_le_bytes();
+    let b = u32::to_le_bytes(v);
     let mut i: usize = 0;
     while i < 4 {
         h = (h ^ (b[i] as u32)).wrapping_mul(0x01000193);

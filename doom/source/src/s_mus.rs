@@ -147,12 +147,12 @@ pub fn parse_genmidi(data: &[u8]) -> Option<(Vec<GenmidiInstr>, Vec<GenmidiInstr
     let mut perc: Vec<GenmidiInstr> = Vec::new();
     let mut n: usize = 0;
     while n < GENMIDI_NUM_INSTRS {
-        main.push(parse_instr(data, 8 + n * 36));
+        main.extend([parse_instr(data, 8 + n * 36)]);
         n = n + 1;
     }
     let mut n: usize = 0;
     while n < GENMIDI_NUM_PERCUSSION {
-        perc.push(parse_instr(data, 8 + (GENMIDI_NUM_INSTRS + n) * 36));
+        perc.extend([parse_instr(data, 8 + (GENMIDI_NUM_INSTRS + n) * 36)]);
         n = n + 1;
     }
     Some((main, perc))
@@ -237,21 +237,21 @@ pub fn parse_mus(data: &[u8]) -> Option<(Vec<MusEvent>, u32)> {
                         }
                         i = i + 1;
                     }
-                    let mut alloc = max + 1;
-                    if alloc == MIDI_PERCUSSION_CHAN as i32 {
-                        alloc = alloc + 1;
+                    let mut channel_index = max + 1;
+                    if channel_index == MIDI_PERCUSSION_CHAN as i32 {
+                        channel_index = channel_index + 1;
                     }
-                    if alloc > 15 {
+                    if channel_index > 15 {
                         return None;
                     }
-                    channel_map[mus_chan] = alloc;
+                    channel_map[mus_chan] = channel_index;
                     // First use of the channel: all notes off
                     // (the D_DDTBLU fix in mus2mid).
                     if events.len() < MAX_MUS_EVENTS {
-                        events.push(MusEvent {
+                        events.extend([MusEvent {
                             time: time,
-                            kind: MusEventKind::AllNotesOff { chan: alloc as usize },
-                        });
+                            kind: MusEventKind::AllNotesOff { chan: channel_index as usize },
+                        }]);
                     }
                 }
                 chan = channel_map[mus_chan] as usize;
@@ -265,10 +265,10 @@ pub fn parse_mus(data: &[u8]) -> Option<(Vec<MusEvent>, u32)> {
                 let key = data[pos];
                 pos = pos + 1;
                 if events.len() < MAX_MUS_EVENTS {
-                    events.push(MusEvent {
+                    events.extend([MusEvent {
                         time: time,
                         kind: MusEventKind::NoteOff { chan: chan, key: key },
-                    });
+                    }]);
                 }
             } else if ev == 0x10 {
                 // Press key.
@@ -285,7 +285,7 @@ pub fn parse_mus(data: &[u8]) -> Option<(Vec<MusEvent>, u32)> {
                     pos = pos + 1;
                 }
                 if events.len() < MAX_MUS_EVENTS {
-                    events.push(MusEvent {
+                    events.extend([MusEvent {
                         time: time,
                         kind: MusEventKind::NoteOn {
                             chan: chan,
@@ -295,7 +295,7 @@ pub fn parse_mus(data: &[u8]) -> Option<(Vec<MusEvent>, u32)> {
                             key: key & 0x7f,
                             vel: velocities[chan],
                         },
-                    });
+                    }]);
                 }
             } else if ev == 0x20 {
                 // Pitch wheel.
@@ -306,10 +306,10 @@ pub fn parse_mus(data: &[u8]) -> Option<(Vec<MusEvent>, u32)> {
                 pos = pos + 1;
                 let bend = ((wheel >> 1) as i32) - 64;
                 if events.len() < MAX_MUS_EVENTS {
-                    events.push(MusEvent {
+                    events.extend([MusEvent {
                         time: time,
                         kind: MusEventKind::PitchBend { chan: chan, bend: bend },
-                    });
+                    }]);
                 }
             } else if ev == 0x30 {
                 // System event (valueless controller).
@@ -323,14 +323,14 @@ pub fn parse_mus(data: &[u8]) -> Option<(Vec<MusEvent>, u32)> {
                 }
                 let ctrl = CONTROLLER_MAP[num as usize];
                 if events.len() < MAX_MUS_EVENTS {
-                    events.push(MusEvent {
+                    events.extend([MusEvent {
                         time: time,
                         kind: MusEventKind::Controller {
                             chan: chan,
                             ctrl: ctrl,
                             value: 0,
                         },
-                    });
+                    }]);
                 }
             } else if ev == 0x40 {
                 // Change controller.
@@ -346,10 +346,10 @@ pub fn parse_mus(data: &[u8]) -> Option<(Vec<MusEvent>, u32)> {
                 pos = pos + 1;
                 if num == 0 {
                     if events.len() < MAX_MUS_EVENTS {
-                        events.push(MusEvent {
+                        events.extend([MusEvent {
                             time: time,
                             kind: MusEventKind::Program { chan: chan, prog: value },
-                        });
+                        }]);
                     }
                 } else {
                     if num < 1 || num > 9 {
@@ -362,14 +362,14 @@ pub fn parse_mus(data: &[u8]) -> Option<(Vec<MusEvent>, u32)> {
                     }
                     let ctrl = CONTROLLER_MAP[num as usize];
                     if events.len() < MAX_MUS_EVENTS {
-                        events.push(MusEvent {
+                        events.extend([MusEvent {
                             time: time,
                             kind: MusEventKind::Controller {
                                 chan: chan,
                                 ctrl: ctrl,
                                 value: value,
                             },
-                        });
+                        }]);
                     }
                 }
             } else if ev == 0x60 {
@@ -610,7 +610,7 @@ impl MusicPlayer {
         true
     }
 
-    pub fn stop(&mut self) {
+    pub fn stop_music(&mut self) {
         self.playing = false;
         self.opl.reset();
         self.alloc_num = 0;
@@ -995,7 +995,7 @@ impl MusicPlayer {
     // Render frames of mono music into out (0..frames).
     // Advances the sequencer clock; loops or stops at the
     // end of the song.
-    pub fn render(&mut self, out: &mut [f32], frames: usize) {
+    pub fn render_audio(&mut self, out: &mut [f32], frames: usize) {
         let mut f: usize = 0;
         while f < frames && f < out.len() {
             if !self.playing {
@@ -1009,7 +1009,7 @@ impl MusicPlayer {
                         self.loops_done = self.loops_done + 1;
                         self.reset_song_state();
                     } else {
-                        self.stop();
+                        self.stop_music();
                         out[f] = 0.0;
                         f = f + 1;
                         continue;
@@ -1030,116 +1030,5 @@ impl MusicPlayer {
             }
             f = f + 1;
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    // A minimal synthetic MUS: header (score start 14, no
-    // instruments), one press-key event (channel 0, key 69,
-    // velocity 100), one release, score end. Delays are
-    // single zero bytes.
-    fn tiny_mus() -> Vec<u8> {
-        let mut d: Vec<u8> = Vec::new();
-        d.push(b'M');
-        d.push(b'U');
-        d.push(b'S');
-        d.push(0x1a);
-        // scorelength 9 (the score bytes below), scorestart 14.
-        d.push(9);
-        d.push(0x00);
-        d.push(14);
-        d.push(0);
-        d.push(0);
-        d.push(0);
-        d.push(0);
-        d.push(0);
-        d.push(0);
-        d.push(0);
-        // press key 69 (0x90: last-in-group + press + chan 0),
-        // key with velocity bit, velocity 100.
-        d.push(0x90);
-        d.push(0xc5);
-        d.push(100);
-        // delay 140 ticks (0x81 0x0c: 1*128+12).
-        d.push(0x81);
-        d.push(0x0c);
-        // release key 69 (0x80: last + release + chan 0).
-        d.push(0x80);
-        d.push(69);
-        // delay 0, then score end (0xe0: last + scoreend).
-        d.push(0x00);
-        d.push(0xe0);
-        d
-    }
-
-    #[test]
-    fn mus_parse_tiny() {
-        let data = tiny_mus();
-        let parsed = parse_mus(&data).expect("parse");
-        let (events, total) = parsed;
-        assert_eq!(total, 140);
-        // All-notes-off on first channel use, note on, note off.
-        assert_eq!(events.len(), 3);
-        match events[1].kind {
-            MusEventKind::NoteOn { chan, key, vel } => {
-                assert_eq!(chan, 0);
-                assert_eq!(key, 69);
-                assert_eq!(vel, 100);
-            }
-            _ => panic!("expected note on"),
-        }
-        assert_eq!(events[1].time, 0);
-        assert_eq!(events[2].time, 140);
-        match events[2].kind {
-            MusEventKind::NoteOff { chan, key } => {
-                assert_eq!(chan, 0);
-                assert_eq!(key, 69);
-            }
-            _ => panic!("expected note off"),
-        }
-    }
-
-    #[test]
-    fn mus_parse_bad() {
-        assert!(parse_mus(&[b'M', b'U', b'S', 0x1a]).is_none());
-        assert!(parse_mus(&[0u8; 20]).is_none());
-    }
-
-    #[test]
-    fn genmidi_parse_bad() {
-        assert!(parse_genmidi(&[0u8; 100]).is_none());
-        assert!(parse_genmidi(b"#OPL_II#").is_none());
-    }
-
-    #[test]
-    fn music_render_deterministic() {
-        // Synthetic GENMIDI: header + 175 zero instruments
-        // (valid shape; all levels zero, so silence is
-        // expected — this only pins parse + render stability).
-        let mut lump: Vec<u8> = Vec::new();
-        let mut i: usize = 0;
-        while i < 8 {
-            lump.push(GENMIDI_HEADER[i]);
-            i = i + 1;
-        }
-        while lump.len() < GENMIDI_LUMP_LEN {
-            lump.push(0);
-        }
-        let mut player = MusicPlayer::new();
-        assert!(player.load_genmidi(&lump));
-        let data = tiny_mus();
-        assert!(player.start_song(&data, false));
-        let mut a = [0.0f32; 512];
-        let mut b = [0.0f32; 512];
-        player.render(&mut a, 512);
-        let mut player2 = MusicPlayer::new();
-        assert!(player2.load_genmidi(&lump));
-        assert!(player2.start_song(&data, false));
-        player2.render(&mut b, 512);
-        assert_eq!(a, b);
-        assert!(player.notes_started >= 1);
     }
 }

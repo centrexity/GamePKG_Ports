@@ -160,9 +160,9 @@ fn pattern_filename_segments(pieces: [&str; 2]) -> String {
             break;
         }
         if character.is_control() || (character == '<' || character == '>' || character == ':' || character == '"' || character == '/' || character == '\\' || character == '|' || character == '?' || character == '*') {
-            filename.push('_');
+            filename.extend(['_']);
         } else {
-            filename.push(character);
+            filename.extend([character]);
         }
     }
     let stem = filename

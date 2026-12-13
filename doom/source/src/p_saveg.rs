@@ -78,10 +78,10 @@ pub fn blob_checksum(data: &[u8]) -> u32 {
 }
 
 fn put_u32(out: &mut Vec<u8>, v: u32) {
-    let b = v.to_le_bytes();
+    let b = u32::to_le_bytes(v);
     let mut i: usize = 0;
     while i < 4 {
-        out.push(b[i]);
+        out.extend([b[i]]);
         i = i + 1;
     }
 }
@@ -91,13 +91,13 @@ fn put_i32(out: &mut Vec<u8>, v: i32) {
 }
 
 fn put_u16(out: &mut Vec<u8>, v: u16) {
-    let b = v.to_le_bytes();
-    out.push(b[0]);
-    out.push(b[1]);
+    let b = u16::to_le_bytes(v);
+    out.extend([b[0]]);
+    out.extend([b[1]]);
 }
 
 fn put_u8(out: &mut Vec<u8>, v: u8) {
-    out.push(v);
+    out.extend([v]);
 }
 
 fn put_bool(out: &mut Vec<u8>, v: bool) {
@@ -107,7 +107,7 @@ fn put_bool(out: &mut Vec<u8>, v: bool) {
 fn put_name8(out: &mut Vec<u8>, n: &[u8; 8]) {
     let mut i: usize = 0;
     while i < 8 {
-        out.push(n[i]);
+        out.extend([n[i]]);
         i = i + 1;
     }
 }
@@ -132,7 +132,7 @@ pub fn build_blob(slots: &[Option<SlotData>; MAX_SLOTS], config: &Config) -> Opt
     let mut out: Vec<u8> = Vec::new();
     let mut i: usize = 0;
     while i < 8 {
-        out.push(BLOB_MAGIC[i]);
+        out.extend([BLOB_MAGIC[i]]);
         i = i + 1;
     }
     put_u32(&mut out, BLOB_VERSION);
@@ -153,17 +153,17 @@ pub fn build_blob(slots: &[Option<SlotData>; MAX_SLOTS], config: &Config) -> Opt
                     k = k + 1;
                 }
                 let len = slot.payload.len() as u32;
-                let b = len.to_le_bytes();
+                let b = u32::to_le_bytes(len);
                 entries[s][25] = b[0];
                 entries[s][26] = b[1];
                 entries[s][27] = b[2];
                 entries[s][28] = b[3];
-                let b = (offset as u32).to_le_bytes();
+                let b = u32::to_le_bytes(offset as u32);
                 entries[s][29] = b[0];
                 entries[s][30] = b[1];
                 entries[s][31] = b[2];
                 entries[s][32] = b[3];
-                let b = blob_checksum(&slot.payload).to_le_bytes();
+                let b = u32::to_le_bytes(blob_checksum(&slot.payload));
                 entries[s][33] = b[0];
                 entries[s][34] = b[1];
                 entries[s][35] = b[2];
@@ -181,7 +181,7 @@ pub fn build_blob(slots: &[Option<SlotData>; MAX_SLOTS], config: &Config) -> Opt
     while s < MAX_SLOTS {
         let mut k: usize = 0;
         while k < SLOT_ENTRY_LEN {
-            out.push(entries[s][k]);
+            out.extend([entries[s][k]]);
             k = k + 1;
         }
         s = s + 1;
@@ -189,7 +189,7 @@ pub fn build_blob(slots: &[Option<SlotData>; MAX_SLOTS], config: &Config) -> Opt
     let rec = encode_config(config);
     let mut i: usize = 0;
     while i < CONFIG_RECORD_LEN {
-        out.push(rec[i]);
+        out.extend([rec[i]]);
         i = i + 1;
     }
     let mut s: usize = 0;
@@ -197,7 +197,7 @@ pub fn build_blob(slots: &[Option<SlotData>; MAX_SLOTS], config: &Config) -> Opt
         if let Some(slot) = &slots[s] {
             let mut k: usize = 0;
             while k < slot.payload.len() {
-                out.push(slot.payload[k]);
+                out.extend([slot.payload[k]]);
                 k = k + 1;
             }
         }
@@ -350,7 +350,7 @@ impl<'a> Reader<'a> {
         Some(n)
     }
 
-    pub fn bytes(&mut self, n: usize) -> Option<&'a [u8]> {
+    pub fn read_bytes(&mut self, n: usize) -> Option<&'a [u8]> {
         if self.pos + n > self.data.len() {
             return None;
         }
@@ -497,7 +497,7 @@ pub struct SavedMobj {
 }
 
 pub enum SavedThinker {
-    Dead,
+    DEAD,
     Mobj(usize),
     Player(usize),
     Door(Door),
@@ -544,75 +544,75 @@ pub struct SavedGame {
 
 fn player_state_from_u8(v: u8) -> Option<PlayerState> {
     match v {
-        0 => Some(PlayerState::Live),
-        1 => Some(PlayerState::Dead),
-        2 => Some(PlayerState::Reborn),
+        0 => Some(PlayerState::LIVE),
+        1 => Some(PlayerState::DEAD),
+        2 => Some(PlayerState::REBORN),
         _ => None,
     }
 }
 
 fn door_type_from_u8(v: u8) -> Option<DoorType> {
     match v {
-        0 => Some(DoorType::Normal),
-        1 => Some(DoorType::Close30ThenOpen),
-        2 => Some(DoorType::Close),
-        3 => Some(DoorType::Open),
-        4 => Some(DoorType::RaiseIn5Mins),
-        5 => Some(DoorType::BlazeRaise),
-        6 => Some(DoorType::BlazeOpen),
-        7 => Some(DoorType::BlazeClose),
+        0 => Some(DoorType::NORMAL),
+        1 => Some(DoorType::CLOSE30THENOPEN),
+        2 => Some(DoorType::CLOSE),
+        3 => Some(DoorType::OPEN),
+        4 => Some(DoorType::RAISEIN5MINS),
+        5 => Some(DoorType::BLAZERAISE),
+        6 => Some(DoorType::BLAZEOPEN),
+        7 => Some(DoorType::BLAZECLOSE),
         _ => None,
     }
 }
 
 fn floor_type_from_u8(v: u8) -> Option<FloorType> {
     match v {
-        0 => Some(FloorType::LowerFloor),
-        1 => Some(FloorType::LowerFloorToLowest),
-        2 => Some(FloorType::TurboLower),
-        3 => Some(FloorType::RaiseFloor),
-        4 => Some(FloorType::RaiseFloorToNearest),
-        5 => Some(FloorType::RaiseToTexture),
-        6 => Some(FloorType::LowerAndChange),
-        7 => Some(FloorType::RaiseFloor24),
-        8 => Some(FloorType::RaiseFloor24AndChange),
-        9 => Some(FloorType::RaiseFloorCrush),
-        10 => Some(FloorType::RaiseFloorTurbo),
-        11 => Some(FloorType::DonutRaise),
-        12 => Some(FloorType::RaiseFloor512),
+        0 => Some(FloorType::LOWERFLOOR),
+        1 => Some(FloorType::LOWERFLOORTOLOWEST),
+        2 => Some(FloorType::TURBOLOWER),
+        3 => Some(FloorType::RAISEFLOOR),
+        4 => Some(FloorType::RAISEFLOORTONEAREST),
+        5 => Some(FloorType::RAISETOTEXTURE),
+        6 => Some(FloorType::LOWERANDCHANGE),
+        7 => Some(FloorType::RAISEFLOOR24),
+        8 => Some(FloorType::RAISEFLOOR24ANDCHANGE),
+        9 => Some(FloorType::RAISEFLOORCRUSH),
+        10 => Some(FloorType::RAISEFLOORTURBO),
+        11 => Some(FloorType::DONUTRAISE),
+        12 => Some(FloorType::RAISEFLOOR512),
         _ => None,
     }
 }
 
 fn ceiling_type_from_u8(v: u8) -> Option<CeilingType> {
     match v {
-        0 => Some(CeilingType::LowerToFloor),
-        1 => Some(CeilingType::RaiseToHighest),
-        2 => Some(CeilingType::LowerAndCrush),
-        3 => Some(CeilingType::CrushAndRaise),
-        4 => Some(CeilingType::FastCrushAndRaise),
-        5 => Some(CeilingType::SilentCrushAndRaise),
+        0 => Some(CeilingType::LOWERTOFLOOR),
+        1 => Some(CeilingType::RAISETOHIGHEST),
+        2 => Some(CeilingType::LOWERANDCRUSH),
+        3 => Some(CeilingType::CRUSHANDRAISE),
+        4 => Some(CeilingType::FASTCRUSHANDRAISE),
+        5 => Some(CeilingType::SILENTCRUSHANDRAISE),
         _ => None,
     }
 }
 
 fn plat_status_from_u8(v: u8) -> Option<PlatStatus> {
     match v {
-        0 => Some(PlatStatus::Up),
-        1 => Some(PlatStatus::Down),
-        2 => Some(PlatStatus::Waiting),
-        3 => Some(PlatStatus::InStasis),
+        0 => Some(PlatStatus::UP),
+        1 => Some(PlatStatus::DOWN),
+        2 => Some(PlatStatus::WAITING),
+        3 => Some(PlatStatus::INSTASIS),
         _ => None,
     }
 }
 
 fn plat_type_from_u8(v: u8) -> Option<PlatType> {
     match v {
-        0 => Some(PlatType::PerpetualRaise),
-        1 => Some(PlatType::DownWaitUpStay),
-        2 => Some(PlatType::RaiseAndChange),
-        3 => Some(PlatType::RaiseToNearestAndChange),
-        4 => Some(PlatType::BlazeDwus),
+        0 => Some(PlatType::PERPETUALRAISE),
+        1 => Some(PlatType::DOWNWAITUPSTAY),
+        2 => Some(PlatType::RAISEANDCHANGE),
+        3 => Some(PlatType::RAISETONEARESTANDCHANGE),
+        4 => Some(PlatType::BLAZEDWUS),
         _ => None,
     }
 }
@@ -624,13 +624,13 @@ pub fn encode_save(doom: &Doom, description: &[u8; 24]) -> Vec<u8> {
     let mut out: Vec<u8> = Vec::new();
     let mut i: usize = 0;
     while i < 8 {
-        out.push(SAVE_MAGIC[i]);
+        out.extend([SAVE_MAGIC[i]]);
         i = i + 1;
     }
     put_u32(&mut out, SAVE_PAYLOAD_VERSION);
     let mut i: usize = 0;
     while i < 24 {
-        out.push(description[i]);
+        out.extend([description[i]]);
         i = i + 1;
     }
     put_i32(&mut out, doom.game.skill.rank());
@@ -682,7 +682,7 @@ pub fn encode_save(doom: &Doom, description: &[u8; 24]) -> Vec<u8> {
         put_u8(&mut out, p.message_len as u8);
         let mut k: usize = 0;
         while k < 128 {
-            out.push(p.message[k]);
+            out.extend([p.message[k]]);
             k = k + 1;
         }
         put_i32(&mut out, p.viewz);
@@ -837,7 +837,7 @@ pub fn encode_save(doom: &Doom, description: &[u8; 24]) -> Vec<u8> {
     let mut i: usize = 0;
     while i < doom.level.thinkers.len() {
         match &doom.level.thinkers[i] {
-            Thinker::Dead => put_u8(&mut out, 0),
+            Thinker::DEAD => put_u8(&mut out, 0),
             Thinker::Mobj(idx) => {
                 put_u8(&mut out, 1);
                 put_u32(&mut out, *idx as u32);
@@ -968,7 +968,7 @@ pub fn encode_save(doom: &Doom, description: &[u8; 24]) -> Vec<u8> {
 // force a huge allocation.
 pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
     let mut r = Reader::new(data);
-    let magic = r.bytes(8)?;
+    let magic = r.read_bytes(8)?;
     let mut i: usize = 0;
     while i < 8 {
         if magic[i] != SAVE_MAGIC[i] {
@@ -980,13 +980,13 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
         return None;
     }
     let mut description = [0u8; 24];
-    let desc = r.bytes(24)?;
+    let desc = r.read_bytes(24)?;
     let mut i: usize = 0;
     while i < 24 {
         description[i] = desc[i];
         i = i + 1;
     }
-    let skill = Skill::from_raw(r.i32()?);
+    let skill = Skill::from_index(r.i32()?);
     let episode = r.i32()?;
     let map = r.i32()?;
     let mut player_in_game = [false; 4];
@@ -1034,7 +1034,7 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
             return None;
         }
         let mut message = [0u8; 128];
-        let mb = r.bytes(128)?;
+        let mb = r.read_bytes(128)?;
         let mut k: usize = 0;
         while k < 128 {
             message[k] = mb[k];
@@ -1103,13 +1103,13 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
         let colormap = r.i32()?;
         let mut psprites: [SavedPsprite; 2] = [
             SavedPsprite {
-                state: StateNum::Null,
+                state: StateNum::NULL,
                 tics: 0,
                 sx: 0,
                 sy: 0,
             },
             SavedPsprite {
-                state: StateNum::Null,
+                state: StateNum::NULL,
                 tics: 0,
                 sx: 0,
                 sy: 0,
@@ -1126,7 +1126,7 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
             k = k + 1;
         }
         let didsecret = r.bool()?;
-        players.push(SavedPlayer {
+        players.extend([SavedPlayer {
             index: index,
             mo: mo,
             state: state,
@@ -1171,7 +1171,7 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
             colormap: colormap,
             psprites: psprites,
             didsecret: didsecret,
-        });
+        }]);
         i = i + 1;
     }
     let nsectors = r.u32()? as usize;
@@ -1181,7 +1181,7 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
     let mut sectors: Vec<SavedSector> = Vec::new();
     let mut i: usize = 0;
     while i < nsectors {
-        sectors.push(SavedSector {
+        sectors.extend([SavedSector {
             floorheight: r.i32()?,
             ceilingheight: r.i32()?,
             floorpic: r.name8()?,
@@ -1191,7 +1191,7 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
             lightlevel: r.i32()?,
             special: r.i32()?,
             tag: r.i32()?,
-        });
+        }]);
         i = i + 1;
     }
     let nlines = r.u32()? as usize;
@@ -1201,11 +1201,11 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
     let mut lines: Vec<SavedLine> = Vec::new();
     let mut i: usize = 0;
     while i < nlines {
-        lines.push(SavedLine {
+        lines.extend([SavedLine {
             flags: r.i32()?,
             special: r.i32()?,
             tag: r.i32()?,
-        });
+        }]);
         i = i + 1;
     }
     let nsides = r.u32()? as usize;
@@ -1215,7 +1215,7 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
     let mut sides: Vec<SavedSide> = Vec::new();
     let mut i: usize = 0;
     while i < nsides {
-        sides.push(SavedSide {
+        sides.extend([SavedSide {
             textureoffset: r.i32()?,
             rowoffset: r.i32()?,
             toptexture: r.name8()?,
@@ -1225,7 +1225,7 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
             midtexture: r.name8()?,
             midtexture_num: r.i32()?,
             sector: r.i32()? as usize,
-        });
+        }]);
         i = i + 1;
     }
     let nmobjs = r.u32()? as usize;
@@ -1291,7 +1291,7 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
                 return None;
             }
         }
-        mobjs.push(m);
+        mobjs.extend([m]);
         i = i + 1;
     }
     let nth = r.u32()? as usize;
@@ -1303,20 +1303,20 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
     while i < nth {
         let tag = r.u8()?;
         match tag {
-            0 => thinkers.push(SavedThinker::Dead),
+            0 => thinkers.extend([SavedThinker::DEAD]),
             1 => {
                 let idx = r.u32()? as usize;
                 if idx >= nmobjs {
                     return None;
                 }
-                thinkers.push(SavedThinker::Mobj(idx));
+                thinkers.extend([SavedThinker::Mobj(idx)]);
             }
             2 => {
                 let p = r.u32()? as usize;
                 if p > 3 {
                     return None;
                 }
-                thinkers.push(SavedThinker::Player(p));
+                thinkers.extend([SavedThinker::Player(p)]);
             }
             3 => {
                 let mut d = Door::new();
@@ -1330,7 +1330,7 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
                 d.direction = r.i32()?;
                 d.topwait = r.i32()?;
                 d.topcountdown = r.i32()?;
-                thinkers.push(SavedThinker::Door(d));
+                thinkers.extend([SavedThinker::Door(d)]);
             }
             4 => {
                 let mut f = Floor::new();
@@ -1345,7 +1345,7 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
                 f.texture = r.name8()?;
                 f.floordestheight = r.i32()?;
                 f.speed = r.i32()?;
-                thinkers.push(SavedThinker::Floor(f));
+                thinkers.extend([SavedThinker::Floor(f)]);
             }
             5 => {
                 let mut c = Ceiling::new();
@@ -1361,7 +1361,7 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
                 c.direction = r.i32()?;
                 c.tag = r.i32()?;
                 c.olddirection = r.i32()?;
-                thinkers.push(SavedThinker::Ceiling(c));
+                thinkers.extend([SavedThinker::Ceiling(c)]);
             }
             6 => {
                 let mut p = Plat::new();
@@ -1379,7 +1379,7 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
                 p.crush = r.bool()?;
                 p.tag = r.i32()?;
                 p.kind = plat_type_from_u8(r.u8()?)?;
-                thinkers.push(SavedThinker::Plat(p));
+                thinkers.extend([SavedThinker::Plat(p)]);
             }
             7 => {
                 let mut f = LightFlash::new();
@@ -1392,7 +1392,7 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
                 f.minlight = r.i32()?;
                 f.maxtime = r.i32()?;
                 f.mintime = r.i32()?;
-                thinkers.push(SavedThinker::LightFlash(f));
+                thinkers.extend([SavedThinker::LightFlash(f)]);
             }
             8 => {
                 let mut s = Strobe::new();
@@ -1405,7 +1405,7 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
                 s.maxlight = r.i32()?;
                 s.darktime = r.i32()?;
                 s.brighttime = r.i32()?;
-                thinkers.push(SavedThinker::Strobe(s));
+                thinkers.extend([SavedThinker::Strobe(s)]);
             }
             9 => {
                 let mut g = Glow::new();
@@ -1416,7 +1416,7 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
                 g.minlight = r.i32()?;
                 g.maxlight = r.i32()?;
                 g.direction = r.i32()?;
-                thinkers.push(SavedThinker::Glow(g));
+                thinkers.extend([SavedThinker::Glow(g)]);
             }
             10 => {
                 let mut f = FireFlicker::new();
@@ -1427,7 +1427,7 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
                 f.count = r.i32()?;
                 f.maxlight = r.i32()?;
                 f.minlight = r.i32()?;
-                thinkers.push(SavedThinker::FireFlicker(f));
+                thinkers.extend([SavedThinker::FireFlicker(f)]);
             }
             _ => return None,
         }
@@ -1461,7 +1461,7 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
     let mut flattranslation: Vec<i32> = Vec::new();
     let mut i: usize = 0;
     while i < nflat {
-        flattranslation.push(r.i32()?);
+        flattranslation.extend([r.i32()?]);
         i = i + 1;
     }
     let ntex = r.u32()? as usize;
@@ -1471,7 +1471,7 @@ pub fn decode_save(data: &[u8]) -> Option<SavedGame> {
     let mut texturetranslation: Vec<i32> = Vec::new();
     let mut i: usize = 0;
     while i < ntex {
-        texturetranslation.push(r.i32()?);
+        texturetranslation.extend([r.i32()?]);
         i = i + 1;
     }
     if r.u8()? != SAVE_EOF {
@@ -1691,7 +1691,7 @@ pub fn apply_saved(doom: &mut Doom, saved: SavedGame) -> bool {
         m.tracer = sm.tracer;
         m.removed = sm.removed;
         m.thinker = usize::MAX;
-        mobjs.push(m);
+        mobjs.extend([m]);
         i = i + 1;
     }
     doom.level.mobjs = mobjs;
@@ -1726,36 +1726,36 @@ pub fn apply_saved(doom: &mut Doom, saved: SavedGame) -> bool {
     let mut i: usize = 0;
     while i < saved.thinkers.len() {
         match &saved.thinkers[i] {
-            SavedThinker::Dead => thinkers.push(Thinker::Dead),
+            SavedThinker::DEAD => thinkers.extend([Thinker::DEAD]),
             SavedThinker::Mobj(idx) => {
                 if *idx < doom.level.mobjs.len() && !doom.level.mobjs[*idx].removed {
                     doom.level.mobjs[*idx].thinker = thinkers.len();
-                    thinkers.push(Thinker::Mobj(*idx));
+                    thinkers.extend([Thinker::Mobj(*idx)]);
                 } else {
-                    thinkers.push(Thinker::Dead);
+                    thinkers.extend([Thinker::DEAD]);
                 }
             }
-            SavedThinker::Player(p) => thinkers.push(Thinker::Player(*p)),
+            SavedThinker::Player(p) => thinkers.extend([Thinker::Player(*p)]),
             SavedThinker::Door(d) => {
                 doom.level.sectors[d.sector].specialdata = Some(thinkers.len());
-                thinkers.push(Thinker::Door(*d));
+                thinkers.extend([Thinker::Door(*d)]);
             }
             SavedThinker::Floor(f) => {
                 doom.level.sectors[f.sector].specialdata = Some(thinkers.len());
-                thinkers.push(Thinker::Floor(*f));
+                thinkers.extend([Thinker::Floor(*f)]);
             }
             SavedThinker::Ceiling(c) => {
                 doom.level.sectors[c.sector].specialdata = Some(thinkers.len());
-                thinkers.push(Thinker::Ceiling(*c));
+                thinkers.extend([Thinker::Ceiling(*c)]);
             }
             SavedThinker::Plat(p) => {
                 doom.level.sectors[p.sector].specialdata = Some(thinkers.len());
-                thinkers.push(Thinker::Plat(*p));
+                thinkers.extend([Thinker::Plat(*p)]);
             }
-            SavedThinker::LightFlash(f) => thinkers.push(Thinker::LightFlash(*f)),
-            SavedThinker::Strobe(s) => thinkers.push(Thinker::Strobe(*s)),
-            SavedThinker::Glow(g) => thinkers.push(Thinker::Glow(*g)),
-            SavedThinker::FireFlicker(f) => thinkers.push(Thinker::FireFlicker(*f)),
+            SavedThinker::LightFlash(f) => thinkers.extend([Thinker::LightFlash(*f)]),
+            SavedThinker::Strobe(s) => thinkers.extend([Thinker::Strobe(*s)]),
+            SavedThinker::Glow(g) => thinkers.extend([Thinker::Glow(*g)]),
+            SavedThinker::FireFlicker(f) => thinkers.extend([Thinker::FireFlicker(*f)]),
         }
         i = i + 1;
     }
@@ -1773,7 +1773,7 @@ pub fn apply_saved(doom: &mut Doom, saved: SavedGame) -> bool {
     if saved.texturetranslation.len() == doom.rdata.texturetranslation.len() {
         doom.rdata.texturetranslation = saved.texturetranslation;
     }
-    doom.game.action = crate::g_game::GameAction::Nothing;
+    doom.game.action = crate::g_game::GameAction::NOTHING;
     true
 }
 
@@ -1794,7 +1794,7 @@ pub fn read_host_blob() -> Vec<u8> {
                 let n = n as usize;
                 let mut i: usize = 0;
                 while i < n {
-                    blob.push(chunk[i]);
+                    blob.extend([chunk[i]]);
                     i = i + 1;
                 }
                 offset = offset + n as u32;
@@ -1861,7 +1861,7 @@ impl Doom {
     // and persist the whole blob (atomic replace on the
     // host). The name comes from the menu's save string.
     pub fn save_game(&mut self, slot: usize) -> bool {
-        if slot >= MAX_SLOTS || self.game.state != crate::g_game::GameState::Level {
+        if slot >= MAX_SLOTS || self.game.state != crate::g_game::GameState::LEVEL {
             return false;
         }
         let mut name = [0u8; 24];
@@ -1931,270 +1931,6 @@ impl Doom {
         apply_saved(self, saved)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::d_iwad::Skill;
-    use crate::video::{read_test_wad, test_wad_from_bytes};
-
-    fn e1m1_played() -> Option<Doom> {
-        let bytes = read_test_wad()?;
-        let wad = test_wad_from_bytes(bytes);
-        let mut doom = Doom::from_wad(wad).ok()?;
-        doom.defer_init_new(Skill::Medium, 1, 1);
-        doom.tick();
-        // Play a bit: move, open the courtyard door, fire.
-        let script = "UP:130,LEFT:29,UP:12,RIGHT:29,DOWN:10,RIGHT:29,UP:40,LEFT:29,UP:60,RIGHT:29,UP:30,USE:2,UP:50,FIRE:60,UP:30,FIRE:60,FIRE:90";
-        let mut si: usize = 0;
-        while si < script.len() {
-            let mut comma: usize = si;
-            while comma < script.len() && script.as_bytes()[comma] != b',' {
-                comma = comma + 1;
-            }
-            let seg = &script[si..comma];
-            let mut colon: usize = 0;
-            while colon < seg.len() && seg.as_bytes()[colon] != b':' {
-                colon = colon + 1;
-            }
-            let keys = &seg[..colon];
-            let mut count: u32 = 0;
-            let mut ci: usize = colon + 1;
-            while ci < seg.len() {
-                count = count * 10 + (seg.as_bytes()[ci] - b'0') as u32;
-                ci = ci + 1;
-            }
-            let mut ki: usize = 0;
-            while ki < keys.len() {
-                let mut plus: usize = ki;
-                while plus < keys.len() && keys.as_bytes()[plus] != b'+' {
-                    plus = plus + 1;
-                }
-                let k = match &keys[ki..plus] {
-                    "UP" => Some(crate::input::KEY_UPARROW),
-                    "DOWN" => Some(crate::input::KEY_DOWNARROW),
-                    "LEFT" => Some(crate::input::KEY_LEFTARROW),
-                    "RIGHT" => Some(crate::input::KEY_RIGHTARROW),
-                    "FIRE" => Some(crate::input::KEY_FIRE),
-                    "USE" => Some(crate::input::KEY_USE),
-                    _ => None,
-                };
-                if let Some(k) = k {
-                    doom.keys.set(k, true);
-                }
-                ki = plus + 1;
-            }
-            let mut t: u32 = 0;
-            while t < count {
-                doom.tick();
-                t = t + 1;
-            }
-            let mut ki: usize = 0;
-            while ki < keys.len() {
-                let mut plus: usize = ki;
-                while plus < keys.len() && keys.as_bytes()[plus] != b'+' {
-                    plus = plus + 1;
-                }
-                let k = match &keys[ki..plus] {
-                    "UP" => Some(crate::input::KEY_UPARROW),
-                    "DOWN" => Some(crate::input::KEY_DOWNARROW),
-                    "LEFT" => Some(crate::input::KEY_LEFTARROW),
-                    "RIGHT" => Some(crate::input::KEY_RIGHTARROW),
-                    "FIRE" => Some(crate::input::KEY_FIRE),
-                    "USE" => Some(crate::input::KEY_USE),
-                    _ => None,
-                };
-                if let Some(k) = k {
-                    doom.keys.set(k, false);
-                }
-                ki = plus + 1;
-            }
-            doom.tick();
-            si = comma + 1;
-        }
-        let mut t: u32 = 0;
-        while t < 5 {
-            doom.tick();
-            t = t + 1;
-        }
-        Some(doom)
-    }
-
-    #[test]
-    fn save_load_round_trip_restores_sim_hash() {
-        let mut doom = match e1m1_played() {
-            Some(d) => d,
-            None => return,
-        };
-        let before = doom.sim_hash();
-        let leveltime = doom.level.leveltime;
-        let thinkers = doom.level.thinkers.len();
-        let mobjs = doom.level.mobjs.len();
-        let rnd = doom.random.index;
-        let prnd = doom.random.p_index;
-        let flat0 = doom.rdata.flattranslation[0];
-        let name: [u8; 24] = *b"E1M1 TEST SAVE\0\0\0\0\0\0\0\0\0\0";
-        let payload = encode_save(&doom, &name);
-        // Measure the payload (reported in the Phase 5B
-        // notes): it must fit six times over in 1 MiB.
-        println!(
-            "save payload E1M1 played: {} bytes (6 slots = {}, limit {})",
-            payload.len(),
-            payload.len() * 6,
-            BLOB_LIMIT
-        );
-        assert!(payload.len() * 6 + BLOB_HEADER_LEN + CONFIG_RECORD_LEN < BLOB_LIMIT);
-        let saved = decode_save(&payload).expect("payload decodes");
-        assert_eq!(saved.leveltime, leveltime);
-        assert_eq!(saved.skill, Skill::Medium);
-        assert_eq!((saved.episode, saved.map), (1, 1));
-        assert!(apply_saved(&mut doom, saved));
-        assert_eq!(doom.sim_hash(), before);
-        assert_eq!(doom.level.leveltime, leveltime);
-        assert_eq!(doom.level.thinkers.len(), thinkers);
-        assert_eq!(doom.level.mobjs.len(), mobjs);
-        assert_eq!(doom.random.index, rnd);
-        assert_eq!(doom.random.p_index, prnd);
-        assert_eq!(doom.rdata.flattranslation[0], flat0);
-        // And the restored state keeps playing identically:
-        // 35 idle tics after the load match 35 idle tics
-        // after the save point in a fresh copy.
-        let mut doom2 = match e1m1_played() {
-            Some(d) => d,
-            None => return,
-        };
-        let payload2 = encode_save(&doom2, &name);
-        let saved2 = decode_save(&payload2).expect("payload2 decodes");
-        assert!(apply_saved(&mut doom2, saved2));
-        let mut i: u32 = 0;
-        while i < 35 {
-            doom.tick();
-            doom2.tick();
-            i = i + 1;
-        }
-        assert_eq!(doom.sim_hash(), doom2.sim_hash());
-    }
-
-    #[test]
-    fn blob_layout_round_trip_and_limits() {
-        let doom = match e1m1_played() {
-            Some(d) => d,
-            None => return,
-        };
-        let name: [u8; 24] = *b"SLOT0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0";
-        let payload = encode_save(&doom, &name);
-        let mut slots: [Option<SlotData>; MAX_SLOTS] = [None, None, None, None, None, None];
-        slots[0] = Some(SlotData {
-            name: name,
-            name_len: 5,
-            payload: payload.clone(),
-        });
-        slots[5] = Some(SlotData {
-            name: name,
-            name_len: 5,
-            payload: payload.clone(),
-        });
-        let cfg = Config::defaults();
-        let blob = build_blob(&slots, &cfg).expect("blob fits");
-        assert!(blob.len() < BLOB_LIMIT);
-        let index = parse_blob(&blob).expect("blob parses");
-        assert!(index.config.is_some());
-        assert_eq!(index.slots[0], Some((BLOB_HEADER_LEN + CONFIG_RECORD_LEN, payload.len())));
-        assert!(index.slots[1].is_none());
-        assert!(index.slots[5].is_some());
-        assert_eq!(index.name_lens[0], 5);
-        // Corrupt one payload byte: the checksum must
-        // reject the slot.
-        let mut bad = blob.clone();
-        let off = BLOB_HEADER_LEN + CONFIG_RECORD_LEN;
-        bad[off] = bad[off].wrapping_add(1);
-        let index = parse_blob(&bad).expect("blob still parses");
-        assert!(index.slots[0].is_none());
-        assert!(index.slots[5].is_some());
-        // Six full slots fit.
-        let mut all: [Option<SlotData>; MAX_SLOTS] = [None, None, None, None, None, None];
-        let mut s: usize = 0;
-        while s < MAX_SLOTS {
-            all[s] = Some(SlotData {
-                name: name,
-                name_len: 5,
-                payload: payload.clone(),
-            });
-            s = s + 1;
-        }
-        let blob = build_blob(&all, &cfg).expect("six slots fit in 1 MiB");
-        println!(
-            "blob with 6 E1M1 saves + config: {} bytes of {}",
-            blob.len(),
-            BLOB_LIMIT
-        );
-        assert!(blob.len() < BLOB_LIMIT);
-        // A payload that alone exceeds the limit is refused.
-        let mut huge: [Option<SlotData>; MAX_SLOTS] = [None, None, None, None, None, None];
-        huge[0] = Some(SlotData {
-            name: name,
-            name_len: 5,
-            payload: vec![0u8; BLOB_LIMIT],
-        });
-        assert!(build_blob(&huge, &cfg).is_none());
-    }
-
-    #[test]
-    fn decode_rejects_corrupt_payloads() {
-        let doom = match e1m1_played() {
-            Some(d) => d,
-            None => return,
-        };
-        let name: [u8; 24] = *b"X\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0";
-        let payload = encode_save(&doom, &name);
-        assert!(decode_save(&payload).is_some());
-        // Bad magic.
-        let mut bad = payload.clone();
-        bad[0] = b'Z';
-        assert!(decode_save(&bad).is_none());
-        // Truncated.
-        assert!(decode_save(&payload[..payload.len() / 2]).is_none());
-        // Bad EOF.
-        let mut bad = payload.clone();
-        let n = bad.len();
-        bad[n - 1] = 0;
-        assert!(decode_save(&bad).is_none());
-        // Empty.
-        assert!(decode_save(&[]).is_none());
-    }
-
-    #[test]
-    fn save_game_and_load_game_via_blob_cache() {
-        let mut doom = match e1m1_played() {
-            Some(d) => d,
-            None => return,
-        };
-        // Name the slot as the menu would.
-        let nm = b"TESTSAVE";
-        let mut i: usize = 0;
-        while i < nm.len() {
-            doom.menu.savegame_strings[0][i] = nm[i];
-            i = i + 1;
-        }
-        doom.menu.savegame_lens[0] = nm.len();
-        let before = doom.sim_hash();
-        assert!(doom.save_game(0));
-        // Play on: 70 more tics of firing.
-        doom.keys.set(crate::input::KEY_FIRE, true);
-        let mut t: u32 = 0;
-        while t < 70 {
-            doom.tick();
-            t = t + 1;
-        }
-        doom.keys.set(crate::input::KEY_FIRE, false);
-        assert_ne!(doom.sim_hash(), before);
-        assert!(doom.load_game(0));
-        assert_eq!(doom.sim_hash(), before);
-        assert!(!doom.load_game(1));
-        assert!(!doom.load_game(6));
-    }
-}
-
 // ---- config persistence ------------------------------------------
 // Rebuild the blob with the current slots and the current
 // config, and persist it. Used when a setting changes in

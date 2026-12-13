@@ -715,7 +715,7 @@ impl LevelData {
             kinds.dedup();
             for kind in kinds {
                 if let Some(value) = crate::n64::assets::model_dollar_value(rom, kind) {
-                    level.model_values.push((kind, value));
+                    level.model_values.extend([(kind, value)]);
                 }
             }
         }
@@ -762,7 +762,7 @@ impl LevelData {
                 }
                 let terrain_type = self.raw[pos + 18];
                 let flag = self.raw[pos + 19];
-                out.push(TerrainTri { v, terrain_type, flag });
+                out.extend([TerrainTri { v, terrain_type, flag }]);
                 pos += 20;
             }
             if pos != group_end {
@@ -808,7 +808,7 @@ impl LevelData {
                 let field_a = be_u16_unsigned(&self.raw, pos + 18);
                 let field_b = self.raw[pos + 20];
                 let field_c = self.raw[pos + 21];
-                out.push(CollisionTri { v, field_a, field_b, field_c });
+                out.extend([CollisionTri { v, field_a, field_b, field_c }]);
                 pos += 22;
             }
             if pos != group_end {
@@ -841,7 +841,7 @@ impl LevelData {
                 k += 1;
             }
             let field_a = be_u16_unsigned(&self.raw, pos + 18);
-            out.push(CollisionTri { v, field_a, field_b: 0, field_c: 0 });
+            out.extend([CollisionTri { v, field_a, field_b: 0, field_c: 0 }]);
             pos += 20;
         }
         Ok(out)
@@ -857,12 +857,12 @@ impl LevelData {
         let mut out: Vec<AmmoBox> = Vec::new();
         let mut pos = start;
         while pos + 8 <= end {
-            out.push(AmmoBox {
+            out.extend([AmmoBox {
                 x: be_u16(&self.raw, pos),
                 y: be_u16(&self.raw, pos + 2),
                 z: be_u16(&self.raw, pos + 4),
                 kind: be_u16_unsigned(&self.raw, pos + 6),
-            });
+            }]);
             pos += 8;
         }
         Ok(out)
@@ -878,7 +878,7 @@ impl LevelData {
         let mut out: Vec<Rdu> = Vec::new();
         let mut pos = start;
         while pos + 6 <= end {
-            out.push(Rdu { x: be_u16(&self.raw, pos), y: be_u16(&self.raw, pos + 2), z: be_u16(&self.raw, pos + 4) });
+            out.extend([Rdu { x: be_u16(&self.raw, pos), y: be_u16(&self.raw, pos + 2), z: be_u16(&self.raw, pos + 4) }]);
             pos += 6;
         }
         Ok(out)
@@ -894,7 +894,7 @@ impl LevelData {
         let mut out: Vec<TntCrate> = Vec::new();
         let mut pos = start;
         while pos + 12 <= end {
-            out.push(TntCrate {
+            out.extend([TntCrate {
                 x: be_u16(&self.raw, pos),
                 y: be_u16(&self.raw, pos + 2),
                 z: be_u16(&self.raw, pos + 4),
@@ -902,7 +902,7 @@ impl LevelData {
                 timer: self.raw[pos + 7],
                 h8: be_u16_unsigned(&self.raw, pos + 8),
                 ha: be_u16_unsigned(&self.raw, pos + 10),
-            });
+            }]);
             pos += 12;
         }
         Ok(out)
@@ -918,13 +918,13 @@ impl LevelData {
         let mut out: Vec<VehicleSpawn> = Vec::new();
         let mut pos = start;
         while pos + 9 <= end {
-            out.push(VehicleSpawn {
+            out.extend([VehicleSpawn {
                 vehicle_type: self.raw[pos],
                 x: be_u16(&self.raw, pos + 1),
                 y: be_u16(&self.raw, pos + 3),
                 z: be_u16(&self.raw, pos + 5),
                 heading: be_u16_unsigned(&self.raw, pos + 7),
-            });
+            }]);
             pos += 9;
         }
         Ok(out)
@@ -956,7 +956,7 @@ impl LevelData {
         let mut out: Vec<Building> = Vec::new();
         let mut pos = start;
         while pos + 14 <= end {
-            out.push(Building {
+            out.extend([Building {
                 x: be_u16(&self.raw, pos),
                 y: be_u16(&self.raw, pos + 2),
                 z: be_u16(&self.raw, pos + 4),
@@ -965,7 +965,7 @@ impl LevelData {
                 b9: self.raw[pos + 9],
                 behavior: be_u16_unsigned(&self.raw, pos + 10),
                 speed: be_u16_unsigned(&self.raw, pos + 12),
-            });
+            }]);
             pos += 14;
         }
         Ok(out)

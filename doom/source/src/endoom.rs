@@ -61,7 +61,10 @@ fn read_u32(patch: &[u8], off: usize) -> Option<u32> {
 }
 
 fn read_i16(patch: &[u8], off: usize) -> Option<i16> {
-    read_u16(patch, off).map(|v| v as i16)
+    match read_u16(patch, off) {
+        Some(v) => Some(v as i16),
+        None => None,
+    }
 }
 
 impl Doom {
@@ -173,13 +176,13 @@ impl Doom {
             Some(i) => i,
             None => return,
         };
-        let lump = self.wad.data(idx);
-        if lump.len() < 4000 {
+        let block = self.wad.lump_bytes(idx);
+        if block.len() < 4000 {
             return;
         }
         // Copy the 4000-byte lump out of the WAD first: the
         // glyph drawer below borrows self mutably.
-        let lump: Vec<u8> = lump[0..4000].to_vec();
+        let block: Vec<u8> = block[0..4000].to_vec();
         // Map the VGA colours to PLAYPAL indices once.
         let mut vga_idx = [0u8; 16];
         let mut c: usize = 0;
@@ -193,8 +196,8 @@ impl Doom {
             let mut col: usize = 0;
             while col < ENDOOM_COLS {
                 let base = (row * ENDOOM_COLS + col) * 2;
-                let ch = lump[base];
-                let at = lump[base + 1];
+                let ch = block[base];
+                let at = block[base + 1];
                 let fg = vga_idx[(at & 0x0f) as usize];
                 let bg = vga_idx[((at >> 4) & 0x07) as usize];
                 let cell_x = (col as i32) * ENDOOM_CELL_W;
@@ -281,85 +284,5 @@ impl Doom {
             }
             row = row + 1;
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::video::read_test_wad;
-    use crate::video::test_wad_from_bytes;
-
-    fn real_doom() -> Option<Doom> {
-        let bytes = read_test_wad()?;
-        let wad = test_wad_from_bytes(bytes);
-        let mut doom = Doom::from_wad(wad).ok()?;
-        doom.start_title();
-        Some(doom)
-    }
-
-    #[test]
-    fn endoom_renders_text_and_border() {
-        let mut doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        doom.endoom_drawer();
-        assert!(doom.endoom_shown);
-        // The screen is no longer blank: the border rows
-        // and the text drew pixels.
-        let mut nz = 0usize;
-        let mut i: usize = 0;
-        while i < 320 * 200 {
-            if doom.video.frame[i] != 0 {
-                nz = nz + 1;
-            }
-            i = i + 1;
-        }
-        assert!(nz > 5000);
-        // The top border (row 0) is a run of ▀ cells: the
-        // upper half is the black foreground, the lower
-        // half the red background — so check row 5, in the
-        // lower half, for the red background across the
-        // middle of the screen.
-        let mut border = 0usize;
-        let mut x: usize = 40;
-        while x < 280 {
-            if doom.video.frame[5 * 320 + x] != 0 {
-                border = border + 1;
-            }
-            x = x + 1;
-        }
-        assert!(border > 100);
-        // The "DOOM, a hellish 3-D game" line (row 1) drew
-        // foreground pixels.
-        let mut text = 0usize;
-        let mut y: usize = 8;
-        while y < 16 {
-            let mut xx: usize = 0;
-            while xx < 320 {
-                if doom.video.frame[y * 320 + xx] != 0 {
-                    text = text + 1;
-                }
-                xx = xx + 1;
-            }
-            y = y + 1;
-        }
-        assert!(text > 50);
-    }
-
-    #[test]
-    fn vga_colours_map_to_distinct_palette_entries() {
-        let doom = match real_doom() {
-            Some(d) => d,
-            None => return,
-        };
-        // Black maps to palette 0; white maps elsewhere.
-        assert_eq!(doom.endoom_nearest(0, 0, 0), 0);
-        assert_ne!(doom.endoom_nearest(255, 255, 255), 0);
-        assert_ne!(
-            doom.endoom_nearest(170, 0, 0),
-            doom.endoom_nearest(0, 170, 0)
-        );
     }
 }

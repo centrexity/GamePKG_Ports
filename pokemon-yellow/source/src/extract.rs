@@ -263,7 +263,7 @@ fn ex_extract_tilesets(save_grant: u64, manifest: &[u8], rom_data: &[u8]) -> boo
         json_build::jb_object_add(&mut entry, "id", &json_build::jb_string(const_name));
         let mut source_text = String::from("ROM:Tilesets[");
         source_text.push_str(&json_build::jb_number(index));
-        source_text.push(']');
+        source_text.extend([']']);
         json_build::jb_object_add(&mut entry, "source", &json_build::jb_string(&source_text));
         let mut header = json_build::jb_array_begin();
         let mut header_index = 0usize;
@@ -798,7 +798,7 @@ fn ex_extract_maps(save_grant: u64, manifest: &[u8], rom_data: &[u8]) -> bool {
 
         let mut source = String::from("ROM:");
         source.push_str(&ex_hex_byte(header_bank as u8));
-        source.push(':');
+        source.extend([':']);
         source.push_str(&ex_hex_word(header_address));
         let mut sram = json_build::jb_object_begin();
         let object_bytes = rom::rom_slice(
@@ -1135,7 +1135,7 @@ fn ex_extract_sprites(save_grant: u64, manifest: &[u8], rom_data: &[u8]) -> bool
         }
         let mut source = String::from("ROM:SpriteSheetPointerTable[");
         source.push_str(&json_build::jb_number(index));
-        source.push(']');
+        source.extend([']']);
         let mut entry = json_build::jb_object_begin();
         json_build::jb_object_add(&mut entry, "frames", &json_build::jb_number(lengths.2));
         json_build::jb_object_add(&mut entry, "id", &json_build::jb_string(const_name.as_str()));
@@ -1295,8 +1295,8 @@ fn ex_hex_value(value: usize) -> String {
     let mut out = String::from("_");
     let high = ((value >> 4) & 0x0f) as usize;
     let low = (value & 0x0f) as usize;
-    out.push(digits[high] as char);
-    out.push(digits[low] as char);
+    out.extend([digits[high] as char]);
+    out.extend([digits[low] as char]);
     out
 }
 
@@ -1311,9 +1311,9 @@ fn ex_byte_token(value: u8) -> String {
     let digits = b"0123456789ABCDEF";
     let high = ((value >> 4) & 0x0f) as usize;
     let low = (value & 0x0f) as usize;
-    out.push(digits[high] as char);
-    out.push(digits[low] as char);
-    out.push('}');
+    out.extend([digits[high] as char]);
+    out.extend([digits[low] as char]);
+    out.extend(['}']);
     out
 }
 
@@ -1509,7 +1509,7 @@ fn ex_extract_moves(save_grant: u64, manifest: &[u8], rom_data: &[u8]) -> bool {
 
         let mut source = String::from("ROM:Moves[");
         source.push_str(&json_build::jb_number(index + 1));
-        source.push(']');
+        source.extend([']']);
         let mut entry = json_build::jb_object_begin();
         json_build::jb_object_add(&mut entry, "accuracy", &json_build::jb_number(ex_round_ratio(move_row[4] as usize * 100, 255)));
         json_build::jb_object_add(&mut entry, "anim", &anim);
@@ -1953,7 +1953,7 @@ fn ex_extract_battle_anims(save_grant: u64, manifest: &[u8], rom_data: &[u8]) ->
         json_build::jb_array_end(&mut sequence);
         let mut source = String::from("ROM:AttackAnimationPointers[");
         source.push_str(&json_build::jb_number(index));
-        source.push(']');
+        source.extend([']']);
         let mut entry = json_build::jb_object_begin();
         json_build::jb_object_add(&mut entry, "seq", &sequence);
         json_build::jb_object_add(&mut entry, "source", &json_build::jb_string(source.as_str()));
@@ -2085,7 +2085,7 @@ fn ex_nybbles(raw: &[u8], count: usize) -> Vec<usize> {
 fn ex_number_padded2(value: usize) -> String {
     let mut out = String::new();
     if value < 10 {
-        out.push('0');
+        out.extend(['0']);
     }
     out.push_str(&json_build::jb_number(value));
     out
@@ -2159,7 +2159,7 @@ fn ex_extract_items(save_grant: u64, manifest: &[u8], rom_data: &[u8]) -> bool {
         let price_raw = rom::rom_slice(rom_data, prices_bank, prices_address + index * 3, 3);
         let mut source = String::from("ROM:ItemNames[");
         source.push_str(&json_build::jb_number(index + 1));
-        source.push(']');
+        source.extend([']']);
         let mut entry = json_build::jb_object_begin();
         json_build::jb_object_add(&mut entry, "id", &json_build::jb_string(item_id.as_str()));
         json_build::jb_object_add(&mut entry, "index", &json_build::jb_number(index + 1));
@@ -2227,7 +2227,7 @@ fn ex_extract_items(save_grant: u64, manifest: &[u8], rom_data: &[u8]) -> bool {
         json_build::jb_object_end(&mut machine);
         let mut source = String::from("ROM:TechnicalMachinePrices[");
         source.push_str(&json_build::jb_number(index + 1));
-        source.push(']');
+        source.extend([']']);
         let mut entry = json_build::jb_object_begin();
         json_build::jb_object_add(&mut entry, "id", &json_build::jb_string(item_id.as_str()));
         json_build::jb_object_add(&mut entry, "machine", &machine);
@@ -2308,7 +2308,7 @@ fn ex_extract_type_chart(save_grant: u64, manifest: &[u8], rom_data: &[u8]) -> b
             None => return false,
         };
         let mut location = json_build::jb_number(bank);
-        location.push(':');
+        location.extend([':']);
         location.push_str(&json_build::jb_number(address));
         let mut seen = false;
         let mut seen_index = 0usize;
@@ -2928,7 +2928,7 @@ fn ex_dex_entry(manifest: &[u8], rom_data: &[u8], index: usize, species: &str) -
                 None => {
                     let mut fallback = String::from("_DexEntry_");
                     fallback.push_str(ex_hex_padded(text_bank, 2).as_str());
-                    fallback.push('_');
+                    fallback.extend(['_']);
                     fallback.push_str(ex_hex_padded(text_address, 4).as_str());
                     fallback
                 }
@@ -2937,7 +2937,7 @@ fn ex_dex_entry(manifest: &[u8], rom_data: &[u8], index: usize, species: &str) -
         None => {
             let mut fallback = String::from("_DexEntry_");
             fallback.push_str(ex_hex_padded(text_bank, 2).as_str());
-            fallback.push('_');
+            fallback.extend(['_']);
             fallback.push_str(ex_hex_padded(text_address, 4).as_str());
             fallback
         }
@@ -3203,7 +3203,7 @@ fn ex_extract_pokemon(save_grant: u64, manifest: &[u8], rom_data: &[u8]) -> bool
         };
         let mut source = String::from("ROM:BaseStats[");
         source.push_str(&json_build::jb_number(dex));
-        source.push(']');
+        source.extend([']']);
 
         let mut entry = json_build::jb_object_begin();
         json_build::jb_object_add(&mut entry, "id", &json_build::jb_string(species.as_str()));
@@ -3758,10 +3758,10 @@ fn ex_extract_trainers(save_grant: u64, manifest: &[u8], rom_data: &[u8]) -> boo
                                 json_build::jb_object_add(&mut special_entry, "moves", &rows);
                                 json_build::jb_object_end(&mut special_entry);
                                 if special_rebuilt.len() > 1 {
-                                    special_rebuilt.push(',');
+                                    special_rebuilt.extend([',']);
                                 }
                                 special_rebuilt.push_str(special_entry.as_str());
-                                special_rebuilt.push(']');
+                                special_rebuilt.extend([']']);
                                 let mut before = ex_trainer_copy_json(
                                     &entry_json.as_bytes()[0..special_range.0]);
                                 let mut after = ex_trainer_copy_json(
@@ -3799,11 +3799,11 @@ fn ex_extract_trainers(save_grant: u64, manifest: &[u8], rom_data: &[u8]) -> boo
                         let mut special_list = json_build::jb_array_begin();
                         json_build::jb_array_add(&mut special_list, &special_entry);
                         json_build::jb_array_end(&mut special_list);
-                        rebuilt.push(',');
+                        rebuilt.extend([',']);
                         json_build::jb_quote("specialMoves", &mut rebuilt);
-                        rebuilt.push(':');
+                        rebuilt.extend([':']);
                         rebuilt.push_str(special_list.as_str());
-                        rebuilt.push('}');
+                        rebuilt.extend(['}']);
                         let mut new_out = json_build::jb_object_begin();
                         let keys = json::jq_object_keys(out_table.as_bytes());
                         let mut ki = 0usize;
@@ -3852,13 +3852,13 @@ fn ex_extract_trainers(save_grant: u64, manifest: &[u8], rom_data: &[u8]) -> boo
                     if entry_json.len() > 0 && entry_json.as_bytes()[entry_json.len() - 1] == b'}' {
                         let mut rebuilt = ex_trainer_copy_json(
                             &entry_json.as_bytes()[0..entry_json.len() - 1]);
-                        rebuilt.push(',');
+                        rebuilt.extend([',']);
                         json_build::jb_quote("picJessieJames", &mut rebuilt);
-                        rebuilt.push(':');
+                        rebuilt.extend([':']);
                         let mut full = String::from("assets/generated/");
                         full.push_str(relative);
                         rebuilt.push_str(json_build::jb_string(full.as_str()).as_str());
-                        rebuilt.push('}');
+                        rebuilt.extend(['}']);
                         entry_json = rebuilt;
                     }
                 }
@@ -3977,7 +3977,7 @@ fn ex_extract_encounters(save_grant: u64, manifest: &[u8], rom_data: &[u8]) -> b
             let water = tables.1;
             let mut source = String::from("ROM:");
             source.push_str(ex_trainer_source_hex2(pointers_bank as u8).as_str());
-            source.push(':');
+            source.extend([':']);
             source.push_str(ex_trainer_source_hex4(pointer_address).as_str());
 
             let mut entry = json_build::jb_object_begin();
@@ -4040,7 +4040,7 @@ fn ex_text_glyph(manifest: &[u8], value: usize) -> String {
 
     let mut fallback = String::from("{BYTE:");
     fallback.push_str(ex_hex_padded(value, 2).as_str());
-    fallback.push('}');
+    fallback.extend(['}']);
 
     let charmap_range = match ex_member_field(manifest, "charmap") {
         Some(found) => found,
@@ -4068,9 +4068,9 @@ fn ex_text_glyph(manifest: &[u8], value: usize) -> String {
         }
         if plain {
             let mut converted = String::new();
-            converted.push('{');
+            converted.extend(['{']);
             json::jq_write_utf8(&mut converted, &glyph_bytes[1..last]);
-            converted.push('}');
+            converted.extend(['}']);
             return converted;
         }
     }
@@ -4365,7 +4365,7 @@ fn ex_extract_text(save_grant: u64, manifest: &[u8], rom_data: &[u8]) -> bool {
                 None => return false,
             };
             let mut key = String::from(label);
-            key.push('.');
+            key.extend(['.']);
             key.push_str(json_build::jb_number(entry_number).as_str());
             json_build::jb_object_add(
                 &mut texts_json,
@@ -4589,22 +4589,22 @@ fn aa_symbol(manifest: &[u8], name: &str) -> Option<(usize, usize)> {
 fn aa_number_padded2(value: usize) -> String {
     let mut out = String::new();
     if value < 10 {
-        out.push('0');
+        out.extend(['0']);
     }
     out.push_str(&json_build::jb_number(value));
     out
 }
 
 fn aa_wav_u16(out: &mut Vec<u8>, value: usize) {
-    out.push((value % 256) as u8);
-    out.push(((value / 256) % 256) as u8);
+    out.extend([(value % 256) as u8]);
+    out.extend([((value / 256) % 256) as u8]);
 }
 
 fn aa_wav_u32(out: &mut Vec<u8>, value: usize) {
-    out.push((value % 256) as u8);
-    out.push(((value / 256) % 256) as u8);
-    out.push(((value / 65536) % 256) as u8);
-    out.push(((value / 16777216) % 256) as u8);
+    out.extend([(value % 256) as u8]);
+    out.extend([((value / 256) % 256) as u8]);
+    out.extend([((value / 65536) % 256) as u8]);
+    out.extend([((value / 16777216) % 256) as u8]);
 }
 
 fn aa_i16_le(level: f64) -> [u8; 2] {
@@ -4656,10 +4656,10 @@ fn aa_write_pika_wavs(
                     off_level
                 };
                 let sample_bytes = aa_i16_le(sample_level);
-                pcm.push(sample_bytes[0]);
-                pcm.push(sample_bytes[1]);
-                pcm.push(sample_bytes[0]);
-                pcm.push(sample_bytes[1]);
+                pcm.extend([sample_bytes[0]]);
+                pcm.extend([sample_bytes[1]]);
+                pcm.extend([sample_bytes[0]]);
+                pcm.extend([sample_bytes[1]]);
                 if shift == 0 {
                     break;
                 }
@@ -4749,7 +4749,7 @@ fn ex_extract_audio(save_grant: u64, manifest: &[u8], rom_data: &[u8]) -> bool {
         let chunk = rom::rom_slice(rom_data, bank, 0x4000, 0x4000);
         let mut at = 0usize;
         while at < 0x4000 {
-            program_bytes.push(chunk[at]);
+            program_bytes.extend([chunk[at]]);
             at += 1;
         }
         bank_index += 1;
@@ -5245,21 +5245,21 @@ fn fd_json_remove(key: &str) -> ExJsonOverride {
 
 fn fd_object_add_raw(out: &mut String, key: &str, raw: &[u8]) {
     if out.len() > 1 {
-        out.push(',');
+        out.extend([',']);
     }
     json_build::jb_quote(key, out);
-    out.push(':');
+    out.extend([':']);
     json::jq_write_utf8(out, raw);
 }
 
 fn fd_object_add_index_raw(out: &mut String, index: usize, raw: &[u8]) {
     if out.len() > 1 {
-        out.push(',');
+        out.extend([',']);
     }
     let mut marker = String::from("#");
     marker.push_str(&json_build::jb_number(index));
     json_build::jb_quote(marker.as_str(), out);
-    out.push(':');
+    out.extend([':']);
     json::jq_write_utf8(out, raw);
 }
 
@@ -6997,7 +6997,7 @@ fn fd_extract_pikachu_pics(
             if tilemap_value != 0 {
                 let mut overlay_name = String::from("pikapic_");
                 overlay_name.push_str(&json_build::jb_number(id));
-                overlay_name.push('_');
+                overlay_name.extend(['_']);
                 overlay_name.push_str(&json_build::jb_number(tilemap_value));
                 overlay_name.push_str(".png");
                 let mut already = false;

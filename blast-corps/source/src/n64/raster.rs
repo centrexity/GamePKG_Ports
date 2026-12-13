@@ -1157,7 +1157,7 @@ impl DeferredDraw {
             }
             i += 1;
         }
-        self.textures.push(t.clone());
+        self.textures.extend([t.clone()]);
         Some((self.textures.len() - 1) as u32)
     }
 }
@@ -1259,7 +1259,7 @@ impl Rasterizer {
         let mut zbuf: Vec<f32> = Vec::new();
         let mut i = 0usize;
         while i < FB_WIDTH * FB_HEIGHT {
-            zbuf.push(1.0);
+            zbuf.extend([1.0]);
             i += 1;
         }
         Rasterizer {
@@ -1723,7 +1723,7 @@ impl Rasterizer {
         let mut seen: Vec<u32> = Vec::new();
         let mut i = 0usize;
         while i < self.fb.pixels.len() {
-            seen.push(self.fb.pixels[i] & 0xFFFFFF00);
+            seen.extend([self.fb.pixels[i] & 0xFFFFFF00]);
             i += 1;
         }
         seen.sort_unstable();

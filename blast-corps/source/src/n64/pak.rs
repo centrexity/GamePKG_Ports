@@ -690,7 +690,7 @@ impl SaveBackend for MemSave {
                     i += 1;
                 }
                 entry.ext_name[0] = (p as u8) + 0x11;
-                out.push(entry);
+                out.extend([entry]);
             }
             p += 1;
         }
@@ -1232,7 +1232,7 @@ impl<B: SaveBackend> PakState<B> {
             let mut lines = Vec::new();
             let mut i = 0usize;
             while i < entries.len() {
-                lines.push(entries[i].format_line());
+                lines.extend([entries[i].format_line()]);
                 i += 1;
             }
             (lines, true)

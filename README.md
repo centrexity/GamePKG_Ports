@@ -27,19 +27,30 @@ Review the [published creator fingerprint](creator-identity.json) before approvi
 
 ## Available ports
 
+The stable catalog contains ports that have completed the GamePKG native-services migration:
+
 | Port | Recipe | Requirements |
 | --- | --- | --- |
-| PC - Cube 2: Sauerbraten | [cube2](cube2) | GamePKG 0.1.15 on Linux and an original Sauerbraten installation; see [setup](CUBE2.md) |
-| PC - DOOM | [doom](doom) | Current GamePKG main with the pinned DOOM engine and your own DOOM.WAD/DOOM2.WAD |
-| SNES - Zelda3 | [zelda3](zelda3) | GamePKG 0.1.6 or newer and your own Zelda: A Link to the Past (USA) ROM |
-| GamePKG - Arkanoo | [arkanoo](arkanoo) | GamePKG |
-| GamePKG - 2048 | [2048](2048) | GamePKG |
-| XBOX - Halo: Combat Evolved | [halo](halo) | GamePKG 0.1.17 or newer. On 64-bit Linux the default is linux-x86_64. 32-bit Linux and both Windows cross builds are ready. You supply the Xbox disc or extracted maps. The package has no Halo assets and no OpenCE source. See [HALO.md](HALO.md). |
-| Pokemon Yellow | [pokemon-yellow](pokemon-yellow) | GamePKG 0.2.3 native services and your own clean Pokemon Yellow (UE) ROM. No ROM or extracted assets are included. |
+| GamePKG - 2048 | [2048](2048) | GamePKG with native services |
+| GamePKG - Arkanoo | [arkanoo](arkanoo) | GamePKG with native services |
+| PC - DOOM | [doom](doom) | GamePKG 0.1.38 or newer and your own DOOM.WAD/DOOM2.WAD |
+| GB - Pokemon Yellow | [pokemon-yellow](pokemon-yellow) | GamePKG native services and your own clean Pokemon Yellow (UE) ROM. No ROM or extracted assets are included. |
+| GC - Super Mario Sunshine | [super-mario-sunshine](super-mario-sunshine) | GamePKG native services and your own supported GMSE01 disc image (including RVZ). No Nintendo code or assets are included. See [SMS.md](SMS.md). |
 | N64 - Blast Corps | [blast-corps](blast-corps) | GamePKG 0.1.38 or newer and your own Blast Corps (USA) (Rev 1) ROM. No ROM or extracted assets are included. |
 | PS1 - Twisted Metal 2 | [twisted-metal-2](twisted-metal-2) | GamePKG 0.1.38 or newer and your own Twisted Metal 2 (USA) PS1 disc. No ROM or extracted assets are included. |
 
-| GC - Super Mario Sunshine | [super-mario-sunshine](super-mario-sunshine) | GamePKG native services and your own supported GMSE01 disc image (including RVZ). No Nintendo code or assets are included. See [SMS.md](SMS.md). |
+These recipes remain in the repository but are not in the stable catalog until their
+games move from built-in engines to GamePKG native services:
+
+| Port | Recipe | Status |
+| --- | --- | --- |
+| PC - Cube 2: Sauerbraten | [cube2](cube2) | Built-in engine; source preview |
+| SNES - Zelda3 | [zelda3](zelda3) | Built-in engine; source preview |
+| XBOX - Halo: Combat Evolved | [halo](halo) | Built-in engine; source preview |
+| XBOX - Burnout 3: Takedown | [takedawn](takedawn) | Built-in engine; source preview |
+
+GamePKG 0.1.38 rejects packages that still use the old runtime, so these four are
+deliberately absent from the release catalog rather than published as broken entries.
 
 ## Native gameplay preview
 
@@ -51,7 +62,8 @@ Select your original supported Xbox USA ISO, read in place, and set the memory c
 
 Local native game builds pass on Linux and physical Windows. The shared shortcut policy passes 983,047 checks on each of Linux64, Linux32 and physical Windows64; the settings reader passes 271 original checks and three launch-override configurations on Linux64 and Linux32. These component checks do not establish physical-keyboard/window-transition or complete gameplay qualification. Steady 60 FPS throughout all events, under-10-ms frame work, and complete multiplayer/campaign coverage remain open. The near-view-plane perspective correction eliminates the reproduced road-lettering disappearance in bounded Linux and actual Windows countdown captures; original native Crash controls and menu return still pass. See the host's [native validation record](https://github.com/centrexity/GamePKG/blob/native-takedawn-rust-preview/docs/native-windows-gameplay-validation.md).
 
-The source catalog targets the next v0.1.8 ports release. Its new downloads are not yet published; importing the stable catalog does not install this source preview. Maintainers can pack a local preview using a source-built GamePKG 0.1.24:
+Takedawn remains a source preview and is not in the stable catalog until it moves to
+GamePKG native services. Maintainers can pack a local preview using a current GamePKG CLI:
 
 ```sh
 gamepkg pack takedawn --output takedawn.gamepkg --key /private/existing-creator.key
@@ -93,7 +105,7 @@ python3 tools/package_ports.py --cli /path/to/gamepkg --key /private/release.key
 
 This is a maintainer tool; players need no Python. It checks catalog/package metadata, creator identity, signatures, dependency-free source and excluded file types, then writes the signed packages listed in the catalog, the catalog, the public identity and checksums. Upload only the explicit `release_assets` it reports, never the verification folder or private key. Verify builds/playback locally, publish the tagged release, then test repository-URL import and each downloaded signature in a fresh library. Never replace assets in an already published release; create a higher version for changes.
 
-Pushing a `vX.Y.Z` tag runs `.github/workflows/release.yml`. That job builds the GamePKG `main` pack CLI, signs every catalog package with the `GAMEPKG_PORTS_RELEASE_KEY` secret, and uploads the assets. The secret must be the existing creator seed whose public key is in `creator-identity.json`. GamePKG `main` must already contain the external-engine catalog before the Halo package can be signed. The catalog download URLs for this source tree point at `v0.1.6`/`v0.1.7`/`v0.1.8` as listed. Older published releases stay as they were published.
+Pushing a `vX.Y.Z` tag runs `.github/workflows/release.yml`. That job builds the GamePKG `main` pack CLI, signs every catalog package with the `GAMEPKG_PORTS_RELEASE_KEY` secret, and uploads the assets. The secret must be the existing creator seed whose public key is in `creator-identity.json`. The catalog download URLs and update URLs all point at the release being prepared. Older published releases stay as they were published.
 
 ## Thumbnail artwork
 
