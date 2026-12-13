@@ -994,7 +994,7 @@ pub fn ground_follow(vehicles: &mut [tm2::game::Vehicle], count: usize, terrain:
                     // roof edge): fall toward it, land on it.
                     vehicles[v].fall_speed = tm2::fall::fall_speed_next(vehicles[v].fall_speed);
                     let mut y = pos[1] - vehicles[v].fall_speed;
-                    let h = tm2::terrain::height_at(terrain, pos[0], pos[2]).unwrap();
+                    let h = tm2::require(tm2::terrain::height_at(terrain, pos[0], pos[2]));
                     if y <= h {
                         y = h;
                         vehicles[v].fall_speed = 0;

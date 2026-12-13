@@ -992,7 +992,7 @@ impl<B: SaveBackend> PakState<B> {
                         // Write-through: mark the note valid after
                         // the data lands, like the original's
                         // cmd-21 semaphore put after a save.
-                        let mut note = self.notes[p].clone().unwrap();
+                        let Some(mut note) = self.notes[p].clone() else { return 0; };
                         note.set_semaphore(PAK_SEMAPHORE_VALID);
                         match self.backend.write_note(player, &note) {
                             Ok(()) => {

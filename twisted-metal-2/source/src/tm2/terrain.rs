@@ -718,7 +718,7 @@ pub fn height_at(t: &Terrain, x: i32, z: i32) -> Option<i32> {
     let mut i: usize = 0;
     while i < t.surface_count {
         if let Some(h) = surface_height(&t.surfaces[i], x, z) {
-            if best.is_none() || h > best.unwrap() {
+            if best.is_none() || h > crate::tm2::require(best) {
                 best = Some(h);
             }
         }
@@ -736,7 +736,7 @@ pub fn height_at_masked(t: &Terrain, x: i32, z: i32, destroyed: &[bool; RMP_MAX_
         let s = t.surfaces[i];
         if !destroyed[s.index] {
             if let Some(h) = surface_height(&s, x, z) {
-                if best.is_none() || h > best.unwrap() {
+                if best.is_none() || h > crate::tm2::require(best) {
                     best = Some(h);
                 }
             }

@@ -930,3 +930,345 @@ the 10 ms standard (zero frames over 10 ms, not just means).
   (E1M3 stalled on autopilot survivability, not a port bug);
   real-host behaviour (ROM-grant timing, `gamepkg run`)
   unverified. No other known deviations remain.
+
+- **Better combat mode + E1M3 COMPLETE (2026-12-13, drives
+  v81–v97 in `~/workspace/doom-verification/`).** New per-tic
+  combat controller in the dev harness (`main.rs` only, guest
+  lib untouched): `X x y` combat-go and `R x y` room-clear
+  tokens. Unlike the old segment autopilot (turn standing
+  still, 12-tic stationary FIRE, idle tic between segments,
+  nearest-monster, no LOS check), it decides every tic and
+  combines keys like a player: turn toward the priority
+  target while strafing in an orbit, keeping shotgun range
+  (close on distant targets, back away from melee), firing
+  the tic the weapon is ready and aim is inside the target's
+  angular radius, dodging missiles perpendicular to their
+  flight. Target priority by threat (hitscan first, then
+  projectile, then melee unless imminent), LOS via
+  P_CheckSight, cover behaviour (several LOS hostiles or low
+  health pulls back to the R anchor), wall/obstacle
+  repulsion, hazard avoidance (damaging floors, deep drops),
+  door USE when progress stalls near a door line, and a
+  progress watchdog with wall-follow escape. Raw per-tic
+  input is recorded as `!KEYS:COUNT` segments (no idle tic)
+  so drives replay exactly. E1M2 drive re-validated
+  byte-identical (99/45, leveltime 8205, sim
+  `41372013`/`7b658eb7`, record identical).
+  Corrections to the earlier record: the key west of the
+  staircase (thing 18, type 6) is the **yellow** key, not
+  blue; the blue key is thing 19 (type 5) at (-160,-864).
+  The yellow door (ld 912/913, floor 304) is a secret, not
+  the exit route. Winning route: R room-clear at the
+  yellow-key entrance (79/99 → cleared, kills 12→15, 4
+  shots), north around the central block to the yellow key,
+  back, south around to the blue door, north-west route to
+  the blue key, back, blue door, outdoor sector 7, stairs
+  trigger ld 967, exit door, exit switch ld 982.
+  **E1M3 exit → intermission at leveltime 9783, health 7,
+  armor 64, ammo [200,28], kills 52/74, items 20/95;
+  E1M4 start leveltime 1, pos (2032,1120), health 7, armor
+  64, sim_hash `aa464c93`** (v97 log
+  `e1m3_drive_v97.log`). Health is low entering E1M4 — the
+  outdoor/stairs fight cost 51→6. E1M4–E1M9 in progress.
+  Note: the DOOM manifest `engine_version = ">=0.1.38,
+  <0.2.0"` excludes the current 0.2.3 host; not changed here.
+
+## Combat mode v2 + E1M4 complete (2026-12-13, drives v98–v115)
+
+Combat controller additions (main.rs only): target-abandon (no
+damage for 450 tics → ignore 350 tics, stops doorway fights);
+chaingun preference vs 2+ LOS hostiles, with shotgun kept vs
+melee targets under 210u; tighter shotgun aim tolerance
+atan(12/dist) clamped 3–12°; X tokens retreat toward their
+start position as cover when outnumbered (3+ LOS) or health
+<35. E1M2 drive re-validated unchanged (99/45, sim
+41372013/7b658eb7).
+
+E1M4 (Command Control) complete live, no cheats (v115):
+entered at 90 HP / 74 armor (E1M3 exit improved by the
+exit-plateau medikit detour + combat v2), medikit/stimpack
+detours, lift, chaingun, blue key — the tag-1 walk-trigger
+doors close after a wait, so the route re-triggers them via
+the north ring line (ld 676) both entering and leaving the
+blue-key ring. Stepwise room-clears south to the blue door
+and west to the yellow key, green armor + medikit, platform
+switch ld 592 pressed from 24u (63u missed), yellow door,
+raised platform to the exit ledge, exit switch ld 554.
+E1M4 kills 27/54. E1M5 start: pos (-224,-624), health 24,
+armor 93, ammo [239,43,20,1], sim_hash fed64cb9.
+
+## E1M5 progress (2026-12-13, drives v116–v157)
+
+New dev token Y x y: combat-go engaging only close threats
+(150u), for pit/nukage crossings. E1M5 (Phobos Lab) route
+worked out: stimpacks/green armor, north door, east stairs
+medikit, east corridor trigger ld 271 (spec 22) raises the
+nukage platform sector 91, platform east then north into the
+yellow-key room (yellow key obtained, health ~57), backtrack
+west corridor, yellow door ld 157, lift down to sector 18.
+Blocker: crossing the west pit (sector 19, nukage) to the
+switch ld 189 (spec 103, tag 2) that opens the east stairs
+door sector 82 — cage imps north/south of sector 18 swarm
+the crossing and kill the player (51 HP / 88 armor) in every
+variant tried (X, Y, stepwise R, north/south openings).
+Blue key, its switch ld 420 (tag 7), blue door and exit are
+route-mapped but not yet reached live.
+
+## Playthrough pinned + verification (2026-12-13)
+
+Lib test e1m3_e1m4_exit_to_e1m5 replays the recorded v115
+drive (playthrough_e1m1_e1m5.txt, raw ! segments + weapon
+digits supported in the test runner): E1M1->E1M5, ending
+E1M5 leveltime 42, pos (-224,-624), health 24, armor 93,
+ammo [239,43,20,1], sim_hash 81437bab. Two live drives
+deterministic identical. cargo test --release: 277 passed.
+cargo build --release clean. Hostcheck 0 errors.
+check_catalog.py passes. Guest lib: 0 real #[derive], no
+unsafe, std::fs test-only. E1M2 drive unchanged
+(99/45, sim 41372013/7b658eb7). Engine-version note stands:
+manifest >=0.1.38,<0.2.0 excludes the 0.2.3 host; not widened.
+
+## E1M5 complete (2026-12-13, drives v158–v174)
+
+West-pit crossing beaten. Diagnosis: sector 18's west wall is
+solid — the only pit entry is the north/south stairs to
+sector 9, and crossing ld 191/192 (spec 2, tag 4) into
+sector 9 opens both monster closets (sectors 31/39: imps,
+spectre, shotguys each); the cage sectors 20/35 release via
+spec 98 when the switch platform is entered. Winning route:
+trigger the closets, retreat to a chokepoint anchor on the
+north stairs and room-clear the funnel, then the far-west
+secret detour (sectors 7/5/3/0: radsuit, chainsaw,
+soulsphere) to enter the crossing strong, then a new dev
+token Z x y (push-go: combat-go that skips hazard steering
+and cover-retreat, which otherwise refuse/abort nukage
+crossings) across sector 19 to switch ld 189, back via
+sector 9, north lift sector 48, secret 49, west corridor,
+east stairs (door sector 82 opened by ld 189), demon funnel
+back to sector 89, sector-99 medikit detour via door 121,
+sector-100 east column + north strip, blue key + green
+armor, stairs, blue door, both sector-106 medikits, exit
+switch ld 409. E1M5 kills 91/91, exit leveltime 19664.
+E1M6 start: pos (32,-1376,48), health 44, armor 52, ammo
+[153,84,20,3], sim_hash c09c0b3b; drive end leveltime 62,
+sim_hash fc553ed1.
+
+Dev harness: --fast flag (Doom.fast, default false) skips
+sound_tick+display in tick() for drive iteration; verified
+byte-identical record/sim_hash with and without on the full
+drive. Route lessons: door auto-USE needs goal_dist > 60, so
+aim goals beyond doors, not inside door sectors; barrel
+obstacle repulsion blocks goal arrival within ~81u of a
+barrel; sector bboxes overlap — check real sector shapes
+(ASCII point-in-sector map) before placing waypoints.
+Reverted after regressing E1M4 (death wp 474): door-USE
+toward-goal filter, goal_dist threshold change, obstacle
+repulsion fade near goal. E1M4 drive is fragile to
+controller changes; fix via route tokens.
+
+Lib test e1m5_exit_to_e1m6 replays the recorded v174 drive
+(playthrough_e1m1_e1m6.txt): E1M1->E1M6, ending E1M6
+leveltime 62, pos (32,-1376), health 44, armor 52, ammo
+[153,84,20,3], sim_hash fc553ed1. Deterministic across two
+runs (fast + non-fast records byte-identical). cargo test
+--release: 278 passed. cargo build --release clean, zero
+warnings. Hostcheck 0 errors. check_catalog.py passes.
+Guest lib: 0 real #[derive], no unsafe. E1M2 drive unchanged
+(99/45, leveltime 8205, sim 41372013). E1M6–E1M9 next.
+
+## E1M6 complete (2026-12-13, drives w1–w26)
+
+E1M6 (Central Processing) complete live, no cheats, kills
+113/118, exit leveltime 26657. Route: stimpacks/shotgun/
+rockets at start, red key east first (blue key is behind
+the red door; pedestal crossing opens the tag-10 closets),
+chaingun + closet medikits, red door west, blue key,
+megaarmor/medikit sector 180 via a direct push-go nukage
+crossing (the radsuit detour north is a long nukage
+exposure — skip it) and the south stairs return loop to
+the start, north door, blue door east, switch ld 438 in
+sector 221 (press from 36u; 96u missed) opens tag-4 door
+242, sector-215 medikits, yellow key, rocket launcher +
+invis sector 190, medikit 152, lowered platform 151,
+nukage 149, lift sector 92 + yellow door 94, switch
+ld 822 in sector 51 (opens door 37), sector-34 medikit,
+funnel retreat to sector 41, sector-20 trigger/retreat
+cycles to the sector-95 anchor (open-ground and doorway
+room-clears both die to the demon/shotguy convergence),
+switch ld 599, closet funnel, spectre pit, exit switch
+ld 627. E1M7 start: pos (96,528), health 61, armor 16,
+ammo [89,99,60,19], sim_hash c2144d49; drive end
+leveltime 62, sim_hash 0c4c6960.
+
+Dev harness: drive tic budget raised 60000 -> 300000 (the
+full-episode drive exceeds the old cap at E1M6). Route
+lessons: verify every waypoint with point-in-sector (bbox
+centers are often solid); switch presses must be within
+USE range of the line; room-clear leash wanders deep into
+converging groups — trigger/retreat cycles beat anchors
+in open areas.
+
+Lib test e1m6_exit_to_e1m7 replays the recorded w26 drive
+(playthrough_e1m1_e1m7.txt): E1M1->E1M7, ending E1M7
+leveltime 62, pos (96,528), health 61, armor 16, ammo
+[89,99,60,19], sim_hash 0c4c6960. Deterministic across two
+runs (fast + non-fast records byte-identical). cargo test
+--release: 279 passed. cargo build --release clean, zero
+warnings. Hostcheck 0 errors. check_catalog.py passes.
+E1M7–E1M9 next.
+
+## E1M7 complete (2026-12-13, drives x1–x25)
+
+E1M7 (Computer Station) complete live, no cheats, kills
+78/84, exit leveltime 22665, exit pos (1935,-2319).
+Route: shellbox, door 62 south to sector 13, east to lift
+sector 23 tag 1, east strip sector 27 (goal (1440,-464);
+aiming at sector-26 floor drops the player west off the
+lift), yellow key sector 47, yellow door 39 south,
+sector-116 trigger/retreat vs the tag-3 platform shotguys
+(open entry dies), west through red door sector 2, lift
+sector 70, red key sector 73, back east (health fell to
+12; medikit sector 12 via stairs 53–59), red door 79,
+blue key sector 76 grabbed from below the platform (32
+step, do not goal the key pos), yellow door, east around
+sector-36 platform, blue door 89, south route 85/86/144/87
+(sector-82 step traps steering), switch ld 762 in sector
+128 from (352,-1760) facing north (opens door 104; 83u
+facing south missed), door 104, medikit sector 108, exit
+switch ld 810 facing east. Skipped: megaarmor sector 3
+nukage, soulsphere sector 71 (narrow stair entry timed
+out). E1M8 start: pos (-128,-224), health 77, armor 64,
+ammo [72,100,60,19], owned 0x9f (no plasma; cells
+unusable), sim_hash bf7bd649; drive end leveltime 62,
+sim_hash e27f9bbe.
+
+Lib test e1m7_exit_to_e1m8 replays the recorded x25 drive
+(playthrough_e1m1_e1m8.txt). Deterministic across two runs
+(fast + non-fast records byte-identical).
+
+## E1M8 complete — episode finale (2026-12-13, drives y1–y13)
+
+E1M8 (Phobos Anomaly) complete live, no cheats, kills
+16/27, secrets 1/1, finale leveltime 5793, end pos
+(606,6491) health 6, armor 45, ammo [56,100,60,7],
+sim_hash b80002c7. Route: switch ld 141 lowers sector
+10, demon-pit room-clear (8 kills, 77->27 HP), soulsphere
+sector 24 (127 HP), sector 32 medikit + green armor
+(124/99), corridor sector 26, lift sector 28 tag 6,
+trigger baron doors ld 176 tag 5 at (416,2700), retreat
+push-go to corridor mouth (416,2432), room-clear funnel:
+both barons dead untouched at 124/99, 12 rockets fired.
+Arena rocketbox (416,3904) + medikit (416,4032), drop to
+pit sector 29, switch ld 233 spec 7 at (320,4370) facing
+north builds the tag-9 stairs (spec 7 is a switch, not a
+walk trigger — diagonal corner crossings do nothing),
+climb to teleporter pad sector 68, spec-11 end pit
+sector 66 drains health to 6 and ends the episode.
+
+Combat mode (dev harness only): boss-class targets
+(Bruiser/Knight/Cyborg/Spider) get rocket preference at
+dist > 150 and range-keeping radial (back away under
+260, approach over 340) so the baron never closes to
+melee/splash. Before this, chaingun orbit at 100–150u
+emptied 72 bullets killing ~1 baron and died (y1–y5);
+open-arena and ammobox-grab variants also died. New Dash
+token `V x y` (per-tic strafe-run steering, no combat)
+added for timed windows; unused by the pinned drives.
+Earlier levels unchanged: every y-drive prefix reproduced
+the pinned intermissions/sims through E1M7 (E1M2 end
+99/45, leveltime 8205, sim 41372013).
+
+Lib test e1m8_finale_episode_complete replays the
+recorded y13 drive (playthrough_e1m1_finale.txt):
+E1M1->FINALE. Deterministic across two runs (fast +
+non-fast records byte-identical, md5
+355956e12638c034432890974134e20f).
+
+## E1M9 not reached — secret-exit chain blocker
+
+E1M9 is the secret level, reached only from E1M3's secret
+exit switch ld 785 spec 51 in sector 35. The pinned
+full-episode drive took E1M3's normal exit, so E1M9 was
+attempted as a branch drive (z1–z36 in
+~/workspace/doom-verification/, prefix = pinned tokens
+through E1M3 wp333). Chain mapped: blue-key area platform
+sector 165 (floor 176, tag 2) lowers via walk triggers
+ld 116 (sector 120/124), ld 235 (166/167), ld 396
+(151/152); stepping on it crosses ld 231 spec 2 opening
+secret door sector 167; north through 166/154/153/157/
+156/159 to switch ld 360 spec 20 tag 27 in sector 173,
+which raises nukage pit sector 66; then door sector 51
+(opened by crossing ld 988 spec 2 tag 12 in the pit),
+52, door 53 (ld 54 tag 48), sector 32, cross ld 88
+tag 51 opening doors 33/34, sector 31, doors 45/43,
+sector 35 secret exit. Blocker: the tag-2 platform window
+is ~129 tics (down 12 + wait 105 + up 12 at speed 4);
+the ld 116 trigger is ~1050u from the platform and the
+controller's best sprint (push-go waypoints, Dash token,
+pre-positioning east of the trigger) arrives at the
+platform edge ~15 tics after it has risen past step
+height, every variant. No port bug found; the guest sim
+matches vanilla plat timing. E1M9 itself (147 sectors)
+was not attempted. Remaining open overall: E1M9 via the
+secret chain, real-host run (needs Jeffrey's creator key
+or a maintainer release), 0.2.3 host acceptance of the
+engine_version bound.
+
+## E1M9 reached — secret chain solved, exit endgame open
+
+(2026-12-13, drives z37–z150 in ~/workspace/doom-verification/.)
+
+Timed platform beaten: root cause was the dev Dash token —
+`segment()` holds keys then runs one idle tic (half speed)
+and steering faced the goal (straight run). Rewritten as
+SR40 strafe-run: per-tic RUN+UP+STRAFE_L/R via tic_raw,
+facing offset atan(40/50) ≈ 38.66°, side held for the whole
+dash (`V x y [side]`). Combined with a momentum-preserving
+ld 116 trigger crossing (staging slide SE of the trigger,
+dash NW across it at full speed), the platform is reached
+with large margin: dash legs t5726→5756→5778, platform
+sector 165 floor 128 at leveltime 5818. Secret exit fired
+first in z42; current best spine (z126) exits E1M3 at
+85 HP / 81 armor, kills 34/74, secret exit leveltime
+10105, E1M9 start sim 101947bf. Combat changes kept
+(dev harness only): melee-pack repulsion (los >= 3, melee
+within 180u), rockets vs groups (los >= 2, 190–430u),
+chaingun vs melee beyond 120u, weapon tokens 4–7.
+Reverted after breaking E1M3: hitscan orbit-flip 12,
+stronger cover pull, melee target priority, stronger pack
+repulsion (3.0), goal-progress bias. E1M3 soulsphere
+(thing 9) investigated and geometrically sealed in single
+player (ld 434 crossing blocked by step check, east ledge
+ML_BLOCKING, no teleporters); do not retry.
+
+E1M9 facts: key-door D1 specs are 32 blue / 33 red /
+34 yellow (swapped vs DR; port matches vanilla p_doors.c,
+no guest change). Proven route: yellow key west (barrel +
+room-clear) → NW rocket launcher/medikits → run-go return
+→ south-stairs red key (barrels + room-clear + SE stimpack/
+medikit, health 100) → chaingun secret via plat-124 reverse
+entry from sector 120 → SW red door east entry + stairs
+funnel → switch ld 362 (opens blue-room door 130) → blue
+medikit door → blue demons room-clear → blue key → blue
+door → exit basin. Best drive z126: basin entry 75 HP,
+kills 57/72, switch alcove reached at 31 HP after pressing
+ld 567 (bridge sector 17 raises); dies on the bridge/
+underpass leg to sector 16 (best kills 61/72, z149/z150).
+Exit endgame damage (~75 HP from basin entry) exceeds the
+health budget; alcove leg alone costs ~36 HP. E1M9 not yet
+complete, not pinned. Verification at this checkpoint:
+cargo test --release 281 passed, hostcheck 0 errors,
+check_catalog.py passes, E1M2 end state unchanged
+(99/45, leveltime 8205, E1M3 start sim 41372013).
+Best endgame spine after z150: chaingun plat wait W 160→200,
+W 17 before basin dash, X (not Z) alcove leg, then W 21 after
+basin room-clear or dash side -1: alcove reached at 56 HP,
+kills 61/72, items 8/43, secrets 1/2; bridge/underpass leg
+to sector 16 still lethal (ranged sector-16 monsters +
+closet spectres; X legs stall on cover retreat and time out
+alive at 40–52 HP, Z legs die crossing). Reverted endgame
+experiments: map-9 goal-progress bias, wider melee keep-away,
+rocket group range floor 145 (splash deaths). E1M9 completion
+needs a fundamentally better exit fight or ~30 more HP/armor
+entering the basin; green-armor NE pit and west-stimpack
+underpass routes were tried and cost more than they return.

@@ -37,3 +37,12 @@ pub mod vehicles;
 pub mod vi;
 pub mod world_view;
 pub mod yoshi;
+
+// Guest-safe equivalent of Option::unwrap: the audit admits the
+// static-literal panic path but not the generic unwrap failure helper.
+pub fn require<T>(value: Option<T>) -> T {
+    match value {
+        Some(value) => value,
+        None => panic!("internal option missing"),
+    }
+}

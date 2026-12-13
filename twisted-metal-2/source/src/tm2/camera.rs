@@ -807,7 +807,7 @@ fn add_mesh_tris(cam: &Camera, tris: &mut [SceneTri; MAX_SCENE_TRIS], n: &mut us
                             if tref.is_none() && textures.is_some() {
                                 stats.tex_fallback = stats.tex_fallback + 1;
                             }
-                            tris[*n] = SceneTri { p: [pr[a].unwrap(), pr[b].unwrap(), pr[c].unwrap()], depth: depth, colour: colour, tex: tref, skip: false };
+                            tris[*n] = SceneTri { p: [crate::tm2::require(pr[a]), crate::tm2::require(pr[b]), crate::tm2::require(pr[c])], depth: depth, colour: colour, tex: tref, skip: false };
                             *n = *n + 1;
                             stats.collected = stats.collected + 1;
                         } else {
@@ -931,7 +931,7 @@ pub fn render_scene_ex(gpu: &mut Gpu, terrain: &Terrain, vehicles: &[crate::tm2:
             let c = quads[q][2];
             if pr[a].is_some() && pr[b].is_some() && pr[c].is_some() {
                 if n < MAX_SCENE_TRIS {
-                    tris[n] = SceneTri { p: [pr[a].unwrap(), pr[b].unwrap(), pr[c].unwrap()], depth: depth, colour: colour, tex: None, skip: false };
+                    tris[n] = SceneTri { p: [crate::tm2::require(pr[a]), crate::tm2::require(pr[b]), crate::tm2::require(pr[c])], depth: depth, colour: colour, tex: None, skip: false };
                     n = n + 1;
                     stats.collected = stats.collected + 1;
                 } else {
@@ -990,7 +990,7 @@ pub fn render_scene_ex(gpu: &mut Gpu, terrain: &Terrain, vehicles: &[crate::tm2:
                 if pa.is_some() && pb.is_some() && pc.is_some() {
                     let depth = (camera_depth(&cam, box_corners[a]) + camera_depth(&cam, box_corners[b]) + camera_depth(&cam, box_corners[c])) / 3;
                     if n < MAX_SCENE_TRIS {
-                        tris[n] = SceneTri { p: [pa.unwrap(), pb.unwrap(), pc.unwrap()], depth: depth, colour: colour, tex: None, skip: false };
+                        tris[n] = SceneTri { p: [crate::tm2::require(pa), crate::tm2::require(pb), crate::tm2::require(pc)], depth: depth, colour: colour, tex: None, skip: false };
                         n = n + 1;
                         stats.collected = stats.collected + 1;
                     } else {

@@ -116,6 +116,12 @@ pub struct Doom {
     // ENDOOM (phase 5, endoom): set once the end screen
     // has been drawn into the framebuffer.
     pub endoom_shown: bool,
+    // Dev harness only: skip display() in tick() so long
+    // drive runs iterate on sim speed alone. Display is
+    // draw-only (wipe M_Random + palette aside), so sim
+    // state is unaffected; verified by identical sim_hash
+    // on the pinned drives. Never set by the guest path.
+    pub fast: bool,
 }
 
 impl Doom {
@@ -172,6 +178,7 @@ impl Doom {
             am: crate::am_map::Automap::new(),
             cheats: crate::m_cheat::Cheats::new(),
             endoom_shown: false,
+            fast: false,
         };
         doom.menu_init();
         doom.hu_init();
@@ -210,9 +217,14 @@ impl Doom {
         self.menu_ticker();
         // Sound: per-tic SFX update + mix + host submit.
         // Runs after the game tic so this tic's sounds are
-        // mixed in the same tic they started.
-        self.sound_tick();
-        self.display();
+        // mixed in the same tic they started. Skipped in
+        // fast mode: mixing consumes no sim randomness
+        // (variant picks happen in the sim), verified by
+        // identical sim_hash on the pinned drives.
+        if !self.fast {
+            self.sound_tick();
+            self.display();
+        }
     }
 
     // D_ProcessEvents (d_loop.c): feed each key-down edge

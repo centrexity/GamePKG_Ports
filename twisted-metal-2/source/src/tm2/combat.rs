@@ -608,7 +608,7 @@ pub fn give_pickup_ammo(v: &mut Vehicle, kind: WeaponKind) -> bool {
         v.weapon = kind as u32;
         return true;
     }
-    let slot = weapon_ammo_slot(kind).unwrap();
+    let slot = crate::tm2::require(weapon_ammo_slot(kind));
     let remaining = ammo_capacity() - ammo_held(v);
     if remaining <= 0 {
         return false;

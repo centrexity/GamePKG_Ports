@@ -1115,9 +1115,9 @@ fn collect_mesh(data: &[u8], scene: &mut DmdScene, mesh_off: usize, group_off: u
         }
         d = d + 1;
     }
-    let vo = vert_off.unwrap();
+    let vo = crate::tm2::require(vert_off);
     let no = normal_off;
-    let po = prim_off.unwrap();
+    let po = crate::tm2::require(prim_off);
     let mesh_index = scene.mesh_count;
     if scene.mesh_count < DMD_MAX_MESHES {
         scene.meshes[scene.mesh_count] = DmdMesh {

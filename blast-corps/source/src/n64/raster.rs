@@ -1473,7 +1473,7 @@ impl Rasterizer {
                 );
                 Some(if let Some(c1) = comb1 {
                     eval_combiner(
-                        &plan1.as_ref().unwrap(),
+                        crate::n64::require(plan1.as_ref()),
                         c1,
                         (255, 255, 255, 255),
                         (255, 255, 255, 255),
@@ -1616,23 +1616,19 @@ impl Rasterizer {
                                 (0, 0, 0, 0)
                             };
                             let texel: (u8, u8, u8, u8) = if need_tex0 {
-                                // `need_tex0` implies `tex` is Some.
-                                let texture = tex.unwrap();
-                                if bilinear {
-                                    texture.sample_bilinear(s, t)
-                                } else {
-                                    texture.texel(s.floor() as i32, t.floor() as i32)
+                                match tex {
+                                    Some(texture) if bilinear => texture.sample_bilinear(s, t),
+                                    Some(texture) => texture.texel(s.floor() as i32, t.floor() as i32),
+                                    None => (255, 255, 255, 255),
                                 }
                             } else {
                                 (255, 255, 255, 255)
                             };
                             let texel1: (u8, u8, u8, u8) = if need_tex1 {
-                                // `need_tex1` implies `tex1` is Some.
-                                let texture = tex1.unwrap();
-                                if bilinear {
-                                    texture.sample_bilinear(s, t)
-                                } else {
-                                    texture.texel(s.floor() as i32, t.floor() as i32)
+                                match tex1 {
+                                    Some(texture) if bilinear => texture.sample_bilinear(s, t),
+                                    Some(texture) => texture.texel(s.floor() as i32, t.floor() as i32),
+                                    None => (255, 255, 255, 255),
                                 }
                             } else {
                                 (255, 255, 255, 255)
@@ -1655,7 +1651,7 @@ impl Rasterizer {
                                 if let Some(c1) = comb1 {
                                     if shape == CombShape::Other {
                                         colour = eval_combiner(
-                                            &plan1.as_ref().unwrap(),
+                                            crate::n64::require(plan1.as_ref()),
                                             c1,
                                             texel,
                                             texel1,

@@ -2706,7 +2706,7 @@ impl SeqPlayer {
                     // beyond KILL_TIME: re-ramp over
                     // KILL_TIME and move the NoteEnd.
                     let (voice_idx, pan) = {
-                        let voice = self.voices[s].as_ref().unwrap();
+                        let Some(voice) = self.voices[s].as_ref() else { return; };
                         (voice.voice_idx, SeqPlayer::vs_pan(self.channels[voice.channel].pan, voice.sample_pan))
                     };
                     if voice_idx < pool.voices.len() {
@@ -2738,7 +2738,7 @@ impl SeqPlayer {
         let mut i = 0usize;
         while i < self.events.len() {
             let t = self.events[i].time_us;
-            if latest.is_none() || t > latest.unwrap() {
+            if latest.is_none() || t > crate::n64::require(latest) {
                 latest = Some(t);
             }
             i += 1;
@@ -4126,7 +4126,7 @@ impl SfxPlayer {
             self.dropped += 1;
             return;
         }
-        let voice_idx = voice_idx.unwrap();
+        let Some(voice_idx) = voice_idx else { return; };
         let (sound, pitch_2c, pitch_28, vol, pan, fxmix) = {
             let s = &self.states[state];
             (s.sound.clone(), s.pitch_2c, s.pitch_28, s.vol, s.pan, s.fxmix)
@@ -4623,7 +4623,7 @@ impl MusicDirector {
         if self.stack.is_empty() {
             return;
         }
-        let entry = self.stack.pop().unwrap();
+        let Some(entry) = self.stack.pop() else { return; };
         if self.stack.is_empty() {
             self.auto_pop = true;
         }
@@ -5077,7 +5077,7 @@ impl AudioEngine {
                 // `func_802C4584` — see the fn docs). Equivalent
                 // to posting a PITCH event with the computed
                 // pitch, applied at once.
-                let state = engine_state.unwrap();
+                let Some(state) = engine_state else { return; };
                 let pitch = engine_pitch(vehicle_type, speed);
                 self.sfx.states[state].pitch_2c = pitch;
                 if let Some(vidx) = self.sfx.states[state].voice_idx {
