@@ -78,7 +78,7 @@ pub const E5FA0_FUNCTIONS: [E5fa0Function; 6] = [
     E5fa0Function {
         address: 0x8020_2270,
         signature: "func_hd_front_end_80202270(u8* model_ptr, s32* matrices, u8 (*scratch)[0x300])",
-        callers: "D8D10.c:135 (intro-logo matrix build)",
+        callers: "D8D10.c:135 (intro-logo matrix build_local)",
     },
     E5fa0Function {
         address: 0x8020_22EC,
@@ -88,7 +88,7 @@ pub const E5FA0_FUNCTIONS: [E5fa0Function; 6] = [
     E5fa0Function {
         address: 0x8020_2380,
         signature: "func_hd_front_end_80202380(s32 value)",
-        callers: "CAEA0.c:170 (menu setup)",
+        callers: "CAEA0.c:170 (menu setup_local)",
     },
     E5fa0Function {
         address: 0x8020_25D0,

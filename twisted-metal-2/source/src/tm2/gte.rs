@@ -171,24 +171,24 @@ impl Gte {
     }
     pub fn rtps(&mut self, sf: i32, lm: bool) {
         let v = [self.vx(0), self.vy(0), self.vz(0)];
-        let ir_local = self.rotate(0, v, sf, lm);
+        let ir = self.rotate(0, v, sf, lm);
         let mac3 = (self.matrix(0, 2, 0) as i64) * (v[0] as i64) + (self.matrix(0, 2, 1) as i64) * (v[1] as i64) + (self.matrix(0, 2, 2) as i64) * (v[2] as i64) + ((self.tr(2) as i64) << 12);
-        let sz_local = self.sat_sz(mac3);
-        self.data[16] = sz_local as u32;
-        self.data[19] = sz_local as u32;
-        let _ = ir_local;
-        self.project(0, sz_local);
+        let sz = self.sat_sz(mac3);
+        self.data[16] = sz as u32;
+        self.data[19] = sz as u32;
+        let _ = ir;
+        self.project(0, sz);
     }
-    pub fn project(&mut self, n: usize, sz_local: i32) {
-        if sz_local <= 0 {
+    pub fn project(&mut self, n: usize, sz: i32) {
+        if sz <= 0 {
             self.data[12 + n] = 0;
             return;
         }
-        let h_local = self.h() as i64;
-        let sx_local = self.ofx() as i64 + (self.ir(1) as i64 * h_local) / (sz_local as i64);
-        let sy_local = self.ofy() as i64 + (self.ir(2) as i64 * h_local) / (sz_local as i64);
-        let sx16 = if sx_local > 0x7fff { 0x7fff } else if sx_local < -0x8000 { -0x8000 } else { sx_local as i32 };
-        let sy16 = if sy_local > 0x7fff { 0x7fff } else if sy_local < -0x8000 { -0x8000 } else { sy_local as i32 };
+        let h = self.h() as i64;
+        let sx = self.ofx() as i64 + (self.ir(1) as i64 * h) / (sz as i64);
+        let sy = self.ofy() as i64 + (self.ir(2) as i64 * h) / (sz as i64);
+        let sx16 = if sx > 0x7fff { 0x7fff } else if sx < -0x8000 { -0x8000 } else { sx as i32 };
+        let sy16 = if sy > 0x7fff { 0x7fff } else if sy < -0x8000 { -0x8000 } else { sy as i32 };
         let word = ((sy16 as u32 & 0xffff) << 16) | (sx16 as u32 & 0xffff);
         self.data[12 + n] = word;
     }
@@ -199,9 +199,9 @@ impl Gte {
             let vec = [self.vx(v), self.vy(v), self.vz(v)];
             let _ir = self.rotate(0, vec, sf, lm);
             let mac3 = (self.matrix(0, 2, 0) as i64) * (vec[0] as i64) + (self.matrix(0, 2, 1) as i64) * (vec[1] as i64) + (self.matrix(0, 2, 2) as i64) * (vec[2] as i64) + ((self.tr(2) as i64) << 12);
-            let sz_local = self.sat_sz(mac3);
-            self.data[16 + v] = sz_local as u32;
-            self.project(v, sz_local);
+            let sz = self.sat_sz(mac3);
+            self.data[16 + v] = sz as u32;
+            self.project(v, sz);
             v = v + 1;
         }
         self.data[19] = self.data[18];
@@ -240,8 +240,8 @@ impl Gte {
         let r00 = self.matrix(0, 0, 0) as i64;
         let r11 = self.matrix(0, 1, 1) as i64;
         let r22 = self.matrix(0, 2, 2) as i64;
-        let ir_local = [self.ir(1) as i64, self.ir(2) as i64, self.ir(3) as i64];
-        let cross_local = [r11 * ir_local[2] - r22 * ir_local[1], r22 * ir_local[0] - r00 * ir_local[2], r00 * ir_local[1] - r11 * ir_local[0]];
+        let ir = [self.ir(1) as i64, self.ir(2) as i64, self.ir(3) as i64];
+        let cross_local = [r11 * ir[2] - r22 * ir[1], r22 * ir[0] - r00 * ir[2], r00 * ir[1] - r11 * ir[0]];
         let mut i: usize = 0;
         while i < 3 {
             let shifted = self.mac_shift(i + 1, cross_local[i], sf);
@@ -250,21 +250,21 @@ impl Gte {
             i = i + 1;
         }
     }
-    pub fn mvmva(&mut self, op_local: u32, sf: i32, lm: bool) {
+    pub fn mvmva(&mut self, op: u32, sf: i32, lm: bool) {
         // MVMVA: multiply vector by matrix, selected by op bits.
-        let mx = ((op_local >> 17) & 3) as usize;
-        let vx_local = ((op_local >> 15) & 3) as usize;
-        let tx = ((op_local >> 13) & 3) as usize;
+        let mx = ((op >> 17) & 3) as usize;
+        let vx = ((op >> 15) & 3) as usize;
+        let tx = ((op >> 13) & 3) as usize;
         let base = if mx == 0 { 0 } else if mx == 1 { 8 } else { 16 };
-        let vec = [self.vx(vx_local), self.vy(vx_local), self.vz(vx_local)];
+        let vec = [self.vx(vx), self.vy(vx), self.vz(vx)];
         let _ = self.rotate(base, vec, sf, lm);
         let _ = tx;
     }
-    pub fn command(&mut self, op_local: u32) {
+    pub fn command(&mut self, op: u32) {
         self.flag = 0;
-        let sf: i32 = if op_local & (1 << 19) != 0 { 12 } else { 0 };
-        let lm = op_local & (1 << 10) != 0;
-        let code = op_local & 0x3f;
+        let sf: i32 = if op & (1 << 19) != 0 { 12 } else { 0 };
+        let lm = op & (1 << 10) != 0;
+        let code = op & 0x3f;
         if code == 0x01 {
             self.rtps(sf, lm);
         } else if code == 0x30 {
@@ -274,7 +274,7 @@ impl Gte {
         } else if code == 0x0c {
             self.op(sf, lm);
         } else if code == 0x12 {
-            self.mvmva(op_local, sf, lm);
+            self.mvmva(op, sf, lm);
         } else if code == 0x28 {
             self.sqr(sf, lm);
         } else if code == 0x2d {

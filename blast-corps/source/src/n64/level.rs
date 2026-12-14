@@ -137,7 +137,7 @@ pub const LEVELS: [LevelInfo; 60] = [
     LevelInfo { id: 46, name: "Neptune", file: "level46", raw_start: 0x613AA0, raw_end: 0x61C88C, dl_start: 0x61C88C, dl_end: 0x61DD70 },
     LevelInfo { id: 47, name: "CMO Intro", file: "level47", raw_start: 0x61DD70, raw_end: 0x6211ED, dl_start: 0x6211ED, dl_end: 0x621AF0 },
     LevelInfo { id: 48, name: "Silver Junction", file: "level48", raw_start: 0x621AF0, raw_end: 0x625CAC, dl_start: 0x625CAC, dl_end: 0x6269E0 },
-    LevelInfo { id: 49, name: "End Sequence", file: "level49", raw_start: 0x6269E0, raw_end: 0x62F871, dl_start: 0x62F871, dl_end: 0x630C30 },
+    LevelInfo { id: 49, name: "END Sequence", file: "level49", raw_start: 0x6269E0, raw_end: 0x62F871, dl_start: 0x62F871, dl_end: 0x630C30 },
     LevelInfo { id: 50, name: "Shuttle Clear", file: "level50", raw_start: 0x630C30, raw_end: 0x634D35, dl_start: 0x634D35, dl_end: 0x635700 },
     LevelInfo { id: 51, name: "Dark Heartland", file: "level51", raw_start: 0x635700, raw_end: 0x63BD00, dl_start: 0x63BD00, dl_end: 0x63CA10 },
     LevelInfo { id: 52, name: "Magma Peak", file: "level52", raw_start: 0x63CA10, raw_end: 0x6416D6, dl_start: 0x6416D6, dl_end: 0x641F30 },
@@ -266,7 +266,7 @@ impl LevelHeader {
         self.sections[index]
     }
 
-    // End offset of section `index`: the start of the next
+    // END offset of section `index`: the start of the next
     // section in table order (sections are contiguous).
     pub fn section_end(&self, index: usize) -> u32 {
         if index + 1 < self.sections.len() {

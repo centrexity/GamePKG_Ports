@@ -407,7 +407,10 @@ impl F3dInterpreter {
 
     pub fn segment_data(&self, seg: usize) -> Option<&[u8]> {
         if seg < 16 {
-            self.segments[seg].as_deref().map(|data| data.as_slice())
+            match self.segments[seg].as_deref() {
+                Some(data) => Some(data.as_slice()),
+                None => None,
+            }
         } else {
             None
         }
@@ -601,16 +604,7 @@ impl F3dInterpreter {
                 b += lb as f32 * dot;
                 li += 1;
             }
-            let clamp = |v: f32| -> u8 {
-                if v < 0.0 {
-                    0
-                } else if v > 255.0 {
-                    255
-                } else {
-                    v as u8
-                }
-            };
-            color = (clamp(r), clamp(g), clamp(b), data[15]);
+            color = (clamp_u8(r), clamp_u8(g), clamp_u8(b), data[15]);
         }
         let fog = if self.geom_mode & GEO_FOG != 0 && self.fog_max > self.fog_min {
             let f = (eye_z - self.fog_min) / (self.fog_max - self.fog_min);
@@ -749,8 +743,8 @@ impl F3dInterpreter {
         } else {
             None
         };
-        let z_test = self.z_test();
-        let z_write = self.z_write();
+        let depth_test = self.z_test();
+        let depth_write = self.z_write();
         let fog_on = self.geom_mode & GEO_FOG != 0;
         let comb0 = self.comb0;
         let comb1 = if two_cycle { Some(self.comb1) } else { None };
@@ -789,8 +783,8 @@ impl F3dInterpreter {
                     envelope,
                     fog_on,
                     fog_color,
-                    z_write,
-                    z_test,
+                    z_write: depth_write,
+                    z_test: depth_test,
                 }]);
             } else {
                 self.rast.draw_triangle(
@@ -804,8 +798,8 @@ impl F3dInterpreter {
                     envelope,
                     fog_on,
                     fog_color,
-                    z_write,
-                    z_test,
+                    depth_write,
+                    depth_test,
                 );
             }
             self.stats.tris_emitted += 1;
@@ -842,8 +836,14 @@ impl F3dInterpreter {
         while k < n {
             let j = if all_zoff { n - 1 - k } else { k };
             let t = &self.deferred.tris[j];
-            let tex = t.tex.map(|idx| &self.deferred.textures[idx as usize]);
-            let tex1 = t.tex1.map(|idx| &self.deferred.textures[idx as usize]);
+            let mut tex = None;
+            if let Some(idx) = t.tex {
+                tex = Some(&self.deferred.textures[idx as usize]);
+            }
+            let mut tex1 = None;
+            if let Some(idx) = t.tex1 {
+                tex1 = Some(&self.deferred.textures[idx as usize]);
+            }
             self.rast.draw_triangle(
                 &t.v,
                 tex,
@@ -905,11 +905,10 @@ impl F3dInterpreter {
         let da = Self::clip_distance(a, plane);
         let db = Self::clip_distance(b, plane);
         let t = if da - db != 0.0 { da / (da - db) } else { 0.0 };
-        let lerp = |x: f32, y: f32| -> f32 { x + (y - x) * t };
         let mut clip: [f32; 4] = [0.0; 4];
         let mut k = 0usize;
         while k < 4 {
-            clip[k] = lerp(a.clip[k], b.clip[k]);
+            clip[k] = lerp_at(a.clip[k], b.clip[k], t);
             k += 1;
         }
         let mut out = *a;
@@ -921,14 +920,14 @@ impl F3dInterpreter {
             out.screen_x = (ndc_x * self.vp_scale[0] as f32 + self.vp_trans[0] as f32) / 4.0;
             out.screen_y = (-ndc_y * self.vp_scale[1] as f32 + self.vp_trans[1] as f32) / 4.0;
         }
-        out.eye_z = lerp(a.eye_z, b.eye_z);
-        out.s = lerp(a.s, b.s);
-        out.t = lerp(a.t, b.t);
-        out.fog = lerp(a.fog, b.fog);
-        let r = lerp(a.color.0 as f32, b.color.0 as f32) as u8;
-        let g = lerp(a.color.1 as f32, b.color.1 as f32) as u8;
-        let bl = lerp(a.color.2 as f32, b.color.2 as f32) as u8;
-        let al = lerp(a.color.3 as f32, b.color.3 as f32) as u8;
+        out.eye_z = lerp_at(a.eye_z, b.eye_z, t);
+        out.s = lerp_at(a.s, b.s, t);
+        out.t = lerp_at(a.t, b.t, t);
+        out.fog = lerp_at(a.fog, b.fog, t);
+        let r = lerp_at(a.color.0 as f32, b.color.0 as f32, t) as u8;
+        let g = lerp_at(a.color.1 as f32, b.color.1 as f32, t) as u8;
+        let bl = lerp_at(a.color.2 as f32, b.color.2 as f32, t) as u8;
+        let al = lerp_at(a.color.3 as f32, b.color.3 as f32, t) as u8;
         out.color = (r, g, bl, al);
         out
     }
@@ -979,7 +978,7 @@ impl F3dInterpreter {
                     break 'outer;
                 };
                 if pc + 8 > data.len() {
-                    // End of this DL: return to the caller.
+                    // END of this DL: return to the caller.
                     if sp == 0 {
                         break 'outer;
                     }
@@ -1502,3 +1501,17 @@ pub fn decode_combine(w0: u32, w1: u32) -> (Combiner, Combiner) {
     )
 }
 
+
+fn clamp_u8(value: f32) -> u8 {
+    if value < 0.0 {
+        0
+    } else if value > 255.0 {
+        255
+    } else {
+        value as u8
+    }
+}
+
+fn lerp_at(x: f32, y: f32, t: f32) -> f32 {
+    x + (y - x) * t
+}

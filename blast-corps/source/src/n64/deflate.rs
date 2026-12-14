@@ -171,8 +171,8 @@ impl Huffman {
         let mut index: i32 = 0;
         let mut len = 1usize;
         while len < 16 {
-            let bit = reader.read_bits(1)? as i32;
-            code |= bit;
+            let bit_local = reader.read_bits(1)? as i32;
+            code |= bit_local;
             let count = self.counts[len] as i32;
             if code - first < count {
                 return Ok(self.symbols[(index + (code - first)) as usize]);
@@ -388,7 +388,7 @@ pub fn gzip_decompress(data: &[u8]) -> Result<(Vec<u8>, usize), &'static str> {
         return Err("not a gzip member (bad magic)");
     }
     if data[2] != 8 {
-        return Err("gzip method is not DEFLATE");
+        return Err("gzip method is_local not DEFLATE");
     }
     let flags = data[3];
     let mut pos = 10usize;

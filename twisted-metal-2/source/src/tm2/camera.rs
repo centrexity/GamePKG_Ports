@@ -134,9 +134,9 @@ pub fn project(cam: &Camera, p: [i32; 3]) -> Option<[i32; 2]> {
     if cz <= CAM_NEAR as i64 {
         return None;
     }
-    let sx_local = CAM_OFX as i64 + cx * (CAM_H as i64) / cz;
-    let sy_local = CAM_OFY as i64 - cy * (CAM_H as i64) / cz;
-    Some([sx_local as i32, sy_local as i32])
+    let sx = CAM_OFX as i64 + cx * (CAM_H as i64) / cz;
+    let sy = CAM_OFY as i64 - cy * (CAM_H as i64) / cz;
+    Some([sx as i32, sy as i32])
 }
 
 // Load the camera into the GTE rotation matrix and translation
@@ -158,8 +158,8 @@ pub fn set_gte(gte: &mut Gte, cam: &Camera) {
             }
             j = j + 1;
         }
-        let tr_local = -((rows[i][0] as i64 * cam.pos[0] as i64 + rows[i][1] as i64 * cam.pos[1] as i64 + rows[i][2] as i64 * cam.pos[2] as i64) / (FIXED_ONE as i64)) as i32;
-        gte.ctrl[5 + i] = tr_local as u32;
+        let tr = -((rows[i][0] as i64 * cam.pos[0] as i64 + rows[i][1] as i64 * cam.pos[1] as i64 + rows[i][2] as i64 * cam.pos[2] as i64) / (FIXED_ONE as i64)) as i32;
+        gte.ctrl[5 + i] = tr as u32;
         i = i + 1;
     }
     gte.ctrl[24] = CAM_OFX as u32;
@@ -564,7 +564,7 @@ fn draw_textured_triangle(gpu: &mut crate::tm2::gpu::Gpu, p0: [i32; 2], p1: [i32
 // point prims are NOT covered by this test (their quads extend
 // past their vertex), so the caller must exclude meshes that
 // contain one (mesh_only_tri_quad) before culling.
-pub fn mesh_screen_culled(cam: &Camera, centre: [i32; 3], radius: i32, viewport_local: [u32; 4]) -> bool {
+pub fn mesh_screen_culled(cam: &Camera, centre: [i32; 3], radius: i32, viewport: [u32; 4]) -> bool {
     if radius <= 0 { return false; }
     // Camera-space centre coords, exactly as project()
     // computes them (same integer expressions).
@@ -574,23 +574,23 @@ pub fn mesh_screen_culled(cam: &Camera, centre: [i32; 3], radius: i32, viewport_
     let cz = (d[0] as i64 * cam.z_axis[0] as i64 + d[1] as i64 * cam.z_axis[1] as i64 + d[2] as i64 * cam.z_axis[2] as i64) / (FIXED_ONE as i64);
     let r = radius as i64;
     if cz <= r + CAM_NEAR as i64 { return false; }
-    let h_local = CAM_H as i64;
+    let h = CAM_H as i64;
     // Viewport rect widened by 1px, in ray-slope units:
     // sx in [vx0-1, vx0+vw+1), sy in [vy0-1, vy0+vh+1).
     // x: Ax0 = vx0-1-OFX, Ax1 = vx0+vw+1-OFX.
     // y: sy = OFY - cy*H/cz, so the top edge (sy = vy0-1)
     // is Ay_hi = OFY-vy0+1 and the bottom edge (sy = vy0+vh+1)
     // is Ay_lo = OFY-vy0-vh-1.
-    let ax0 = viewport_local[0] as i64 - 1 - CAM_OFX as i64;
-    let ax1 = viewport_local[0] as i64 + viewport_local[2] as i64 + 1 - CAM_OFX as i64;
-    let ay_hi = CAM_OFY as i64 - viewport_local[1] as i64 + 1;
-    let ay_lo = CAM_OFY as i64 - viewport_local[1] as i64 - viewport_local[3] as i64 - 1;
+    let ax0 = viewport[0] as i64 - 1 - CAM_OFX as i64;
+    let ax1 = viewport[0] as i64 + viewport[2] as i64 + 1 - CAM_OFX as i64;
+    let ay_hi = CAM_OFY as i64 - viewport[1] as i64 + 1;
+    let ay_lo = CAM_OFY as i64 - viewport[1] as i64 - viewport[3] as i64 - 1;
     // outside(v, a): h*v - a*cz > R*sqrt(h^2+a^2), i.e. the
     // sphere is entirely past the plane h*v = a*cz.
     let outside = |v: i64, a: i64| -> bool {
-        let lhs = h_local * v - a * cz;
+        let lhs = h * v - a * cz;
         if lhs <= 0 { return false; }
-        lhs * lhs > r * r * (h_local * h_local + a * a)
+        lhs * lhs > r * r * (h * h + a * a)
     };
     // Right / left / above / below.
     if outside(cx, ax1) { return true; }
@@ -661,7 +661,7 @@ pub fn rot_car_vertex(lx: i32, ly: i32, lz: i32, heading: i32, pitch: i32, roll:
     [(fz * x1 + fx * z2) / FIXED_ONE, y2, (-fx * x1 + fz * z2) / FIXED_ONE]
 }
 
-fn add_mesh_tris(cam: &Camera, tris: &mut [SceneTri; MAX_SCENE_TRIS], n: &mut usize, stats: &mut SceneStats, meshes: &[DmdMesh], data: &[u8], pos: [i32; 3], heading: i32, use_heading: bool, pitch: i32, roll: i32, textures: Option<&TextureSet>, viewport_local: [u32; 4]) {
+fn add_mesh_tris(cam: &Camera, tris: &mut [SceneTri; MAX_SCENE_TRIS], n: &mut usize, stats: &mut SceneStats, meshes: &[DmdMesh], data: &[u8], pos: [i32; 3], heading: i32, use_heading: bool, pitch: i32, roll: i32, textures: Option<&TextureSet>, viewport: [u32; 4]) {
     let mut m: usize = 0;
     while m < meshes.len() {
         let mesh = meshes[m];
@@ -703,7 +703,7 @@ fn add_mesh_tris(cam: &Camera, tris: &mut [SceneTri; MAX_SCENE_TRIS], n: &mut us
         // project(), prim_tex_for() and rasterization are
         // skipped for the culled mesh. tex_fallback is not
         // counted for placeholders (stats only, not pixels).
-        let skipped = mesh.bound_radius > 0 && mesh_screen_culled(cam, centre, mesh.bound_radius, viewport_local) && mesh_only_tri_quad(data, &mesh);
+        let skipped = mesh.bound_radius > 0 && mesh_screen_culled(cam, centre, mesh.bound_radius, viewport) && mesh_only_tri_quad(data, &mesh);
         if skipped {
             stats.culled_screen = stats.culled_screen + 1;
         }
@@ -866,8 +866,8 @@ fn add_mesh_tris(cam: &Camera, tris: &mut [SceneTri; MAX_SCENE_TRIS], n: &mut us
 // Render one viewport from the chase camera: terrain surfaces as
 // flat-shaded quads, each alive car as a 3D box. Painter's order
 // (far to near). Returns scene statistics.
-pub fn render_scene(gpu: &mut Gpu, terrain: &Terrain, vehicles: &[crate::tm2::game::Vehicle], count: usize, owner: usize, viewport_local: [u32; 4], shake: [i32; 3]) -> SceneStats {
-    render_scene_ex(gpu, terrain, vehicles, count, owner, viewport_local, shake, None, None, None)
+pub fn render_scene(gpu: &mut Gpu, terrain: &Terrain, vehicles: &[crate::tm2::game::Vehicle], count: usize, owner: usize, viewport: [u32; 4], shake: [i32; 3]) -> SceneStats {
+    render_scene_ex(gpu, terrain, vehicles, count, owner, viewport, shake, None, None, None)
 }
 
 // As render_scene, plus real DMD geometry: arena_meshes draws
@@ -876,7 +876,7 @@ pub fn render_scene(gpu: &mut Gpu, terrain: &Terrain, vehicles: &[crate::tm2::ga
 // demo loads the owner's car; per-car sets come with the
 // ROM-grant loader in game_main). When car_mesh is None the old
 // placeholder boxes are drawn instead.
-pub fn render_scene_ex(gpu: &mut Gpu, terrain: &Terrain, vehicles: &[crate::tm2::game::Vehicle], count: usize, owner: usize, viewport_local: [u32; 4], shake: [i32; 3], arena_meshes: Option<MeshSet>, car_mesh: Option<MeshSet>, textures: Option<&TextureSet>) -> SceneStats {
+pub fn render_scene_ex(gpu: &mut Gpu, terrain: &Terrain, vehicles: &[crate::tm2::game::Vehicle], count: usize, owner: usize, viewport: [u32; 4], shake: [i32; 3], arena_meshes: Option<MeshSet>, car_mesh: Option<MeshSet>, textures: Option<&TextureSet>) -> SceneStats {
     let mut stats = SceneStats { collected: 0, drawn: 0, culled_far: 0, culled_back: 0, culled_screen: 0, dropped_cap: 0, textured: 0, tex_fallback: 0 };
     let owner_pos = if owner < count { vehicles[owner].position } else { [0, 0, 0] };
     let owner_heading = if owner < count { vehicles[owner].heading } else { 0 };
@@ -944,7 +944,7 @@ pub fn render_scene_ex(gpu: &mut Gpu, terrain: &Terrain, vehicles: &[crate::tm2:
     }
     // Arena DMD meshes, when the caller supplies them.
     if let Some(set) = arena_meshes {
-        add_mesh_tris(&cam, &mut tris, &mut n, &mut stats, set.meshes, set.data, [0, 0, 0], 0, false, 0, 0, textures, viewport_local);
+        add_mesh_tris(&cam, &mut tris, &mut n, &mut stats, set.meshes, set.data, [0, 0, 0], 0, false, 0, 0, textures, viewport);
     }
     // Cars as 3D boxes, oriented by heading.
     let mut v: usize = 0;
@@ -957,12 +957,12 @@ pub fn render_scene_ex(gpu: &mut Gpu, terrain: &Terrain, vehicles: &[crate::tm2:
             let mut box_corners = [[0i32; 3]; 8];
             let mut ci: usize = 0;
             while ci < 8 {
-                let sx_local = if ci & 1 == 0 { -hl } else { hl };
-                let sy_local = if ci & 2 == 0 { 0 } else { hh };
+                let sx = if ci & 1 == 0 { -hl } else { hl };
+                let sy = if ci & 2 == 0 { 0 } else { hh };
                 let sz2 = if ci & 4 == 0 { -hw } else { hw };
                 // Local (right, up, forward) = (sz2, sy, sx),
                 // tilted by the body pitch/roll (body.rs).
-                let r = rot_car_vertex(sz2, sy_local, sx_local, vehicles[v].heading, vehicles[v].body_pitch, vehicles[v].body_roll);
+                let r = rot_car_vertex(sz2, sy, sx, vehicles[v].heading, vehicles[v].body_pitch, vehicles[v].body_roll);
                 box_corners[ci] = [
                     pos[0] + r[0],
                     vehicles[v].body_y + r[1],
@@ -1009,7 +1009,7 @@ pub fn render_scene_ex(gpu: &mut Gpu, terrain: &Terrain, vehicles: &[crate::tm2:
             if vehicles[v].alive {
                 let pos = vehicles[v].position;
                 let body_pos = [pos[0], vehicles[v].body_y, pos[2]];
-                add_mesh_tris(&cam, &mut tris, &mut n, &mut stats, set.meshes, set.data, body_pos, vehicles[v].heading, true, vehicles[v].body_pitch, vehicles[v].body_roll, textures, viewport_local);
+                add_mesh_tris(&cam, &mut tris, &mut n, &mut stats, set.meshes, set.data, body_pos, vehicles[v].heading, true, vehicles[v].body_pitch, vehicles[v].body_roll, textures, viewport);
             }
             v = v + 1;
         }
@@ -1033,10 +1033,10 @@ pub fn render_scene_ex(gpu: &mut Gpu, terrain: &Terrain, vehicles: &[crate::tm2:
         i = i + 1;
     }
     // Draw, offset into the viewport.
-    let ox = viewport_local[0] as i32;
-    let oy = viewport_local[1] as i32;
-    let vw = viewport_local[2] as i32;
-    let vh = viewport_local[3] as i32;
+    let ox = viewport[0] as i32;
+    let oy = viewport[1] as i32;
+    let vw = viewport[2] as i32;
+    let vh = viewport[3] as i32;
     let mut d: usize = 0;
     while d < n {
         let t = tris[d];
@@ -1072,7 +1072,6 @@ pub fn render_scene_ex(gpu: &mut Gpu, terrain: &Terrain, vehicles: &[crate::tm2:
         }
         d = d + 1;
     }
-    let _ = surface_height_local;
     stats
 }
 

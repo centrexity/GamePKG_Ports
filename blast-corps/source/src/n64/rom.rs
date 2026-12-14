@@ -90,7 +90,7 @@ impl RomHeader {
             magic,
             clock_rate,
             boot_address,
-            name,
+            name: name,
             cartridge_code,
             version: bytes[0x3F],
         })
@@ -172,7 +172,7 @@ pub fn find_segment(name: &str) -> Option<Segment> {
 
 // Byte slice of a top-level ROM segment: from its start to the
 // next segment's start (or the end of the ROM for `game`).
-pub fn extract_segment<'a>(rom: &'a [u8], name: &str) -> Result<&'a [u8], &'static str> {
+pub fn extract_segment_local_local<'a>(rom: &'a [u8], name: &str) -> Result<&'a [u8], &'static str> {
     let segment = find_segment(name).ok_or("unknown ROM segment")?;
     let mut end = rom.len() as u32;
     let mut i = 0usize;
@@ -206,7 +206,7 @@ pub fn find_game_segment(name: &str) -> Option<Segment> {
 
 // Byte slice of a decompressed game-blob segment: from its start
 // to the next segment's start (or the end of the blob).
-pub fn game_blob_segment<'a>(blob: &'a [u8], name: &str) -> Result<&'a [u8], &'static str> {
+pub fn game_blob_segment_local_local<'a>(blob: &'a [u8], name: &str) -> Result<&'a [u8], &'static str> {
     let mut index = 0usize;
     let mut found = false;
     while index < crate::n64::segments::GAME_SEGMENTS_LEN {

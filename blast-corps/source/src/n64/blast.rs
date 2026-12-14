@@ -184,12 +184,12 @@ impl<'a> BitReader<'a> {
             self.cur = self.data[self.pos];
             self.pos += 1;
         }
-        let set = self.cur & self.mask != 0;
+        let set_local = self.cur & self.mask != 0;
         self.mask >>= 1;
         if self.mask == 0 {
             self.mask = 0x80;
         }
-        Ok(set)
+        Ok(set_local)
     }
 
     // `802C42CC`: read bits MSB-first, `place` is a power of two
@@ -218,11 +218,11 @@ pub fn blast_decode_stream(data: &[u8], a3: u8) -> Result<(Vec<u8>, usize), &'st
     if a3 < 2 || a3 > 15 {
         return Err("blast window exponent out of range");
     }
-    let window_size: usize = 1usize << a3;
-    let mask: usize = window_size - 1;
+    let window_len: usize = 1usize << a3;
+    let mask: usize = window_len - 1;
     let mut window: Vec<u8> = Vec::new();
     let mut i = 0usize;
-    while i < window_size {
+    while i < window_len {
         window.extend([0]);
         i += 1;
     }
@@ -238,7 +238,7 @@ pub fn blast_decode_stream(data: &[u8], a3: u8) -> Result<(Vec<u8>, usize), &'st
         // last token has no explicit end marker still
         // decodes; real ROM segments carry the marker).
         let is_literal = match reader.bit() {
-            Ok(bit) => bit,
+            Ok(bit_local) => bit_local,
             Err(_) => break,
         };
         if is_literal {
@@ -278,11 +278,11 @@ pub fn blast_decode_stream(data: &[u8], a3: u8) -> Result<(Vec<u8>, usize), &'st
 
 // System A convenience: decode the bytes at a ROM offset with
 // the given `a3`.
-pub fn blast_decode_rom(rom: &[u8], rom_offset: usize, len: usize, a3: u8) -> Result<(Vec<u8>, usize), &'static str> {
-    if rom_offset + len > rom.len() {
+pub fn blast_decode_rom(rom: &[u8], rom_offset_local: usize, len: usize, a3: u8) -> Result<(Vec<u8>, usize), &'static str> {
+    if rom_offset_local + len > rom.len() {
         return Err("blast ROM slice outside image");
     }
-    blast_decode_stream(&rom[rom_offset..rom_offset + len], a3)
+    blast_decode_stream(&rom[rom_offset_local..rom_offset_local + len], a3)
 }
 
 fn read_u16_be(data: &[u8], i: usize) -> u16 {

@@ -16,8 +16,8 @@ pub const PAL_FIELD_NS: u64 = 1_000_000_000 / PAL_HZ;
 
 // TV standard, from `osTvType` in the decomp.
 pub enum TvStandard {
-    Ntsc,
-    Pal,
+    NTSC,
+    PAL,
 }
 
 // Manual trait impls: the GamePKG source scanner rejects
@@ -25,8 +25,8 @@ pub enum TvStandard {
 impl Clone for TvStandard {
     fn clone(&self) -> Self {
         match self {
-            Self::Ntsc => Self::Ntsc,
-            Self::Pal => Self::Pal,
+            Self::NTSC => Self::NTSC,
+            Self::PAL => Self::PAL,
         }
     }
 }
@@ -34,8 +34,8 @@ impl Copy for TvStandard {}
 impl PartialEq for TvStandard {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::Ntsc, Self::Ntsc) => true,
-            (Self::Pal, Self::Pal) => true,
+            (Self::NTSC, Self::NTSC) => true,
+            (Self::PAL, Self::PAL) => true,
             _ => false,
         }
     }
@@ -45,7 +45,7 @@ impl Eq for TvStandard {}
 impl TvStandard {
     // VI mode name used by the decomp's scheduler setup.
     pub fn vi_mode(&self) -> &'static str {
-        if *self == TvStandard::Ntsc {
+        if *self == TvStandard::NTSC {
             "OS_VI_NTSC_LAN1"
         } else {
             "OS_VI_PAL_LAN1"
@@ -53,7 +53,7 @@ impl TvStandard {
     }
 
     pub fn field_hz(&self) -> u64 {
-        if *self == TvStandard::Ntsc {
+        if *self == TvStandard::NTSC {
             NTSC_HZ
         } else {
             PAL_HZ
@@ -61,7 +61,7 @@ impl TvStandard {
     }
 
     pub fn field_ns(&self) -> u64 {
-        if *self == TvStandard::Ntsc {
+        if *self == TvStandard::NTSC {
             NTSC_FIELD_NS
         } else {
             PAL_FIELD_NS

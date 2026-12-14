@@ -19,8 +19,8 @@ pub struct Stats {
     pub visible: bool,
 }
 
-pub fn internal_size(scale_local: u32) -> [u32; 2] {
-    let s = scale_max(scale_local, 1);
+pub fn internal_size(scale: u32) -> [u32; 2] {
+    let s = scale_max(scale, 1);
     [INTERNAL_WIDTH * s, INTERNAL_HEIGHT * s]
 }
 
@@ -38,9 +38,9 @@ pub fn fit_size(internal: [u32; 2], window: [u32; 2]) -> [u32; 2] {
     }
     let scale_w = window[0] / internal[0];
     let scale_h = window[1] / internal[1];
-    let scale_local = scale_max(scale_w, 1);
+    let scale = scale_max(scale_w, 1);
     let scale2 = scale_max(scale_h, 1);
-    let use_scale = if scale_local < scale2 { scale_local } else { scale2 };
+    let use_scale = if scale < scale2 { scale } else { scale2 };
     [internal[0] * use_scale, internal[1] * use_scale]
 }
 

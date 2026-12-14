@@ -144,7 +144,7 @@ impl FadeState {
         self.fade_to(target, 0.25, current)
     }
 
-    // Entry initialisation (`80274BF0` at frameCount == 0).
+    // ENTRY initialisation (`80274BF0` at frameCount == 0).
     // States in the first mask start faded to black
     // (alpha 0xFF); states in the second mask save the yoshi
     // demand (the caller then hides the window with
@@ -627,8 +627,8 @@ impl FrontEnd {
                 // path or the pak file list.
                 self.title = TitleState::setup(next);
                 self.backdrop_arg = 1;
-                let probe = self.pak_execute(PAK_CMD_PROBE, 0, 0);
-                if probe != 0 || self.no_eeprom {
+                let probe_local = self.pak_execute(PAK_CMD_PROBE, 0, 0);
+                if probe_local != 0 || self.no_eeprom {
                     self.eeprom_mode = true;
                 } else {
                     self.eeprom_mode = false;

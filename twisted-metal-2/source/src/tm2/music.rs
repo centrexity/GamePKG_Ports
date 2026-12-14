@@ -297,11 +297,11 @@ pub fn minion_play(music: &mut MusicState, on: bool) {
 
 // NEXT / previous song on a track set to random or order.
 // Returns the new order position for order tracks.
-pub fn skip_song(music: &mut MusicState, step_local: i32) -> usize {
+pub fn skip_song(music: &mut MusicState, step: i32) -> usize {
     if music.setting == TrackSetting::ORDER || music.setting == TrackSetting::RANDOM {
-        if step_local > 0 {
+        if step > 0 {
             music.order_position = music.order_position + 1;
-        } else if step_local < 0 && music.order_position > 0 {
+        } else if step < 0 && music.order_position > 0 {
             music.order_position = music.order_position - 1;
         }
     }
@@ -344,7 +344,7 @@ pub struct CddaPlayer {
     in_len: usize,
     cur: [i16; 2],
     nxt: [i16; 2],
-    phase_local: u32,
+    phase: u32,
 }
 
 pub fn new_cdda() -> CddaPlayer {
@@ -359,7 +359,7 @@ pub fn new_cdda() -> CddaPlayer {
         in_len: 0,
         cur: [0, 0],
         nxt: [0, 0],
-        phase_local: 0,
+        phase: 0,
     }
 }
 

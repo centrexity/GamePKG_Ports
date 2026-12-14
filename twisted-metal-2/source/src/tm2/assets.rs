@@ -51,7 +51,7 @@ pub struct TimImage {
 // derive attributes, so these are written out by hand.
 impl Clone for TimImage {
     fn clone(&self) -> Self {
-        Self { bpp: self.bpp.clone(), width: self.width.clone(), height: self.height.clone(), vram_x: self.vram_x.clone(), vram_y: self.vram_y.clone(), clut_x: self.clut_x.clone(), clut_y: self.clut_y.clone(), npal: self.npal.clone(), per: self.per.clone(), stride: self.stride.clone(), clut_count_local: self.clut_count.clone(), clut: self.clut.clone(), data_off: self.data_off.clone(), data_len: self.data_len.clone(), total_size: self.total_size.clone() }
+        Self { bpp: self.bpp.clone(), width: self.width.clone(), height: self.height.clone(), vram_x: self.vram_x.clone(), vram_y: self.vram_y.clone(), clut_x: self.clut_x.clone(), clut_y: self.clut_y.clone(), npal: self.npal.clone(), per: self.per.clone(), stride: self.stride.clone(), clut_count: self.clut_count.clone(), clut: self.clut.clone(), data_off: self.data_off.clone(), data_len: self.data_len.clone(), total_size: self.total_size.clone() }
     }
 }
 
@@ -115,12 +115,12 @@ pub fn parse_tim(data: &[u8], off: usize) -> Option<TimImage> {
     if flags & !0x1b != 0 {
         return None;
     }
-    let mode_local = flags & 3;
-    let bpp: u32 = if mode_local == 0 { 4 } else if mode_local == 1 { 8 } else if mode_local == 2 { 16 } else { 24 };
+    let mode = flags & 3;
+    let bpp: u32 = if mode == 0 { 4 } else if mode == 1 { 8 } else if mode == 2 { 16 } else { 24 };
     let has_clut = flags & 8 != 0;
     let mut pos = off + 8;
     let mut clut = [0u16; TIM_MAX_CLUT];
-    let mut clut_count_local: usize = 0;
+    let mut clut_count: usize = 0;
     let mut clut_x: i32 = -1;
     let mut clut_y: i32 = -1;
     let mut npal: usize = 0;
@@ -150,7 +150,7 @@ pub fn parse_tim(data: &[u8], off: usize) -> Option<TimImage> {
             clut[i] = read_u16_le(data, pos + 12 + i * 2);
             i = i + 1;
         }
-        clut_count_local = count;
+        clut_count = count;
         clut_x = cx;
         clut_y = cy;
         pos = pos + blen;
@@ -162,16 +162,16 @@ pub fn parse_tim(data: &[u8], off: usize) -> Option<TimImage> {
     if blen < 12 || pos + blen > data.len() {
         return None;
     }
-    let vx_local = read_u16_le(data, pos + 4) as u32;
-    let vy_local = read_u16_le(data, pos + 6) as u32;
+    let vx = read_u16_le(data, pos + 4) as u32;
+    let vy = read_u16_le(data, pos + 6) as u32;
     let w_units = read_u16_le(data, pos + 8) as u32;
-    let h_local = read_u16_le(data, pos + 10) as u32;
+    let h = read_u16_le(data, pos + 10) as u32;
     let width: u32 = if bpp == 4 { w_units * 4 } else if bpp == 8 { w_units * 2 } else { w_units };
     let data_off = pos + 12;
     let data_len = blen - 12;
     let stride = (w_units * 2) as usize;
     let total_size = pos + blen - off;
-    Some(TimImage { bpp: bpp, width: width, height: h_local, vram_x: vx_local, vram_y: vy_local, clut_x: clut_x, clut_y: clut_y, npal: npal, per: per, stride: stride, clut_count_local: clut_count_local, clut: clut, data_off: data_off, data_len: data_len, total_size: total_size })
+    Some(TimImage { bpp: bpp, width: width, height: h, vram_x: vx, vram_y: vy, clut_x: clut_x, clut_y: clut_y, npal: npal, per: per, stride: stride, clut_count: clut_count, clut: clut, data_off: data_off, data_len: data_len, total_size: total_size })
 }
 
 // One pixel's raw index: the CLUT index for 4bpp/8bpp, the

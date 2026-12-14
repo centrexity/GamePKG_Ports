@@ -10,12 +10,12 @@
 // Car, The Dukes of Hazard Car, The A-Team Van, Ferry, Crane"
 // — the switch shows which model each of those ids loads:
 //   0 Driver/Player (driver), 1 Sideswipe, 2 Thunderfist
-//   (magoo), 3 Skyfall (buggy), 4 Ramdozer (bulldozer),
+//   (magoo), 3 Skyfall (buggy), 4 RAMDOZER (bulldozer),
 //   5 Backlash (truck), 6 Crane, 7 Train, 8 Hotrod /
 //   American Dream, 9 J-Bomb (jetpack), 10 Ballista (bike),
-//   11 Barge, 12 UNKNOWN (no switch case 0x0C), 13 Police
+//   11 BARGE, 12 UNKNOWN (no switch case 0x0C), 13 Police
 //   Car, 14 A-Team Van, 15 Starsky & Hutch Car, 16 Cyclone
-//   Suit (minimagoo), 17 Barge, 18 Barge, 19 UNKNOWN (no
+//   Suit (minimagoo), 17 BARGE, 18 BARGE, 19 UNKNOWN (no
 //   switch case 0x13). Non-id object types: chopper 0xFE,
 //   cmo (missile carrier) 0xFF, shuttle 0xFD, commpoint 0x96,
 //   scientist 0x98. Load chain: Thread3/`proc_80285814` ->
@@ -105,7 +105,7 @@ static VEHICLES_3: [VehicleInfo; 1] = [
     VehicleInfo { id: 3, name: "Skyfall", model_rom_start: 0x490AC0, model_rom_end: 0x49181C, dl_rom_start: 0x49181C, dl_rom_end: 0x491E00 },
 ];
 static VEHICLES_4: [VehicleInfo; 1] = [
-    VehicleInfo { id: 4, name: "Ramdozer", model_rom_start: 0x496AD0, model_rom_end: 0x49763A, dl_rom_start: 0x49763A, dl_rom_end: 0x497AF0 },
+    VehicleInfo { id: 4, name: "RAMDOZER", model_rom_start: 0x496AD0, model_rom_end: 0x49763A, dl_rom_start: 0x49763A, dl_rom_end: 0x497AF0 },
 ];
 static VEHICLES_5: [VehicleInfo; 1] = [
     VehicleInfo { id: 5, name: "Backlash", model_rom_start: 0x497AF0, model_rom_end: 0x498553, dl_rom_start: 0x498553, dl_rom_end: 0x4989E0 },
@@ -126,7 +126,7 @@ static VEHICLES_10: [VehicleInfo; 1] = [
     VehicleInfo { id: 10, name: "Ballista", model_rom_start: 0x49E8E0, model_rom_end: 0x49F314, dl_rom_start: 0x49F314, dl_rom_end: 0x49F7A0 },
 ];
 static VEHICLES_11: [VehicleInfo; 1] = [
-    VehicleInfo { id: 11, name: "Barge", model_rom_start: 0x49F7A0, model_rom_end: 0x49FCA5, dl_rom_start: 0x49FCA5, dl_rom_end: 0x49FF70 },
+    VehicleInfo { id: 11, name: "BARGE", model_rom_start: 0x49F7A0, model_rom_end: 0x49FCA5, dl_rom_start: 0x49FCA5, dl_rom_end: 0x49FF70 },
 ];
 static VEHICLES_12: [VehicleInfo; 1] = [
     VehicleInfo { id: 12, name: "Unknown", model_rom_start: 0, model_rom_end: 0, dl_rom_start: 0, dl_rom_end: 0 },
@@ -144,10 +144,10 @@ static VEHICLES_16: [VehicleInfo; 1] = [
     VehicleInfo { id: 16, name: "Cyclone Suit", model_rom_start: 0x4A1690, model_rom_end: 0x4A37E2, dl_rom_start: 0x4A37E2, dl_rom_end: 0x4A4120 },
 ];
 static VEHICLES_17: [VehicleInfo; 1] = [
-    VehicleInfo { id: 17, name: "Barge", model_rom_start: 0x49F7A0, model_rom_end: 0x49FCA5, dl_rom_start: 0x49FCA5, dl_rom_end: 0x49FF70 },
+    VehicleInfo { id: 17, name: "BARGE", model_rom_start: 0x49F7A0, model_rom_end: 0x49FCA5, dl_rom_start: 0x49FCA5, dl_rom_end: 0x49FF70 },
 ];
 static VEHICLES_18: [VehicleInfo; 1] = [
-    VehicleInfo { id: 18, name: "Barge", model_rom_start: 0x49F7A0, model_rom_end: 0x49FCA5, dl_rom_start: 0x49FCA5, dl_rom_end: 0x49FF70 },
+    VehicleInfo { id: 18, name: "BARGE", model_rom_start: 0x49F7A0, model_rom_end: 0x49FCA5, dl_rom_start: 0x49FCA5, dl_rom_end: 0x49FF70 },
 ];
 static VEHICLES_19: [VehicleInfo; 1] = [
     VehicleInfo { id: 19, name: "Unknown", model_rom_start: 0, model_rom_end: 0, dl_rom_start: 0, dl_rom_end: 0 },
@@ -328,10 +328,10 @@ pub struct VehicleParams {
     pub steer_div: f32,
     // Steering divisor with a wheel in the air.
     pub steer_div_air: f32,
-    // Fixed steer rate (Driver 0x8C, Ramdozer 0x4B, Magoo/Suit walk/roll).
+    // Fixed steer rate (Driver 0x8C, RAMDOZER 0x4B, Magoo/Suit walk/roll).
     // Used when steer_div is 0.0.
     pub steer_fixed: i32,
-    // Fixed steer rate with a wheel in the air (Ramdozer 0x16).
+    // Fixed steer rate with a wheel in the air (RAMDOZER 0x16).
     pub steer_fixed_air: i32,
     // Hit-bounce shape (see apply_hit_bounce).
     pub bounce: BounceKind,
@@ -381,15 +381,15 @@ pub enum BounceKind {
     // No bounce fn in the module frame (Sideswipe: wall flag only).
     None,
     // Restore, throttle off, speed clamped >= min then reversed+halved.
-    ReverseHalve,
+    REVERSE_HALVE,
     // Ballista: bounded ranges, reversed NOT halved.
-    BoundedNoHalve,
-    // Ramdozer: bounded ranges 0x3E..0x7D fwd / 0x2D..0x5A back, reversed.
-    Ramdozer,
+    BOUNDED_NO_HALVE,
+    // RAMDOZER: bounded ranges 0x3E..0x7D fwd / 0x2D..0x5A back, reversed.
+    RAMDOZER,
     // Barges: speed clamped >= 0x50 either way, reversed+halved.
-    Barge,
+    BARGE,
     // Magoo/Suit: roll-crash instead (speed >>= 1, state CRASH).
-    RollCrash,
+    ROLL_CRASH,
 }
 
 // Manual trait impls: the GamePKG source scanner rejects
@@ -398,11 +398,11 @@ impl Clone for BounceKind {
     fn clone(&self) -> Self {
         match self {
             Self::None => Self::None,
-            Self::ReverseHalve => Self::ReverseHalve,
-            Self::BoundedNoHalve => Self::BoundedNoHalve,
-            Self::Ramdozer => Self::Ramdozer,
-            Self::Barge => Self::Barge,
-            Self::RollCrash => Self::RollCrash,
+            Self::REVERSE_HALVE => Self::REVERSE_HALVE,
+            Self::BOUNDED_NO_HALVE => Self::BOUNDED_NO_HALVE,
+            Self::RAMDOZER => Self::RAMDOZER,
+            Self::BARGE => Self::BARGE,
+            Self::ROLL_CRASH => Self::ROLL_CRASH,
         }
     }
 }
@@ -411,11 +411,11 @@ impl PartialEq for BounceKind {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::None, Self::None) => true,
-            (Self::ReverseHalve, Self::ReverseHalve) => true,
-            (Self::BoundedNoHalve, Self::BoundedNoHalve) => true,
-            (Self::Ramdozer, Self::Ramdozer) => true,
-            (Self::Barge, Self::Barge) => true,
-            (Self::RollCrash, Self::RollCrash) => true,
+            (Self::REVERSE_HALVE, Self::REVERSE_HALVE) => true,
+            (Self::BOUNDED_NO_HALVE, Self::BOUNDED_NO_HALVE) => true,
+            (Self::RAMDOZER, Self::RAMDOZER) => true,
+            (Self::BARGE, Self::BARGE) => true,
+            (Self::ROLL_CRASH, Self::ROLL_CRASH) => true,
             _ => false,
         }
     }
@@ -460,7 +460,7 @@ static VEHICLE_PARAMS_0: [VehicleParams; 2] = [
         steer_div_air: 0.0,
         steer_fixed: 0x8C,
         steer_fixed_air: 0x8C,
-        bounce: BounceKind::ReverseHalve,
+        bounce: BounceKind::REVERSE_HALVE,
         hit_frames: 5,
         hit_min: 0x28,
         roll_heavy: true,
@@ -530,7 +530,7 @@ static VEHICLE_PARAMS_1: [VehicleParams; 2] = [
         steer_div_air: 0.0,
         steer_fixed: 0x78,
         steer_fixed_air: 0x78,
-        bounce: BounceKind::RollCrash,
+        bounce: BounceKind::ROLL_CRASH,
         hit_frames: 5,
         hit_min: 0x28,
         roll_heavy: true,
@@ -565,7 +565,7 @@ static VEHICLE_PARAMS_1: [VehicleParams; 2] = [
         steer_div_air: 11.0,
         steer_fixed: 0,
         steer_fixed_air: 0,
-        bounce: BounceKind::ReverseHalve,
+        bounce: BounceKind::REVERSE_HALVE,
         hit_frames: 5,
         hit_min: 0x50,
         roll_heavy: false,
@@ -574,7 +574,7 @@ static VEHICLE_PARAMS_1: [VehicleParams; 2] = [
     },
 ];
 static VEHICLE_PARAMS_2: [VehicleParams; 2] = [
-    // 4 Ramdozer/Bulldozer — 6E200.c func_802B4100. Scale 0x2710,
+    // 4 RAMDOZER/Bulldozer — 6E200.c func_802B4100. Scale 0x2710,
     // span 0x258/0x190, brake 0x14, turn 0x2328 (slow 0x7D0 w/ B/Z),
     // slope div 600, steer 0x4B fixed (0x16 air), wall 0.16, gravity 2.0,
     // bounce 0x6E/4. Calls 6F00. Hit: bounded ranges, reversed NOT halved.
@@ -600,7 +600,7 @@ static VEHICLE_PARAMS_2: [VehicleParams; 2] = [
         steer_div_air: 0.0,
         steer_fixed: 0x4B,
         steer_fixed_air: 0x16,
-        bounce: BounceKind::Ramdozer,
+        bounce: BounceKind::RAMDOZER,
         hit_frames: 5,
         hit_min: 0x3E,
         roll_heavy: false,
@@ -633,7 +633,7 @@ static VEHICLE_PARAMS_2: [VehicleParams; 2] = [
         steer_div_air: 6.0,
         steer_fixed: 0,
         steer_fixed_air: 0,
-        bounce: BounceKind::ReverseHalve,
+        bounce: BounceKind::REVERSE_HALVE,
         hit_frames: 0,
         hit_min: 0x50,
         roll_heavy: false,
@@ -701,7 +701,7 @@ static VEHICLE_PARAMS_3: [VehicleParams; 2] = [
         steer_div_air: 0.0,
         steer_fixed: 0,
         steer_fixed_air: 0,
-        bounce: BounceKind::ReverseHalve,
+        bounce: BounceKind::REVERSE_HALVE,
         hit_frames: 5,
         hit_min: 0x28,
         roll_heavy: false,
@@ -735,7 +735,7 @@ static VEHICLE_PARAMS_4: [VehicleParams; 2] = [
         steer_div_air: 11.0,
         steer_fixed: 0,
         steer_fixed_air: 0,
-        bounce: BounceKind::ReverseHalve,
+        bounce: BounceKind::REVERSE_HALVE,
         hit_frames: 5,
         hit_min: 0x32,
         roll_heavy: false,
@@ -771,7 +771,7 @@ static VEHICLE_PARAMS_4: [VehicleParams; 2] = [
         steer_div_air: 1.5,
         steer_fixed: 0,
         steer_fixed_air: 0x14,
-        bounce: BounceKind::ReverseHalve,
+        bounce: BounceKind::REVERSE_HALVE,
         hit_frames: 0,
         hit_min: 0,
         roll_heavy: true,
@@ -806,7 +806,7 @@ static VEHICLE_PARAMS_5: [VehicleParams; 2] = [
         steer_div_air: 6.0,
         steer_fixed: 0,
         steer_fixed_air: 0,
-        bounce: BounceKind::BoundedNoHalve,
+        bounce: BounceKind::BOUNDED_NO_HALVE,
         hit_frames: 5,
         hit_min: 0x41,
         roll_heavy: false,
@@ -838,7 +838,7 @@ static VEHICLE_PARAMS_5: [VehicleParams; 2] = [
         steer_div_air: 0.0,
         steer_fixed: 0,
         steer_fixed_air: 0,
-        bounce: BounceKind::Barge,
+        bounce: BounceKind::BARGE,
         hit_frames: 0,
         hit_min: 0x50,
         roll_heavy: false,
@@ -870,7 +870,7 @@ static VEHICLE_PARAMS_6: [VehicleParams; 2] = [
         steer_div_air: 0.0,
         steer_fixed: 0,
         steer_fixed_air: 0,
-        bounce: BounceKind::Barge,
+        bounce: BounceKind::BARGE,
         hit_frames: 0,
         hit_min: 0x50,
         roll_heavy: false,
@@ -902,7 +902,7 @@ static VEHICLE_PARAMS_6: [VehicleParams; 2] = [
         steer_div_air: 11.0,
         steer_fixed: 0,
         steer_fixed_air: 0,
-        bounce: BounceKind::ReverseHalve,
+        bounce: BounceKind::REVERSE_HALVE,
         hit_frames: 5,
         hit_min: 0x32,
         roll_heavy: false,
@@ -936,7 +936,7 @@ static VEHICLE_PARAMS_7: [VehicleParams; 2] = [
         steer_div_air: 11.0,
         steer_fixed: 0,
         steer_fixed_air: 0,
-        bounce: BounceKind::ReverseHalve,
+        bounce: BounceKind::REVERSE_HALVE,
         hit_frames: 5,
         hit_min: 0x32,
         roll_heavy: false,
@@ -968,7 +968,7 @@ static VEHICLE_PARAMS_7: [VehicleParams; 2] = [
         steer_div_air: 11.0,
         steer_fixed: 0,
         steer_fixed_air: 0,
-        bounce: BounceKind::ReverseHalve,
+        bounce: BounceKind::REVERSE_HALVE,
         hit_frames: 5,
         hit_min: 0x32,
         roll_heavy: false,
@@ -1003,14 +1003,14 @@ static VEHICLE_PARAMS_8: [VehicleParams; 2] = [
         steer_div_air: 0.0,
         steer_fixed: 0x6E,
         steer_fixed_air: 0x6E,
-        bounce: BounceKind::RollCrash,
+        bounce: BounceKind::ROLL_CRASH,
         hit_frames: 5,
         hit_min: 0x28,
         roll_heavy: true,
         span_along: 0x78,
         span_across: 0x78,
     },
-    // 17 Barge (same as 11).
+    // 17 BARGE (same as 11).
     VehicleParams {
         id: 17,
         gears: [
@@ -1033,7 +1033,7 @@ static VEHICLE_PARAMS_8: [VehicleParams; 2] = [
         steer_div_air: 0.0,
         steer_fixed: 0,
         steer_fixed_air: 0,
-        bounce: BounceKind::Barge,
+        bounce: BounceKind::BARGE,
         hit_frames: 0,
         hit_min: 0x50,
         roll_heavy: false,
@@ -1042,7 +1042,7 @@ static VEHICLE_PARAMS_8: [VehicleParams; 2] = [
     },
 ];
 static VEHICLE_PARAMS_9: [VehicleParams; 2] = [
-    // 18 Barge (same as 11).
+    // 18 BARGE (same as 11).
     VehicleParams {
         id: 18,
         gears: [
@@ -1065,7 +1065,7 @@ static VEHICLE_PARAMS_9: [VehicleParams; 2] = [
         steer_div_air: 0.0,
         steer_fixed: 0,
         steer_fixed_air: 0,
-        bounce: BounceKind::Barge,
+        bounce: BounceKind::BARGE,
         hit_frames: 0,
         hit_min: 0x50,
         roll_heavy: false,
@@ -1095,7 +1095,7 @@ static VEHICLE_PARAMS_9: [VehicleParams; 2] = [
         steer_div_air: 0.0,
         steer_fixed: 0,
         steer_fixed_air: 0,
-        bounce: BounceKind::Barge,
+        bounce: BounceKind::BARGE,
         hit_frames: 0,
         hit_min: 0x50,
         roll_heavy: false,
@@ -1169,14 +1169,14 @@ pub const JB_SLAM_PUSH_PORT: f32 = -0x4B0 as f32 / SPEED_DIV;
 // Gear doubling (func_802A6F00): on D_80367C10 levels, lo/hi are doubled
 // at setup (accel NOT doubled). Which levels set D_80367C10 is NOT yet
 // resolved (resume item — grep the SlaveOfIDO level loader). Sideswipe
-// does NOT call 6F00 (verified 6B4A0.c), Skyfall/Ramdozer/Backlash do.
+// does NOT call 6F00 (verified 6B4A0.c), Skyfall/RAMDOZER/Backlash do.
 // The flag defaults to false; Engine::load_from_rom must set it from the
 // level table once the field is identified.
 pub fn doubled_gears(gears: [GearRow; 5]) -> [GearRow; 5] {
     let mut out = gears;
-    for row in out.iter_mut() {
-        row.lo <<= 1;
-        row.hi <<= 1;
+    for row_local in out.iter_mut() {
+        row_local.lo <<= 1;
+        row_local.hi <<= 1;
     }
     out
 }
@@ -1215,15 +1215,15 @@ pub fn doubled_gears(gears: [GearRow; 5]) -> [GearRow; 5] {
 // from_spawn defaults: headings = spawn heading; grip = 2; wheel_h =
 // [spawn_y; 3]; wheels_init = false; jb_low/jb_high = 180.0/800.0
 // (level 19 values — the only level the JB flies on; Engine overrides
-// from the level entry when available); sky_fuel = 100.0; jb_mode = Walk.
+// from the level entry when available); sky_fuel = 100.0; jb_mode = WALK.
 
 pub enum JbMode {
-    Walk,
-    Fly,
-    Fall,
-    Drop,
-    Slam,
-    Landed,
+    WALK,
+    FLY,
+    FALL,
+    DROP,
+    SLAM,
+    LANDED,
 }
 
 // Manual trait impls: the GamePKG source scanner rejects
@@ -1231,12 +1231,12 @@ pub enum JbMode {
 impl Clone for JbMode {
     fn clone(&self) -> Self {
         match self {
-            Self::Walk => Self::Walk,
-            Self::Fly => Self::Fly,
-            Self::Fall => Self::Fall,
-            Self::Drop => Self::Drop,
-            Self::Slam => Self::Slam,
-            Self::Landed => Self::Landed,
+            Self::WALK => Self::WALK,
+            Self::FLY => Self::FLY,
+            Self::FALL => Self::FALL,
+            Self::DROP => Self::DROP,
+            Self::SLAM => Self::SLAM,
+            Self::LANDED => Self::LANDED,
         }
     }
 }
@@ -1244,12 +1244,12 @@ impl Copy for JbMode {}
 impl PartialEq for JbMode {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::Walk, Self::Walk) => true,
-            (Self::Fly, Self::Fly) => true,
-            (Self::Fall, Self::Fall) => true,
-            (Self::Drop, Self::Drop) => true,
-            (Self::Slam, Self::Slam) => true,
-            (Self::Landed, Self::Landed) => true,
+            (Self::WALK, Self::WALK) => true,
+            (Self::FLY, Self::FLY) => true,
+            (Self::FALL, Self::FALL) => true,
+            (Self::DROP, Self::DROP) => true,
+            (Self::SLAM, Self::SLAM) => true,
+            (Self::LANDED, Self::LANDED) => true,
             _ => false,
         }
     }
@@ -1257,7 +1257,7 @@ impl PartialEq for JbMode {
 impl Eq for JbMode {}
 impl Default for JbMode {
     fn default() -> Self {
-        Self::Walk
+        Self::WALK
     }
 }
 
@@ -1574,9 +1574,9 @@ pub fn gear_accel(speed_stored: i32, gears: &[GearRow; 5], grip: i32, carrying: 
     if n < 0 {
         n = 0;
     }
-    for row in gears.iter().take(n as usize) {
-        if speed_stored >= row.lo && speed_stored <= row.hi {
-            return row.accel;
+    for row_local in gears.iter().take(n as usize) {
+        if speed_stored >= row_local.lo && speed_stored <= row_local.hi {
+            return row_local.accel;
         }
     }
     0
@@ -1671,7 +1671,7 @@ pub fn throttle_step(
         return brake_toward_zero(speed, brake / 2);
     }
     if stick_y == 0 {
-        return speed; // coast is handled separately by coast_step (77D0)
+        return speed; // coast is_local handled separately by coast_step (77D0)
     }
     if stick_y > 0 {
         // Stick forward.
@@ -1758,8 +1758,8 @@ pub fn turn_toward_units(from: i32, target: i32, max_step: i32) -> (i32, bool) {
         return (from, false);
     }
     let step = diff.abs().min(max_step);
-    let new = (from + if diff > 0 { step } else { -step }).rem_euclid(0x1000);
-    (new, new != target)
+    let new_local = (from + if diff > 0 { step } else { -step }).rem_euclid(0x1000);
+    (new_local, new_local != target)
 }
 
 // Turn chase (func_802A7FD8): step = rate * grip / speed (signed s32
@@ -1924,7 +1924,7 @@ pub fn move_delta(move_heading_rad: f32, speed_port: f32, slope_ratio: f32) -> (
 //    802A9164 / 802A9B1C). Heights in world units; speeds in port units.
 // ---------------------------------------------------------------------------
 
-// Fall drop: rise*t + GRAVITY*t^2 (port units). `gravity_port` =
+// FALL drop: rise*t + GRAVITY*t^2 (port units). `gravity_port` =
 // level_gravity * vehicle_factor / 128.
 pub fn fall_drop(rise_port: f32, t: i32, gravity_port: f32) -> f32 {
     let tf = t as f32;
@@ -2055,7 +2055,7 @@ pub fn bounce_ballista(speed_stored: i32) -> i32 {
     -v
 }
 
-// Ramdozer: fwd 0x3E..0x7D, back -0x5A..-0x2D, reversed NOT halved.
+// RAMDOZER: fwd 0x3E..0x7D, back -0x5A..-0x2D, reversed NOT halved.
 pub fn bounce_ramdozer(speed_stored: i32) -> i32 {
     let v = if speed_stored >= 0 {
         speed_stored.clamp(0x3E, 0x7D)
@@ -2076,13 +2076,13 @@ pub fn apply_hit_bounce(params: &VehicleParams, speed_stored: i32) -> (i32, u32)
     let frames = (params.hit_frames * 2).max(0) as u32;
     let speed = match params.bounce {
         BounceKind::None => speed_stored,
-        BounceKind::ReverseHalve => bounce_reverse_halve(speed_stored, params.hit_min),
-        BounceKind::BoundedNoHalve => bounce_ballista(speed_stored),
-        BounceKind::Ramdozer => bounce_ramdozer(speed_stored),
-        BounceKind::Barge => bounce_barge(speed_stored),
-        // RollCrash: the roll machine handles it (speed >>= 1, CRASH);
+        BounceKind::REVERSE_HALVE => bounce_reverse_halve(speed_stored, params.hit_min),
+        BounceKind::BOUNDED_NO_HALVE => bounce_ballista(speed_stored),
+        BounceKind::RAMDOZER => bounce_ramdozer(speed_stored),
+        BounceKind::BARGE => bounce_barge(speed_stored),
+        // ROLL_CRASH: the roll machine handles it (speed >>= 1, CRASH);
         // the bounce fn is never called for Magoo/Suit.
-        BounceKind::RollCrash => speed_stored >> 1,
+        BounceKind::ROLL_CRASH => speed_stored >> 1,
     };
     (speed, frames)
 }
@@ -2131,8 +2131,8 @@ pub fn skyfall_boost_step(
 //     Replaces the modelled `1.0 + speed * 0.02` in audio.rs.
 //     pitch = 0.5 + |speed| * scale, scale = 0.015 if vehicle type == 1
 //     (Sideswipe) else 0.03. The caller pre-scales the stored speed:
-//     Sideswipe |speed|/14, Skyfall |speed|/30, Hotrod/Police/Van/Barge
-//     |speed|>>5, Train |speed|>>4, Truck |speed|/14, Ramdozer |speed|>>3.
+//     Sideswipe |speed|/14, Skyfall |speed|/30, Hotrod/Police/Van/BARGE
+//     |speed|>>5, Train |speed|>>4, Truck |speed|/14, RAMDOZER |speed|>>3.
 //     (Ballista/Driver/Magoo/Suit/J-Bomb pre-scaling NOT verified —
 //     use |speed|>>5 with scale 0.03 as a documented fallback.)
 //     `speed_port` is port units/frame; convert to stored (*64) first.
@@ -2147,7 +2147,7 @@ pub fn engine_pitch(vehicle_type: u8, speed_port: f32) -> f32 {
         11 | 17 | 18 => speed_stored / 32.0, // Barges
         7 => speed_stored / 16.0,          // Train
         5 => speed_stored / 14.0,          // Truck
-        4 => speed_stored / 8.0,           // Ramdozer
+        4 => speed_stored / 8.0,           // RAMDOZER
         _ => speed_stored / 32.0,          // fallback (Ballista/Driver/...)
     };
     let scale = if vehicle_type == 1 { 0.015 } else { 0.03 };
@@ -2368,7 +2368,7 @@ impl Default for VehicleState {
 // fly set, WALK/LANDED/DROP/SLAM use the walk set.
 pub fn jbomb_gears(mode: JbMode) -> ([GearRow; 5], i32) {
     match mode {
-        JbMode::Fly | JbMode::Fall => (vehicle_params_entry(9).gears, vehicle_params_entry(9).brake),
+        JbMode::FLY | JbMode::FALL => (vehicle_params_entry(9).gears, vehicle_params_entry(9).brake),
         _ => (JB_WALK_GEARS, JB_WALK_BRAKE),
     }
 }
@@ -2415,7 +2415,7 @@ impl VehicleState {
             hit_frames_left: 0,
             gear_doubled: false,
             sky_fuel: SKYFALL_FUEL_MAX,
-            jb_mode: JbMode::Walk,
+            jb_mode: JbMode::WALK,
             jb_low: 180.0,
             jb_high: 800.0,
             jb_climb_frames: 0,
@@ -2433,11 +2433,11 @@ impl VehicleState {
 
     // J-Bomb jump: set the wheel fall state so the wheels step flies
     // the vehicle upward with initial rise `push` (port units/frame).
-    fn jbomb_jump(&mut self, push: f32) {
+    fn jbomb_jump(&mut self, push_local: f32) {
         let mut i = 0usize;
         while i < 3 {
             self.wheel_air[i] = true;
-            self.wheel_fall_rise[i] = push;
+            self.wheel_fall_rise[i] = push_local;
             self.wheel_fall_ground[i] = self.wheel_h[i];
             self.wheel_fall_frames[i] = 2;
             i += 1;
@@ -2469,34 +2469,34 @@ impl VehicleState {
             self.jb_air_frames = JB_AIR_FRAMES_PORT;
         }
         // LANDED + (speed != 0 or airborne) -> WALK.
-        if self.jb_mode == JbMode::Landed && (speed_stored != 0 || airborne) {
-            self.jb_mode = JbMode::Walk;
+        if self.jb_mode == JbMode::LANDED && (speed_stored != 0 || airborne) {
+            self.jb_mode = JbMode::WALK;
         }
         // Was-airborne transitions.
         if self.jb_was_airborne && !airborne {
             // Touch down: speed clamped [-0x64, 0x96] stored, mode WALK,
             // jets locked out for the climb window.
             speed_stored = speed_stored.clamp(-0x64, 0x96);
-            self.jb_mode = JbMode::Walk;
+            self.jb_mode = JbMode::WALK;
             self.jb_climb_frames = JB_CLIMB_FRAMES_PORT;
         } else if self.jb_was_airborne && airborne {
-            self.jb_mode = JbMode::Fly;
+            self.jb_mode = JbMode::FLY;
         }
         // Airborne, air-frames expired, boost released -> FALL (gravity x4).
-        if airborne && self.jb_air_frames == 0 && !input.boost && self.jb_mode == JbMode::Fly {
-            self.jb_mode = JbMode::Fall;
+        if airborne && self.jb_air_frames == 0 && !input.boost && self.jb_mode == JbMode::FLY {
+            self.jb_mode = JbMode::FALL;
         }
-        // Landed timer: speed == 0 and WALK for 60 port frames -> LANDED.
-        if self.jb_mode == JbMode::Walk && speed_stored == 0 {
+        // LANDED timer: speed == 0 and WALK for 60 port frames -> LANDED.
+        if self.jb_mode == JbMode::WALK && speed_stored == 0 {
             self.jb_land_frames += 1;
             if self.jb_land_frames >= JB_LAND_FRAMES_PORT {
-                self.jb_mode = JbMode::Landed;
+                self.jb_mode = JbMode::LANDED;
             }
         } else {
             self.jb_land_frames = 0;
         }
         // Jets (61F0): not above JB_HIGH, not SLAM/FALL.
-        if self.pos[1] < self.jb_high && self.jb_mode != JbMode::Slam && self.jb_mode != JbMode::Fall {
+        if self.pos[1] < self.jb_high && self.jb_mode != JbMode::SLAM && self.jb_mode != JbMode::FALL {
             if self.jb_climb_frames > 0 {
                 self.jb_climb_frames -= 1;
             } else if input.boost {
@@ -2508,8 +2508,8 @@ impl VehicleState {
                     let drop_prev = fall_drop(self.wheel_fall_rise[0], t - 1, gravity_port);
                     let fall_speed = drop_now - drop_prev;
                     let fade = ((self.jb_high - self.pos[1]) / (self.jb_high - self.jb_low)).clamp(0.0, 1.0);
-                    let push = -fall_speed + JB_JET_TOP_PUSH_PORT * fade;
-                    self.jbomb_jump(push);
+                    let push_local = -fall_speed + JB_JET_TOP_PUSH_PORT * fade;
+                    self.jbomb_jump(push_local);
                 } else {
                     // Ground jump (JET_LIFT) + airborne.
                     self.jbomb_jump(JB_JET_LIFT_PORT);
@@ -2530,14 +2530,14 @@ impl VehicleState {
         let is_skyfall = self.vehicle_type == 3;
         let params = vehicle_params(self.vehicle_type);
         // Gear doubling (6F00) applies on D_80367C10 levels only to
-        // the modules that call it (Skyfall/Ramdozer/Backlash —
+        // the modules that call it (Skyfall/RAMDOZER/Backlash —
         // Sideswipe never does).
         let double_gears = self.gear_doubled && matches!(self.vehicle_type, 3 | 4 | 5);
         // Last frame's grip/airborne.
         let any_air = self.wheel_air[0] || self.wheel_air[1] || self.wheel_air[2];
         let grip = self.grip;
         // Gravity for the wheel fall (JB FALL mode x4, start-of-frame mode).
-        let fall_mult = if is_jb && self.jb_mode == JbMode::Fall { 4.0 } else { 1.0 };
+        let fall_mult = if is_jb && self.jb_mode == JbMode::FALL { 4.0 } else { 1.0 };
         let gravity_port = self.gravity * params.gravity * fall_mult / 128.0;
 
         // 1. Lazy wheel init (from_spawn has no terrain).
@@ -2654,7 +2654,7 @@ impl VehicleState {
         // 7. Throttle (785C) unless hit frames; coast when stick_y == 0.
         if !skip_throttle {
             if is_jb {
-                if self.jb_mode == JbMode::Walk {
+                if self.jb_mode == JbMode::WALK {
                     // WALK -> coast (PHASE_A_PLAN.md §3 step 7, literal).
                     speed_stored = coast_step(speed_stored);
                 } else {
@@ -2750,7 +2750,7 @@ impl VehicleState {
         // 13. Wheels (8768): sample the terrain under each wheel, step
         // the fall/ground state, then set the body height from the wheels.
         // Recompute the gravity with the final JB mode (FALL x4).
-        let fall_mult = if is_jb && self.jb_mode == JbMode::Fall { 4.0 } else { 1.0 };
+        let fall_mult = if is_jb && self.jb_mode == JbMode::FALL { 4.0 } else { 1.0 };
         let gravity_port = self.gravity * params.gravity * fall_mult / 128.0;
         let old_h = self.wheel_h;
         let old_last_h = self.wheel_last_h;
@@ -2779,7 +2779,7 @@ impl VehicleState {
                 let (h, air, rise, gnd, frames, _landed) = wheel_air_step(
                     self.wheel_fall_rise[i], self.wheel_fall_ground[i], self.wheel_fall_frames[i],
                     ground, gravity_port, params.bounce_min as f32 / SPEED_DIV, params.bounce_div,
-                    is_jb && (self.jb_mode == JbMode::Fly || self.jb_mode == JbMode::Fall),
+                    is_jb && (self.jb_mode == JbMode::FLY || self.jb_mode == JbMode::FALL),
                 );
                 self.wheel_h[i] = h;
                 self.wheel_air[i] = air;

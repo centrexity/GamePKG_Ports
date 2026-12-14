@@ -18,18 +18,18 @@
 // `game/src` — the decompiled `func_init_80220730` calls only
 // `func_init_80220360` (rarezip), `osInitialize`,
 // `osPiRawStartDma`, `osPiGetStatus`, `osSyncPrintf` and
-// `MainJump`. They are therefore NOT on the boot path: the boot
+// `MAIN_JUMP`. They are therefore NOT on the boot path: the boot
 // in `boot.rs` is complete without them. If the asm appears in a
 // later decomp checkout, convert them then; until then they are
 // recorded here, not invented.
 //
 // What IS recoverable and IS ported here: the debug-argument
 // parser `func_hd_code_80270AE0` (`game/src/hd_code/2B3F0.c`),
-// which MainJump runs over the 16 words read from 0xFFB000.
+// which MAIN_JUMP runs over the 16 words read from 0xFFB000.
 
 // Debug flags set by `func_hd_code_80270AE0`'s argument parser.
 pub struct DebugFlags {
-    // `-d`: prevents the double start of Thread3 in Thread1.
+    // `-d`: prevents the double start of Thread3 in THREAD1.
     pub no_double_thread3: bool,
     // `-v`: unused flag.
     pub verbose: bool,
@@ -137,9 +137,9 @@ impl DebugFlags {
     }
 }
 
-// The 16 words MainJump reads from 0xFFB000, as bytes. Retail
+// The 16 words MAIN_JUMP reads from 0xFFB000, as bytes. Retail
 // leaves no debug arguments there, so the port models them as
 // zero (all debug flags off). The parse above runs over these
-// bytes in `boot.rs`'s MainJump stage.
+// bytes in `boot.rs`'s MAIN_JUMP stage.
 pub const RETAIL_BOOT_ARGS: [u8; 64] = [0; 64];
 

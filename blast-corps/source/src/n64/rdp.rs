@@ -19,10 +19,10 @@ pub const RDP_FRAME_BYTES: u32 = RDP_STRIDE_BYTES * RDP_HEIGHT;
 
 // N64 image formats used by `gDPSetColorImage`.
 pub enum ImageFormat {
-    Rgba,
-    Yuv,
-    Ci,
-    Ia,
+    RGBA,
+    YUV,
+    CI,
+    IA,
     I,
 }
 
@@ -31,10 +31,10 @@ pub enum ImageFormat {
 impl Clone for ImageFormat {
     fn clone(&self) -> Self {
         match self {
-            Self::Rgba => Self::Rgba,
-            Self::Yuv => Self::Yuv,
-            Self::Ci => Self::Ci,
-            Self::Ia => Self::Ia,
+            Self::RGBA => Self::RGBA,
+            Self::YUV => Self::YUV,
+            Self::CI => Self::CI,
+            Self::IA => Self::IA,
             Self::I => Self::I,
         }
     }
@@ -43,10 +43,10 @@ impl Copy for ImageFormat {}
 impl PartialEq for ImageFormat {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::Rgba, Self::Rgba) => true,
-            (Self::Yuv, Self::Yuv) => true,
-            (Self::Ci, Self::Ci) => true,
-            (Self::Ia, Self::Ia) => true,
+            (Self::RGBA, Self::RGBA) => true,
+            (Self::YUV, Self::YUV) => true,
+            (Self::CI, Self::CI) => true,
+            (Self::IA, Self::IA) => true,
             (Self::I, Self::I) => true,
             _ => false,
         }
@@ -56,10 +56,10 @@ impl Eq for ImageFormat {}
 
 // N64 image sizes used by `gDPSetColorImage`.
 pub enum ImageSize {
-    FourBit,
-    EightBit,
-    SixteenBit,
-    ThirtyTwoBit,
+    FOUR_BIT,
+    EIGHT_BIT,
+    SIXTEEN_BIT,
+    THIRTY_TWO_BIT,
 }
 
 // Manual trait impls: the GamePKG source scanner rejects
@@ -67,10 +67,10 @@ pub enum ImageSize {
 impl Clone for ImageSize {
     fn clone(&self) -> Self {
         match self {
-            Self::FourBit => Self::FourBit,
-            Self::EightBit => Self::EightBit,
-            Self::SixteenBit => Self::SixteenBit,
-            Self::ThirtyTwoBit => Self::ThirtyTwoBit,
+            Self::FOUR_BIT => Self::FOUR_BIT,
+            Self::EIGHT_BIT => Self::EIGHT_BIT,
+            Self::SIXTEEN_BIT => Self::SIXTEEN_BIT,
+            Self::THIRTY_TWO_BIT => Self::THIRTY_TWO_BIT,
         }
     }
 }
@@ -78,10 +78,10 @@ impl Copy for ImageSize {}
 impl PartialEq for ImageSize {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::FourBit, Self::FourBit) => true,
-            (Self::EightBit, Self::EightBit) => true,
-            (Self::SixteenBit, Self::SixteenBit) => true,
-            (Self::ThirtyTwoBit, Self::ThirtyTwoBit) => true,
+            (Self::FOUR_BIT, Self::FOUR_BIT) => true,
+            (Self::EIGHT_BIT, Self::EIGHT_BIT) => true,
+            (Self::SIXTEEN_BIT, Self::SIXTEEN_BIT) => true,
+            (Self::THIRTY_TWO_BIT, Self::THIRTY_TWO_BIT) => true,
             _ => false,
         }
     }
@@ -90,11 +90,11 @@ impl Eq for ImageSize {}
 
 impl ImageSize {
     pub fn bytes_per_pixel(&self) -> u32 {
-        if *self == ImageSize::FourBit {
+        if *self == ImageSize::FOUR_BIT {
             1
-        } else if *self == ImageSize::EightBit {
+        } else if *self == ImageSize::EIGHT_BIT {
             1
-        } else if *self == ImageSize::SixteenBit {
+        } else if *self == ImageSize::SIXTEEN_BIT {
             2
         } else {
             4
@@ -135,8 +135,8 @@ impl ColorImage {
     // The game's real target: RGBA, 16-bit, 320 wide.
     pub fn game_default(buffer: usize) -> ColorImage {
         ColorImage {
-            format: ImageFormat::Rgba,
-            size: ImageSize::SixteenBit,
+            format: ImageFormat::RGBA,
+            size: ImageSize::SIXTEEN_BIT,
             width: RDP_WIDTH,
             buffer: buffer % 2,
         }

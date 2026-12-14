@@ -207,10 +207,10 @@ pub fn new_vehicle(car: usize) -> Vehicle {
 
 pub struct Game {
     pub tick_count: u64,
-    pub mode_local: Mode,
-    pub players_local: usize,
+    pub mode: Mode,
+    pub players: usize,
     pub selected_car: usize,
-    pub selected_arena_local: usize,
+    pub selected_arena: usize,
     pub vehicles: [Vehicle; MAX_CARS_IN_MATCH],
     pub vehicle_count: usize,
 }
@@ -222,7 +222,7 @@ pub fn new_game() -> Game {
         vehicles[i] = new_vehicle(i % CAR_COUNT);
         i = i + 1;
     }
-    Game { tick_count: 0, mode_local: Mode::TITLE, players_local: 1, selected_car: 0, selected_arena_local: 0, vehicles: vehicles, vehicle_count: 0 }
+    Game { tick_count: 0, mode: Mode::TITLE, players: 1, selected_car: 0, selected_arena: 0, vehicles: vehicles, vehicle_count: 0 }
 }
 
 // Put the menu-selected car in the physics car (slot 0,

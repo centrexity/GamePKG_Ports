@@ -33,7 +33,7 @@ pub const HD_CODE_DATA_ROM_START: u32 = 0x007D_73B4;
 pub const HD_FRONT_END_ROM_START: u32 = 0x007E_3AD0;
 // ROM address of the front-end data member.
 pub const HD_FRONT_END_DATA_ROM_START: u32 = 0x007F_63A1;
-// End of the ROM layout (mailbox word 1, `NEXT_AVAILABLE_FREE_SPACE`).
+// END of the ROM layout (mailbox word 1, `NEXT_AVAILABLE_FREE_SPACE`).
 pub const LAYOUT_END: u32 = 0x0080_0000;
 
 // Length of the DMA init performs: front-end start minus hd_code

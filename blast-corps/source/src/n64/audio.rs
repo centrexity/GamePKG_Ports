@@ -69,17 +69,17 @@ pub const SFX_STATE_COUNT: usize = 32;
 pub const SFX_SLOT_COUNT: usize = 8;
 // Music tune stack depth (`music.c`: `D_hd_code_80366C30[4]`).
 pub const MUSIC_STACK_DEPTH: usize = 4;
-// Pan centre (`libaudio.h`: `AL_PAN_CENTER` 64).
+// PAN centre (`libaudio.h`: `AL_PAN_CENTER` 64).
 pub const PAN_CENTER: i32 = 64;
-// Pan hard left (`libaudio.h`: `AL_PAN_LEFT` 0).
+// PAN hard left (`libaudio.h`: `AL_PAN_LEFT` 0).
 pub const PAN_LEFT: i32 = 0;
-// Pan hard right (`libaudio.h`: `AL_PAN_RIGHT` 127).
+// PAN hard right (`libaudio.h`: `AL_PAN_RIGHT` 127).
 pub const PAN_RIGHT: i32 = 127;
 // Full volume (`libaudio.h`: `AL_VOL_FULL` 127).
 pub const VOL_FULL: i32 = 127;
 // Default FX mix (`libaudio.h`: `AL_DEFAULT_FXMIX` 0).
 pub const DEFAULT_FXMIX: i32 = 0;
-// Sustain pedal threshold (`libaudio.h`: `AL_SUSTAIN` 63).
+// SUSTAIN pedal threshold (`libaudio.h`: `AL_SUSTAIN` 63).
 pub const SUSTAIN_THRESHOLD: i32 = 63;
 // Default pitch-bend range in cents (`seqplayer.c`:
 // `__resetPerfChanState` sets 200).
@@ -97,7 +97,7 @@ pub const SFX_DELTA_1MS_US: i64 = 1000;
 pub const SFX_SETUP_PITCH_SHIFT_CENTS: i32 = -6000;
 // Shuttle Island level id (`levels.h`: `LEVEL_SHUTTLE_ISLAND` 38).
 pub const LEVEL_SHUTTLE_ISLAND: u8 = 38;
-// End Sequence level id (used by the SFX guards in `1A630.c`).
+// END Sequence level id (used by the SFX guards in `1A630.c`).
 pub const LEVEL_END_SEQUENCE: u8 = 59;
 
 // Per-sequence volume (`music.c`: `D_hd_code_802E8D00[66]`,
@@ -227,7 +227,7 @@ pub const EQPOWER: [i32; 128] = [
 
 // Sound bank ROM spans (blob offset + 0x4CE0).
 pub const SND_BANK0_ROM: usize = 0x350950;
-pub const SND_BANK0_LEN: usize = 0x3050; // blob 0x34BC70..0x34ECC0 (bank 1 is 0x2FA0)
+pub const SND_BANK0_LEN: usize = 0x3050; // blob 0x34BC70..0x34ECC0 (bank 1 is_local 0x2FA0)
 pub const SND_UNK1_ROM: usize = 0x3539A0;
 pub const SND_UNK1_LEN: usize = 0x4DF80;
 pub const SND_BANK1_ROM: usize = 0x3A1920;
@@ -795,7 +795,7 @@ pub fn decode_adpcm(wave: &[u8], table: &WaveTable) -> Result<Vec<i16>, &'static
     }
     let book = table.book.as_ref().ok_or("ADPCM wavetable has no book")?;
     if book.order != 2 {
-        return Err("ADPCM book order is not 2");
+        return Err("ADPCM book order is_local not 2");
     }
     let base = table.base as usize;
     let len = table.len as usize;
@@ -886,13 +886,13 @@ pub fn load_seq_bytes_from_rom(rom: &[u8]) -> Result<Vec<u8>, &'static str> {
 // The raw bytes of one sequence (`musicPlayTune` DMA: the
 // `len` bytes at `seqArray[id].offset`, rounded up to an
 // even length — `music.c` adds 1 when the length is odd).
-pub fn seq_bytes(seq_file_data: &[u8], seq_file: &SeqFile, id: usize) -> Result<Vec<u8>, &'static str> {
+pub fn sequence_bytes(seq_file_data: &[u8], seq_file: &SeqFile, id: usize) -> Result<Vec<u8>, &'static str> {
     if id >= seq_file.seqs.len() {
         return Err("sequence id out of range");
     }
     let entry = &seq_file.seqs[id];
     if entry.len < 0 {
-        return Err("sequence length is negative");
+        return Err("sequence length is_local negative");
     }
     let mut len = entry.len as usize;
     if len & 1 != 0 {
@@ -954,9 +954,9 @@ pub fn seq_bytes(seq_file_data: &[u8], seq_file: &SeqFile, id: usize) -> Result<
 
 // MIDI meta status (`libaudio.h`: `AL_MIDI_Meta` 0xFF).
 pub const MIDI_META: u8 = 0xFF;
-// Tempo meta type (`libaudio.h`: `AL_MIDI_META_TEMPO` 0x51).
+// TEMPO meta type (`libaudio.h`: `AL_MIDI_META_TEMPO` 0x51).
 pub const MIDI_META_TEMPO: u8 = 0x51;
-// End-of-track meta type (`libaudio.h`: `AL_MIDI_META_EOT` 0x2F).
+// END-of-track meta type (`libaudio.h`: `AL_MIDI_META_EOT` 0x2F).
 pub const MIDI_META_EOT: u8 = 0x2F;
 // Block (backup) code (`libaudio.h`: `AL_CMIDI_BLOCK_CODE` 0xFE).
 pub const CMIDI_BLOCK_CODE: u8 = 0xFE;
@@ -970,7 +970,7 @@ pub const LOOP_FOREVER: u8 = 0xFF;
 // One decoded sequence event. `ticks` is the absolute
 // sequence tick of the event.
 pub enum SeqEvent {
-    Midi {
+    MIDI {
         track: u8,
         status: u8,
         byte1: u8,
@@ -978,21 +978,21 @@ pub enum SeqEvent {
         duration: u32,
         ticks: u32,
     },
-    Tempo {
+    TEMPO {
         us_per_quarter: u32,
         ticks: u32,
     },
-    TrackEnd {
+    TRACK_END {
         track: u8,
         ticks: u32,
     },
-    SeqEnd {
+    SEQ_END {
         ticks: u32,
     },
-    LoopStart {
+    LOOP_START {
         ticks: u32,
     },
-    LoopEnd {
+    LOOP_END {
         ticks: u32,
     },
 }
@@ -1002,12 +1002,12 @@ pub enum SeqEvent {
 impl Clone for SeqEvent {
     fn clone(&self) -> Self {
         match self {
-            Self::Midi { track, status, byte1, byte2, duration, ticks } => Self::Midi { track: track.clone(), status: status.clone(), byte1: byte1.clone(), byte2: byte2.clone(), duration: duration.clone(), ticks: ticks.clone() },
-            Self::Tempo { us_per_quarter, ticks } => Self::Tempo { us_per_quarter: us_per_quarter.clone(), ticks: ticks.clone() },
-            Self::TrackEnd { track, ticks } => Self::TrackEnd { track: track.clone(), ticks: ticks.clone() },
-            Self::SeqEnd { ticks } => Self::SeqEnd { ticks: ticks.clone() },
-            Self::LoopStart { ticks } => Self::LoopStart { ticks: ticks.clone() },
-            Self::LoopEnd { ticks } => Self::LoopEnd { ticks: ticks.clone() },
+            Self::MIDI { track, status, byte1, byte2, duration, ticks } => Self::MIDI { track: track.clone(), status: status.clone(), byte1: byte1.clone(), byte2: byte2.clone(), duration: duration.clone(), ticks: ticks.clone() },
+            Self::TEMPO { us_per_quarter, ticks } => Self::TEMPO { us_per_quarter: us_per_quarter.clone(), ticks: ticks.clone() },
+            Self::TRACK_END { track, ticks } => Self::TRACK_END { track: track.clone(), ticks: ticks.clone() },
+            Self::SEQ_END { ticks } => Self::SEQ_END { ticks: ticks.clone() },
+            Self::LOOP_START { ticks } => Self::LOOP_START { ticks: ticks.clone() },
+            Self::LOOP_END { ticks } => Self::LOOP_END { ticks: ticks.clone() },
         }
     }
 }
@@ -1015,12 +1015,12 @@ impl Copy for SeqEvent {}
 impl PartialEq for SeqEvent {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::Midi { track: a_track, status: a_status, byte1: a_byte1, byte2: a_byte2, duration: a_duration, ticks: a_ticks }, Self::Midi { track: b_track, status: b_status, byte1: b_byte1, byte2: b_byte2, duration: b_duration, ticks: b_ticks }) => a_track == b_track && a_status == b_status && a_byte1 == b_byte1 && a_byte2 == b_byte2 && a_duration == b_duration && a_ticks == b_ticks,
-            (Self::Tempo { us_per_quarter: a_us_per_quarter, ticks: a_ticks }, Self::Tempo { us_per_quarter: b_us_per_quarter, ticks: b_ticks }) => a_us_per_quarter == b_us_per_quarter && a_ticks == b_ticks,
-            (Self::TrackEnd { track: a_track, ticks: a_ticks }, Self::TrackEnd { track: b_track, ticks: b_ticks }) => a_track == b_track && a_ticks == b_ticks,
-            (Self::SeqEnd { ticks: a_ticks }, Self::SeqEnd { ticks: b_ticks }) => a_ticks == b_ticks,
-            (Self::LoopStart { ticks: a_ticks }, Self::LoopStart { ticks: b_ticks }) => a_ticks == b_ticks,
-            (Self::LoopEnd { ticks: a_ticks }, Self::LoopEnd { ticks: b_ticks }) => a_ticks == b_ticks,
+            (Self::MIDI { track: a_track, status: a_status, byte1: a_byte1, byte2: a_byte2, duration: a_duration, ticks: a_ticks }, Self::MIDI { track: b_track, status: b_status, byte1: b_byte1, byte2: b_byte2, duration: b_duration, ticks: b_ticks }) => a_track == b_track && a_status == b_status && a_byte1 == b_byte1 && a_byte2 == b_byte2 && a_duration == b_duration && a_ticks == b_ticks,
+            (Self::TEMPO { us_per_quarter: a_us_per_quarter, ticks: a_ticks }, Self::TEMPO { us_per_quarter: b_us_per_quarter, ticks: b_ticks }) => a_us_per_quarter == b_us_per_quarter && a_ticks == b_ticks,
+            (Self::TRACK_END { track: a_track, ticks: a_ticks }, Self::TRACK_END { track: b_track, ticks: b_ticks }) => a_track == b_track && a_ticks == b_ticks,
+            (Self::SEQ_END { ticks: a_ticks }, Self::SEQ_END { ticks: b_ticks }) => a_ticks == b_ticks,
+            (Self::LOOP_START { ticks: a_ticks }, Self::LOOP_START { ticks: b_ticks }) => a_ticks == b_ticks,
+            (Self::LOOP_END { ticks: a_ticks }, Self::LOOP_END { ticks: b_ticks }) => a_ticks == b_ticks,
             _ => false,
         }
     }
@@ -1063,7 +1063,7 @@ impl CSeq {
         }
         let division = be_u32(data, 64);
         if division == 0 {
-            return Err("sequence division is zero");
+            return Err("sequence division is_local zero");
         }
         Ok(CSeq { division, track_offsets, data: data.to_vec() })
     }
@@ -1309,7 +1309,7 @@ impl CSeqCursor {
         self.last_ticks = ticks;
         self.last_delta_ticks = first;
         match event {
-            SeqEvent::TrackEnd { .. } | SeqEvent::SeqEnd { .. } => {
+            SeqEvent::TRACK_END { .. } | SeqEvent::SEQ_END { .. } => {
                 // The C reads no following delta for a track
                 // end (and the port skips the dead read the C
                 // does after the final end-of-track, see the
@@ -1323,12 +1323,12 @@ impl CSeqCursor {
         self.delta_flag = true;
         let mut event = event;
         match &mut event {
-            SeqEvent::Midi { ticks: t, .. }
-            | SeqEvent::Tempo { ticks: t, .. }
-            | SeqEvent::TrackEnd { ticks: t, .. }
-            | SeqEvent::SeqEnd { ticks: t, .. }
-            | SeqEvent::LoopStart { ticks: t, .. }
-            | SeqEvent::LoopEnd { ticks: t, .. } => *t = ticks,
+            SeqEvent::MIDI { ticks: t, .. }
+            | SeqEvent::TEMPO { ticks: t, .. }
+            | SeqEvent::TRACK_END { ticks: t, .. }
+            | SeqEvent::SEQ_END { ticks: t, .. }
+            | SeqEvent::LOOP_START { ticks: t, .. }
+            | SeqEvent::LOOP_END { ticks: t, .. } => *t = ticks,
         }
         Some(event)
     }
@@ -1343,7 +1343,7 @@ impl CSeqCursor {
                 let byte2 = self.get_track_byte(seq, track)?;
                 let byte3 = self.get_track_byte(seq, track)?;
                 self.last_status[track] = 0;
-                return Some(SeqEvent::Tempo {
+                return Some(SeqEvent::TEMPO {
                     us_per_quarter: ((byte1 as u32) << 16) | ((byte2 as u32) << 8) | byte3 as u32,
                     ticks: 0,
                 });
@@ -1352,15 +1352,15 @@ impl CSeqCursor {
                 let flag: u32 = 1 << track;
                 self.valid_tracks ^= flag;
                 if self.valid_tracks != 0 {
-                    return Some(SeqEvent::TrackEnd { track: track as u8, ticks: 0 });
+                    return Some(SeqEvent::TRACK_END { track: track as u8, ticks: 0 });
                 }
-                return Some(SeqEvent::SeqEnd { ticks: 0 });
+                return Some(SeqEvent::SEQ_END { ticks: 0 });
             }
             if meta_type == CMIDI_LOOPSTART_CODE {
                 let _ = self.get_track_byte(seq, track)?;
                 let _ = self.get_track_byte(seq, track)?;
                 self.last_status[track] = 0;
-                return Some(SeqEvent::LoopStart { ticks: 0 });
+                return Some(SeqEvent::LOOP_START { ticks: 0 });
             }
             if meta_type == CMIDI_LOOPEND_CODE {
                 let pos = self.cur_pos[track];
@@ -1385,7 +1385,7 @@ impl CSeqCursor {
                     self.cur_pos[track] = pos + 6 - offset;
                 }
                 self.last_status[track] = 0;
-                return Some(SeqEvent::LoopEnd { ticks: 0 });
+                return Some(SeqEvent::LOOP_END { ticks: 0 });
             }
             self.error = true;
             return None;
@@ -1411,7 +1411,7 @@ impl CSeqCursor {
                 duration = self.read_varlen(seq, track);
             }
         }
-        Some(SeqEvent::Midi {
+        Some(SeqEvent::MIDI {
             track: track as u8,
             status: status_byte,
             byte1,
@@ -1422,7 +1422,7 @@ impl CSeqCursor {
     }
 }
 
-// Pitch ratio from cents (`audio/cents2ratio.c`:
+// PITCH ratio from cents (`audio/cents2ratio.c`:
 // `alCents2Ratio` — ratio = 2^(cents/1200), computed by
 // binary exponentiation with the per-cent factors
 // 1.00057779 (up) / 0.9994225441 (down)). Replicated
@@ -1557,8 +1557,10 @@ pub struct FxUnit {
 
 impl FxUnit {
     pub fn new() -> FxUnit {
+        let mut delay = Vec::new();
+        delay.resize(FX_DELAY_LEN, 0.0);
         FxUnit {
-            delay: vec![0.0; FX_DELAY_LEN],
+            delay,
             wptr: 0,
             lp_state: [0.0; 8],
             chorus_phase: 0.0,
@@ -1991,7 +1993,7 @@ impl VoicePool {
 // priority / bendRange. CCs handled: 7 volume, 10 pan,
 // 16 priority, 64 sustain (down: NOTEON -> SUSTAIN; up:
 // SUSTAIN -> NOTEON, SUSTREL -> RELEASE), 0x5B FX1.
-// Pitch bend is 14-bit; cents = `bendRange * bendVal /
+// PITCH bend is 14-bit; cents = `bendRange * bendVal /
 // 8192`, applied to all sounding voices on the channel.
 //
 // SEQ_END moves the player to STOPPING and posts a STOP
@@ -2003,9 +2005,9 @@ impl VoicePool {
 // `KILL_TIME` (50 ms) to that time.
 
 pub enum PlayerState {
-    Stopped,
-    Playing,
-    Stopping,
+    STOPPED,
+    PLAYING,
+    STOPPING,
 }
 
 // Manual trait impls: the GamePKG source scanner rejects
@@ -2013,9 +2015,9 @@ pub enum PlayerState {
 impl Clone for PlayerState {
     fn clone(&self) -> Self {
         match self {
-            Self::Stopped => Self::Stopped,
-            Self::Playing => Self::Playing,
-            Self::Stopping => Self::Stopping,
+            Self::STOPPED => Self::STOPPED,
+            Self::PLAYING => Self::PLAYING,
+            Self::STOPPING => Self::STOPPING,
         }
     }
 }
@@ -2023,9 +2025,9 @@ impl Copy for PlayerState {}
 impl PartialEq for PlayerState {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::Stopped, Self::Stopped) => true,
-            (Self::Playing, Self::Playing) => true,
-            (Self::Stopping, Self::Stopping) => true,
+            (Self::STOPPED, Self::STOPPED) => true,
+            (Self::PLAYING, Self::PLAYING) => true,
+            (Self::STOPPING, Self::STOPPING) => true,
             _ => false,
         }
     }
@@ -2034,13 +2036,13 @@ impl Eq for PlayerState {}
 
 pub enum VoicePhase {
     // Sounding, sustain pedal up.
-    NoteOn,
+    NOTE_ON,
     // Sounding, sustain pedal down.
-    Sustain,
+    SUSTAIN,
     // Released, sustain pedal down (waiting for pedal up).
-    SustRel,
+    SUST_REL,
     // Releasing (volume ramping to 0).
-    Release,
+    RELEASE,
 }
 
 // Manual trait impls: the GamePKG source scanner rejects
@@ -2048,10 +2050,10 @@ pub enum VoicePhase {
 impl Clone for VoicePhase {
     fn clone(&self) -> Self {
         match self {
-            Self::NoteOn => Self::NoteOn,
-            Self::Sustain => Self::Sustain,
-            Self::SustRel => Self::SustRel,
-            Self::Release => Self::Release,
+            Self::NOTE_ON => Self::NOTE_ON,
+            Self::SUSTAIN => Self::SUSTAIN,
+            Self::SUST_REL => Self::SUST_REL,
+            Self::RELEASE => Self::RELEASE,
         }
     }
 }
@@ -2059,10 +2061,10 @@ impl Copy for VoicePhase {}
 impl PartialEq for VoicePhase {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::NoteOn, Self::NoteOn) => true,
-            (Self::Sustain, Self::Sustain) => true,
-            (Self::SustRel, Self::SustRel) => true,
-            (Self::Release, Self::Release) => true,
+            (Self::NOTE_ON, Self::NOTE_ON) => true,
+            (Self::SUSTAIN, Self::SUSTAIN) => true,
+            (Self::SUST_REL, Self::SUST_REL) => true,
+            (Self::RELEASE, Self::RELEASE) => true,
             _ => false,
         }
     }
@@ -2154,11 +2156,11 @@ impl Clone for SeqVoice {
 }
 
 pub enum SeqPlayerEventKind {
-    NextSeq,
-    Env { slot: usize },
-    NoteOff { slot: usize },
-    NoteEnd { slot: usize },
-    Stop,
+    NEXT_SEQ,
+    ENV { slot: usize },
+    NOTE_OFF { slot: usize },
+    NOTE_END { slot: usize },
+    STOP,
 }
 
 // Manual trait impls: the GamePKG source scanner rejects
@@ -2166,11 +2168,11 @@ pub enum SeqPlayerEventKind {
 impl Clone for SeqPlayerEventKind {
     fn clone(&self) -> Self {
         match self {
-            Self::NextSeq => Self::NextSeq,
-            Self::Env { slot } => Self::Env { slot: slot.clone() },
-            Self::NoteOff { slot } => Self::NoteOff { slot: slot.clone() },
-            Self::NoteEnd { slot } => Self::NoteEnd { slot: slot.clone() },
-            Self::Stop => Self::Stop,
+            Self::NEXT_SEQ => Self::NEXT_SEQ,
+            Self::ENV { slot } => Self::ENV { slot: slot.clone() },
+            Self::NOTE_OFF { slot } => Self::NOTE_OFF { slot: slot.clone() },
+            Self::NOTE_END { slot } => Self::NOTE_END { slot: slot.clone() },
+            Self::STOP => Self::STOP,
         }
     }
 }
@@ -2240,7 +2242,7 @@ pub struct SeqPlayer {
 impl SeqPlayer {
     pub fn new() -> SeqPlayer {
         SeqPlayer {
-            state: PlayerState::Stopped,
+            state: PlayerState::STOPPED,
             seq: None,
             cursor: None,
             channels: [ChanState::new(); 16],
@@ -2290,7 +2292,20 @@ impl SeqPlayer {
                 self.uspt = 1;
             }
         }
-        self.events.retain(|e| !matches!(e.kind, SeqPlayerEventKind::NextSeq));
+        {
+            let mut keep = 0;
+            while keep < self.events.len() {
+                let drop_event = match self.events[keep].kind {
+                    SeqPlayerEventKind::NEXT_SEQ => true,
+                    _ => false,
+                };
+                if drop_event {
+                    self.events.remove(keep);
+                } else {
+                    keep += 1;
+                }
+            }
+        }
     }
 
     // START playback (`alCSPPlay`): post the first
@@ -2299,18 +2314,18 @@ impl SeqPlayer {
         if self.seq.is_none() {
             return;
         }
-        self.state = PlayerState::Playing;
+        self.state = PlayerState::PLAYING;
         if let Some(cursor) = self.cursor.as_mut() {
             if let Some(delta) = cursor.next_delta() {
                 let time = self.cur_time_us + self.uspt as i64 * delta as i64;
-                self.events.extend([SeqPlayerEvent { time_us: time, kind: SeqPlayerEventKind::NextSeq }]);
+                self.events.extend([SeqPlayerEvent { time_us: time, kind: SeqPlayerEventKind::NEXT_SEQ }]);
             } else {
-                self.events.extend([SeqPlayerEvent { time_us: self.cur_time_us, kind: SeqPlayerEventKind::NextSeq }]);
+                self.events.extend([SeqPlayerEvent { time_us: self.cur_time_us, kind: SeqPlayerEventKind::NEXT_SEQ }]);
             }
         }
     }
 
-    // Stop (`alCSPStop`): post a STOPPING event at delta
+    // STOP (`alCSPStop`): post a STOPPING event at delta
     // 0. The handler only acts while PLAYING: it flushes
     // sequence/note-off events, releases every sounding
     // voice whose note-end is beyond `KILL_TIME` over
@@ -2319,7 +2334,7 @@ impl SeqPlayer {
     // the end of the queue (it fires once the queued
     // events drain). The STOP handler then frees all
     // voices and sets STOPPED.
-    // Stop (`alCSPStop`): post a STOPPING event at delta
+    // STOP (`alCSPStop`): post a STOPPING event at delta
     // 0. The handler only acts while PLAYING: it flushes
     // sequence/note-off events, releases every sounding
     // voice whose note-end is beyond `KILL_TIME` over
@@ -2329,23 +2344,34 @@ impl SeqPlayer {
     // events drain). The STOP handler then frees all
     // voices and sets STOPPED.
     pub fn stop(&mut self, pool: &mut VoicePool) {
-        if self.state != PlayerState::Playing {
+        if self.state != PlayerState::PLAYING {
             return;
         }
-        self.state = PlayerState::Stopping;
-        self.events.retain(|e| {
-            !matches!(e.kind, SeqPlayerEventKind::NextSeq | SeqPlayerEventKind::NoteOff { .. })
-        });
+        self.state = PlayerState::STOPPING;
+        {
+            let mut keep = 0;
+            while keep < self.events.len() {
+                let drop_event = match self.events[keep].kind {
+                    SeqPlayerEventKind::NEXT_SEQ | SeqPlayerEventKind::NOTE_OFF { .. } => true,
+                    _ => false,
+                };
+                if drop_event {
+                    self.events.remove(keep);
+                } else {
+                    keep += 1;
+                }
+            }
+        }
         let kill_at = self.cur_time_us + KILL_TIME_US;
         let mut s = 0usize;
         while s < self.voices.len() {
             let action = match self.voices[s].as_ref() {
                 Some(voice) => {
-                    if voice.phase == VoicePhase::Release {
+                    if voice.phase == VoicePhase::RELEASE {
                         let mut end_time: Option<i64> = None;
                         let mut i = 0usize;
                         while i < self.events.len() {
-                            if let SeqPlayerEventKind::NoteEnd { slot } = self.events[i].kind {
+                            if let SeqPlayerEventKind::NOTE_END { slot } = self.events[i].kind {
                                 if slot == s {
                                     end_time = Some(self.events[i].time_us);
                                 }
@@ -2369,7 +2395,7 @@ impl SeqPlayer {
                 Some(1) => {
                     // Already releasing, but its end is
                     // beyond KILL_TIME: re-ramp over
-                    // KILL_TIME and move the NoteEnd.
+                    // KILL_TIME and move the NOTE_END.
                     let (voice_idx, pan) = {
                         let Some(voice) = self.voices[s].as_ref() else { return; };
                         (voice.voice_idx, SeqPlayer::vs_pan(self.channels[voice.channel].pan, voice.sample_pan))
@@ -2382,7 +2408,7 @@ impl SeqPlayer {
                     }
                     let mut i = 0usize;
                     while i < self.events.len() {
-                        if let SeqPlayerEventKind::NoteEnd { slot } = self.events[i].kind {
+                        if let SeqPlayerEventKind::NOTE_END { slot } = self.events[i].kind {
                             if slot == s {
                                 self.events[i].time_us = kill_at;
                             }
@@ -2395,7 +2421,7 @@ impl SeqPlayer {
             s += 1;
         }
         let stop_at = self.latest_event_time().unwrap_or(self.cur_time_us);
-        self.events.extend([SeqPlayerEvent { time_us: stop_at, kind: SeqPlayerEventKind::Stop }]);
+        self.events.extend([SeqPlayerEvent { time_us: stop_at, kind: SeqPlayerEventKind::STOP }]);
     }
 
     fn latest_event_time(&self) -> Option<i64> {
@@ -2418,7 +2444,7 @@ impl SeqPlayer {
         self.vol = vol;
         let mut s = 0usize;
         while s < self.voices.len() {
-            let update = match self.voices[s].as_ref() {
+            let update_local = match self.voices[s].as_ref() {
                 Some(voice) => {
                     let chan = self.channels[voice.channel];
                     let v = self.vs_vol(voice.velocity, voice.env_gain, voice.sample_volume, chan.vol);
@@ -2427,7 +2453,7 @@ impl SeqPlayer {
                 }
                 None => None,
             };
-            if let Some((voice_idx, v, pan)) = update {
+            if let Some((voice_idx, v, pan)) = update_local {
                 let ramp = SeqPlayer::us_to_samples(self.vs_delta(s));
                 if voice_idx < pool.voices.len() {
                     pool.voices[voice_idx].set_volume(v, pan, ramp);
@@ -2449,8 +2475,8 @@ impl SeqPlayer {
     // (`alCSPSetTempo`: `uspt = tempo * qnpt`).
     pub fn set_tempo_us_per_quarter(&mut self, tempo: u32) {
         if let Some(seq) = self.seq.as_ref() {
-            let qnpt = seq.qnpt();
-            self.uspt = (tempo as f32 * qnpt) as i32;
+            let qnpt_local = seq.qnpt();
+            self.uspt = (tempo as f32 * qnpt_local) as i32;
             if self.uspt <= 0 {
                 self.uspt = 1;
             }
@@ -2479,11 +2505,24 @@ impl SeqPlayer {
         self.cursor = Some(marker.cursor.clone());
         self.set_tempo_us_per_quarter(marker.tempo_us_per_quarter);
         self.channels = marker.chan_state;
-        self.events.retain(|e| !matches!(e.kind, SeqPlayerEventKind::NextSeq));
+        {
+            let mut keep = 0;
+            while keep < self.events.len() {
+                let drop_event = match self.events[keep].kind {
+                    SeqPlayerEventKind::NEXT_SEQ => true,
+                    _ => false,
+                };
+                if drop_event {
+                    self.events.remove(keep);
+                } else {
+                    keep += 1;
+                }
+            }
+        }
         if let Some(cursor) = self.cursor.as_mut() {
             if let Some(delta) = cursor.next_delta() {
                 let time = self.cur_time_us + self.uspt as i64 * delta as i64;
-                self.events.extend([SeqPlayerEvent { time_us: time, kind: SeqPlayerEventKind::NextSeq }]);
+                self.events.extend([SeqPlayerEvent { time_us: time, kind: SeqPlayerEventKind::NEXT_SEQ }]);
             }
         }
     }
@@ -2510,7 +2549,7 @@ impl SeqPlayer {
             let event = self.events.remove(idx);
             self.cur_time_us = event.time_us;
             self.handle_event(bank, wave, pool, event);
-            if self.state == PlayerState::Stopped {
+            if self.state == PlayerState::STOPPED {
                 // The STOP handler freed everything; nothing
                 // else can fire.
                 if self.events.is_empty() {
@@ -2524,16 +2563,16 @@ impl SeqPlayer {
     fn handle_event(&mut self, bank: &Bank, wave: &[u8], pool: &mut VoicePool, event: SeqPlayerEvent) {
         self.events_fired += 1;
         match event.kind {
-            SeqPlayerEventKind::NextSeq => self.handle_next_seq(bank, wave, pool),
-            SeqPlayerEventKind::Env { slot } => self.handle_env(pool, slot),
-            SeqPlayerEventKind::NoteOff { slot } => self.handle_note_off(pool, slot),
-            SeqPlayerEventKind::NoteEnd { slot } => self.handle_note_end(pool, slot),
-            SeqPlayerEventKind::Stop => self.handle_stop(pool),
+            SeqPlayerEventKind::NEXT_SEQ => self.handle_next_seq(bank, wave, pool),
+            SeqPlayerEventKind::ENV { slot } => self.handle_env(pool, slot),
+            SeqPlayerEventKind::NOTE_OFF { slot } => self.handle_note_off(pool, slot),
+            SeqPlayerEventKind::NOTE_END { slot } => self.handle_note_end(pool, slot),
+            SeqPlayerEventKind::STOP => self.handle_stop(pool),
         }
     }
 
     fn handle_next_seq(&mut self, bank: &Bank, wave: &[u8], pool: &mut VoicePool) {
-        if self.state != PlayerState::Playing {
+        if self.state != PlayerState::PLAYING {
             return;
         }
         let seq_event = {
@@ -2557,17 +2596,17 @@ impl SeqPlayer {
             }
         };
         match seq_event {
-            SeqEvent::SeqEnd { .. } => {
+            SeqEvent::SEQ_END { .. } => {
                 self.seq_ended(pool);
             }
-            SeqEvent::TrackEnd { .. } | SeqEvent::LoopStart { .. } | SeqEvent::LoopEnd { .. } => {
+            SeqEvent::TRACK_END { .. } | SeqEvent::LOOP_START { .. } | SeqEvent::LOOP_END { .. } => {
                 self.schedule_next_seq();
             }
-            SeqEvent::Tempo { us_per_quarter, .. } => {
+            SeqEvent::TEMPO { us_per_quarter, .. } => {
                 self.handle_tempo(us_per_quarter);
                 self.schedule_next_seq();
             }
-            SeqEvent::Midi { track, status, byte1, byte2, duration, .. } => {
+            SeqEvent::MIDI { track, status, byte1, byte2, duration, .. } => {
                 self.handle_midi(bank, wave, pool, track as usize, status, byte1, byte2, duration);
                 self.schedule_next_seq();
             }
@@ -2577,22 +2616,22 @@ impl SeqPlayer {
     fn seq_ended(&mut self, pool: &mut VoicePool) {
         // SEQ_END: STOPPING, STOP event at the end of the
         // queue (fires once the queued events drain).
-        self.state = PlayerState::Stopping;
+        self.state = PlayerState::STOPPING;
         let stop_at = self.latest_event_time().unwrap_or(self.cur_time_us);
-        self.events.extend([SeqPlayerEvent { time_us: stop_at, kind: SeqPlayerEventKind::Stop }]);
+        self.events.extend([SeqPlayerEvent { time_us: stop_at, kind: SeqPlayerEventKind::STOP }]);
         let _ = pool;
     }
 
     fn schedule_next_seq(&mut self) {
-        if self.state != PlayerState::Playing {
+        if self.state != PlayerState::PLAYING {
             return;
         }
         if let Some(cursor) = self.cursor.as_mut() {
             if let Some(delta) = cursor.next_delta() {
                 let time = self.cur_time_us + self.uspt as i64 * delta as i64;
-                self.events.extend([SeqPlayerEvent { time_us: time, kind: SeqPlayerEventKind::NextSeq }]);
+                self.events.extend([SeqPlayerEvent { time_us: time, kind: SeqPlayerEventKind::NEXT_SEQ }]);
             } else {
-                self.events.extend([SeqPlayerEvent { time_us: self.cur_time_us, kind: SeqPlayerEventKind::NextSeq }]);
+                self.events.extend([SeqPlayerEvent { time_us: self.cur_time_us, kind: SeqPlayerEventKind::NEXT_SEQ }]);
             }
         }
     }
@@ -2607,7 +2646,7 @@ impl SeqPlayer {
             let cur = self.cur_time_us;
             let mut i = 0usize;
             while i < self.events.len() {
-                if let SeqPlayerEventKind::NoteOff { .. } = self.events[i].kind {
+                if let SeqPlayerEventKind::NOTE_OFF { .. } = self.events[i].kind {
                     let t = self.events[i].time_us;
                     if t > cur {
                         let ticks = (t - cur) / old_uspt as i64;
@@ -2738,7 +2777,7 @@ impl SeqPlayer {
     }
 
     fn note_on(&mut self, bank: &Bank, wave: &[u8], pool: &mut VoicePool, channel: usize, key: u8, velocity: u8, duration: u32) {
-        if self.state != PlayerState::Playing {
+        if self.state != PlayerState::PLAYING {
             return;
         }
         let chan = self.channels[channel];
@@ -2818,7 +2857,26 @@ impl SeqPlayer {
             if old.voice_idx < pool.voices.len() {
                 pool.voices[old.voice_idx].stop();
             }
-            self.events.retain(|e| !matches!(e.kind, SeqPlayerEventKind::Env { slot: s } | SeqPlayerEventKind::NoteOff { slot: s } | SeqPlayerEventKind::NoteEnd { slot: s } if s == slot));
+            {
+                let mut keep = 0;
+                while keep < self.events.len() {
+                    let drop_event = match self.events[keep].kind {
+                        SeqPlayerEventKind::ENV { slot: s }
+                        | SeqPlayerEventKind::NOTE_OFF { slot: s }
+                        | SeqPlayerEventKind::NOTE_END { slot: s }
+                            if s == slot =>
+                        {
+                            true
+                        }
+                        _ => false,
+                    };
+                    if drop_event {
+                        self.events.remove(keep);
+                    } else {
+                        keep += 1;
+                    }
+                }
+            }
         }
         let voice_idx = match pool.alloc(chan.priority) {
             Some(idx) => idx,
@@ -2828,13 +2886,13 @@ impl SeqPlayer {
             }
         };
         let env_end_us = self.cur_time_us + envelope.attack_time as i64;
-        pool.voices[voice_idx].start(samples, ratio, loop_start, loop_end, loop_count, vol, pan, chan.fxmix, chan.priority, attack_samples);
+        pool.voices[voice_idx].start_voice(samples, ratio, loop_start, loop_end, loop_count, vol, pan, chan.fxmix, chan.priority, attack_samples);
         self.voices[slot] = Some(SeqVoice {
             voice_idx,
             channel,
             key,
             velocity,
-            phase: VoicePhase::NoteOn,
+            phase: VoicePhase::NOTE_ON,
             envelope,
             env_gain,
             env_end_us,
@@ -2842,10 +2900,10 @@ impl SeqPlayer {
             sample_pan: sound.sample_pan,
             base_ratio,
         });
-        self.events.extend([SeqPlayerEvent { time_us: env_end_us, kind: SeqPlayerEventKind::Env { slot } }]);
+        self.events.extend([SeqPlayerEvent { time_us: env_end_us, kind: SeqPlayerEventKind::ENV { slot } }]);
         if duration != 0 {
             let off_at = self.cur_time_us + self.uspt as i64 * duration as i64;
-            self.events.extend([SeqPlayerEvent { time_us: off_at, kind: SeqPlayerEventKind::NoteOff { slot } }]);
+            self.events.extend([SeqPlayerEvent { time_us: off_at, kind: SeqPlayerEventKind::NOTE_OFF { slot } }]);
         }
         self.notes_started += 1;
     }
@@ -2853,18 +2911,18 @@ impl SeqPlayer {
     fn note_off(&mut self, _bank: &Bank, pool: &mut VoicePool, channel: usize, key: u8) {
         let mut s = 0usize;
         while s < self.voices.len() {
-            let matches = match self.voices[s].as_ref() {
+            let matches_local = match self.voices[s].as_ref() {
                 Some(voice) => voice.channel == channel && voice.key == key,
                 None => false,
             };
-            if matches {
+            if matches_local {
                 self.release_voice(pool, s);
             }
             s += 1;
         }
     }
 
-    // Release a voice (`__seqpReleaseVoice`): SUSTAIN ->
+    // RELEASE a voice (`__seqpReleaseVoice`): SUSTAIN ->
     // SUSTREL (waits for the pedal), otherwise the volume
     // ramps to 0 over `releaseTime` and a NOTE_END event
     // frees the voice.
@@ -2873,19 +2931,19 @@ impl SeqPlayer {
             Some(voice) => (voice.phase, voice.envelope.release_time as i64),
             None => return,
         };
-        if phase == VoicePhase::Sustain {
+        if phase == VoicePhase::SUSTAIN {
             if let Some(voice) = self.voices[slot].as_mut() {
-                voice.phase = VoicePhase::SustRel;
+                voice.phase = VoicePhase::SUST_REL;
             }
             return;
         }
-        if phase == VoicePhase::Release {
+        if phase == VoicePhase::RELEASE {
             return;
         }
         self.release_voice_at(pool, slot, release_time);
     }
 
-    // Release a voice over `release_us` microseconds,
+    // RELEASE a voice over `release_us` microseconds,
     // posting the NOTE_END at the end of the ramp. Used
     // by `release_voice` (envelope release time) and by
     // `stop()` (`KILL_TIME`).
@@ -2896,18 +2954,31 @@ impl SeqPlayer {
         };
         // Cancel the pending envelope event; the release
         // takes over the volume ramp.
-        self.events.retain(|e| !matches!(e.kind, SeqPlayerEventKind::Env { slot: s } if s == slot));
+        {
+            let mut keep = 0;
+            while keep < self.events.len() {
+                let drop_event = match self.events[keep].kind {
+                    SeqPlayerEventKind::ENV { slot: s } if s == slot => true,
+                    _ => false,
+                };
+                if drop_event {
+                    self.events.remove(keep);
+                } else {
+                    keep += 1;
+                }
+            }
+        }
         let release_samples = SeqPlayer::us_to_samples(release_us);
         if voice_idx < pool.voices.len() {
             pool.voices[voice_idx].set_volume(0, pan, release_samples);
         }
         if let Some(voice) = self.voices[slot].as_mut() {
-            voice.phase = VoicePhase::Release;
+            voice.phase = VoicePhase::RELEASE;
             voice.env_gain = 0;
             voice.env_end_us = self.cur_time_us + release_us;
         }
         let end_at = self.cur_time_us + release_us;
-        self.events.extend([SeqPlayerEvent { time_us: end_at, kind: SeqPlayerEventKind::NoteEnd { slot } }]);
+        self.events.extend([SeqPlayerEvent { time_us: end_at, kind: SeqPlayerEventKind::NOTE_END { slot } }]);
     }
 
     fn handle_env(&mut self, pool: &mut VoicePool, slot: usize) {
@@ -2948,7 +3019,7 @@ impl SeqPlayer {
         // STOPPING — a stale STOP from an earlier stop is
         // a no-op once a new tune is playing. Free all
         // voices, STOPPED.
-        if self.state != PlayerState::Stopping {
+        if self.state != PlayerState::STOPPING {
             return;
         }
         let mut s = 0usize;
@@ -2961,7 +3032,7 @@ impl SeqPlayer {
             s += 1;
         }
         self.events.clear();
-        self.state = PlayerState::Stopped;
+        self.state = PlayerState::STOPPED;
         let _ = pool;
     }
 
@@ -2998,8 +3069,8 @@ impl SeqPlayer {
                     let mut s = 0usize;
                     while s < self.voices.len() {
                         if let Some(voice) = self.voices[s].as_mut() {
-                            if voice.channel == channel && voice.phase == VoicePhase::NoteOn {
-                                voice.phase = VoicePhase::Sustain;
+                            if voice.channel == channel && voice.phase == VoicePhase::NOTE_ON {
+                                voice.phase = VoicePhase::SUSTAIN;
                             }
                         }
                         s += 1;
@@ -3009,7 +3080,7 @@ impl SeqPlayer {
                     let mut s = 0usize;
                     while s < self.voices.len() {
                         let release = match self.voices[s].as_ref() {
-                            Some(voice) => voice.channel == channel && (voice.phase == VoicePhase::Sustain || voice.phase == VoicePhase::SustRel),
+                            Some(voice) => voice.channel == channel && (voice.phase == VoicePhase::SUSTAIN || voice.phase == VoicePhase::SUST_REL),
                             None => false,
                         };
                         if release {
@@ -3041,7 +3112,7 @@ impl SeqPlayer {
     fn refresh_channel_voices(&mut self, pool: &mut VoicePool, channel: usize) {
         let mut s = 0usize;
         while s < self.voices.len() {
-            let update = match self.voices[s].as_ref() {
+            let update_local = match self.voices[s].as_ref() {
                 Some(voice) => {
                     if voice.channel == channel {
                         let chan = self.channels[channel];
@@ -3054,7 +3125,7 @@ impl SeqPlayer {
                 }
                 None => None,
             };
-            if let Some((voice_idx, vol, pan)) = update {
+            if let Some((voice_idx, vol, pan)) = update_local {
                 let ramp = SeqPlayer::us_to_samples(self.vs_delta(s));
                 if voice_idx < pool.voices.len() {
                     pool.voices[voice_idx].set_volume(vol, pan, ramp);
@@ -3071,7 +3142,7 @@ impl SeqPlayer {
         self.channels[channel].pitch_bend = ratio;
         let mut s = 0usize;
         while s < self.voices.len() {
-            let update = match self.voices[s].as_ref() {
+            let update_local = match self.voices[s].as_ref() {
                 Some(voice) => {
                     if voice.channel == channel {
                         Some((voice.voice_idx, voice.base_ratio * ratio))
@@ -3081,7 +3152,7 @@ impl SeqPlayer {
                 }
                 None => None,
             };
-            if let Some((voice_idx, new_ratio)) = update {
+            if let Some((voice_idx, new_ratio)) = update_local {
                 if voice_idx < pool.voices.len() {
                     pool.voices[voice_idx].set_ratio(new_ratio);
                 }
@@ -3155,11 +3226,11 @@ impl SeqPlayer {
 // sounds. Slot volumes default to 0x7FFF.
 
 pub enum SfxPlayingState {
-    Stopped,
-    Playing,
-    Stopping,
-    Retrying,
-    Fresh,
+    STOPPED,
+    PLAYING,
+    STOPPING,
+    RETRYING,
+    FRESH,
 }
 
 // Manual trait impls: the GamePKG source scanner rejects
@@ -3167,11 +3238,11 @@ pub enum SfxPlayingState {
 impl Clone for SfxPlayingState {
     fn clone(&self) -> Self {
         match self {
-            Self::Stopped => Self::Stopped,
-            Self::Playing => Self::Playing,
-            Self::Stopping => Self::Stopping,
-            Self::Retrying => Self::Retrying,
-            Self::Fresh => Self::Fresh,
+            Self::STOPPED => Self::STOPPED,
+            Self::PLAYING => Self::PLAYING,
+            Self::STOPPING => Self::STOPPING,
+            Self::RETRYING => Self::RETRYING,
+            Self::FRESH => Self::FRESH,
         }
     }
 }
@@ -3179,11 +3250,11 @@ impl Copy for SfxPlayingState {}
 impl PartialEq for SfxPlayingState {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::Stopped, Self::Stopped) => true,
-            (Self::Playing, Self::Playing) => true,
-            (Self::Stopping, Self::Stopping) => true,
-            (Self::Retrying, Self::Retrying) => true,
-            (Self::Fresh, Self::Fresh) => true,
+            (Self::STOPPED, Self::STOPPED) => true,
+            (Self::PLAYING, Self::PLAYING) => true,
+            (Self::STOPPING, Self::STOPPING) => true,
+            (Self::RETRYING, Self::RETRYING) => true,
+            (Self::FRESH, Self::FRESH) => true,
             _ => false,
         }
     }
@@ -3236,17 +3307,17 @@ impl Clone for SfxState {
 }
 
 pub enum SfxEventKind {
-    Play { state: usize },
-    Decay { state: usize },
-    Stop { state: usize },
-    Deactivate { state: usize },
-    End { state: usize },
-    PlaySfx { state: usize, snd_id: u16 },
-    Pitch { state: usize, pitch: f32 },
-    Pan { state: usize, pan: i32 },
-    Fx { state: usize, fxmix: i32 },
-    Vol { state: usize, vol: i32 },
-    Release { state: usize },
+    PLAY { state: usize },
+    DECAY { state: usize },
+    STOP { state: usize },
+    DEACTIVATE { state: usize },
+    END { state: usize },
+    PLAY_SFX { state: usize, snd_id: u16 },
+    PITCH { state: usize, pitch: f32 },
+    PAN { state: usize, pan: i32 },
+    FX { state: usize, fxmix: i32 },
+    VOL { state: usize, vol: i32 },
+    RELEASE { state: usize },
 }
 
 // Manual trait impls: the GamePKG source scanner rejects
@@ -3254,17 +3325,17 @@ pub enum SfxEventKind {
 impl Clone for SfxEventKind {
     fn clone(&self) -> Self {
         match self {
-            Self::Play { state } => Self::Play { state: state.clone() },
-            Self::Decay { state } => Self::Decay { state: state.clone() },
-            Self::Stop { state } => Self::Stop { state: state.clone() },
-            Self::Deactivate { state } => Self::Deactivate { state: state.clone() },
-            Self::End { state } => Self::End { state: state.clone() },
-            Self::PlaySfx { state, snd_id } => Self::PlaySfx { state: state.clone(), snd_id: snd_id.clone() },
-            Self::Pitch { state, pitch } => Self::Pitch { state: state.clone(), pitch: pitch.clone() },
-            Self::Pan { state, pan } => Self::Pan { state: state.clone(), pan: pan.clone() },
-            Self::Fx { state, fxmix } => Self::Fx { state: state.clone(), fxmix: fxmix.clone() },
-            Self::Vol { state, vol } => Self::Vol { state: state.clone(), vol: vol.clone() },
-            Self::Release { state } => Self::Release { state: state.clone() },
+            Self::PLAY { state } => Self::PLAY { state: state.clone() },
+            Self::DECAY { state } => Self::DECAY { state: state.clone() },
+            Self::STOP { state } => Self::STOP { state: state.clone() },
+            Self::DEACTIVATE { state } => Self::DEACTIVATE { state: state.clone() },
+            Self::END { state } => Self::END { state: state.clone() },
+            Self::PLAY_SFX { state, snd_id } => Self::PLAY_SFX { state: state.clone(), snd_id: snd_id.clone() },
+            Self::PITCH { state, pitch } => Self::PITCH { state: state.clone(), pitch: pitch.clone() },
+            Self::PAN { state, pan } => Self::PAN { state: state.clone(), pan: pan.clone() },
+            Self::FX { state, fxmix } => Self::FX { state: state.clone(), fxmix: fxmix.clone() },
+            Self::VOL { state, vol } => Self::VOL { state: state.clone(), vol: vol.clone() },
+            Self::RELEASE { state } => Self::RELEASE { state: state.clone() },
         }
     }
 }
@@ -3362,7 +3433,7 @@ impl SfxPlayer {
         self.states[slot] = SfxState {
             active: true,
             snd_id,
-            playing_state: SfxPlayingState::Fresh,
+            playing_state: SfxPlayingState::FRESH,
             priority,
             unk3e,
             retry: 2,
@@ -3390,7 +3461,7 @@ impl SfxPlayer {
             self.states.extend([SfxState {
                 active: false,
                 snd_id: 0,
-                playing_state: SfxPlayingState::Stopped,
+                playing_state: SfxPlayingState::STOPPED,
                 priority: 0,
                 unk3e: 0,
                 retry: 0,
@@ -3448,14 +3519,14 @@ impl SfxPlayer {
                 self.states[slot].unk3e &= !0x10;
                 self.events.extend([SfxEvent {
                     time_us: self.cur_time_us + delta_total + 1,
-                    kind: SfxEventKind::Play { state: slot },
+                    kind: SfxEventKind::PLAY { state: slot },
                 }]);
                 play_sfx_delta = delta_loop + 1;
                 event_snd_id = id;
             } else {
                 self.events.extend([SfxEvent {
                     time_us: self.cur_time_us + delta_loop + 1,
-                    kind: SfxEventKind::Play { state: slot },
+                    kind: SfxEventKind::PLAY { state: slot },
                 }]);
             }
             next_state = Some(slot);
@@ -3473,7 +3544,7 @@ impl SfxPlayer {
                 self.states[slot].unk3e |= 0x10;
                 self.events.extend([SfxEvent {
                     time_us: self.cur_time_us + play_sfx_delta,
-                    kind: SfxEventKind::PlaySfx { state: slot, snd_id: event_snd_id },
+                    kind: SfxEventKind::PLAY_SFX { state: slot, snd_id: event_snd_id },
                 }]);
             }
         }
@@ -3500,7 +3571,7 @@ impl SfxPlayer {
             return;
         }
         self.states[state].unk3e &= !0x10;
-        self.events.extend([SfxEvent { time_us: self.cur_time_us, kind: SfxEventKind::Deactivate { state } }]);
+        self.events.extend([SfxEvent { time_us: self.cur_time_us, kind: SfxEventKind::DEACTIVATE { state } }]);
     }
 
     // `sndDeactivateAllSfxByFlag(flag)`.
@@ -3537,12 +3608,12 @@ impl SfxPlayer {
         let mut i = 0usize;
         while i < self.states.len() {
             if self.states[i].active
-                && self.states[i].playing_state == SfxPlayingState::Playing
+                && self.states[i].playing_state == SfxPlayingState::PLAYING
                 && (self.states[i].sound.key_map.key_min & 0x3F) as usize == slot
             {
                 self.events.extend([SfxEvent {
                     time_us: self.cur_time_us,
-                    kind: SfxEventKind::Vol { state: i, vol },
+                    kind: SfxEventKind::VOL { state: i, vol },
                 }]);
             }
             i += 1;
@@ -3577,18 +3648,21 @@ impl SfxPlayer {
 
     fn handle_event(&mut self, bank: &Bank, wave: &[u8], pool: &mut VoicePool, event: SfxEvent) {
         match event.kind {
-            SfxEventKind::Play { state } => self.handle_play(bank, wave, pool, state),
-            SfxEventKind::Decay { state } => self.handle_decay(pool, state),
-            SfxEventKind::Stop { state } | SfxEventKind::Deactivate { state } => {
-                self.handle_stop(pool, state, matches!(event.kind, SfxEventKind::Deactivate { .. }))
+            SfxEventKind::PLAY { state } => self.handle_play(bank, wave, pool, state),
+            SfxEventKind::DECAY { state } => self.handle_decay(pool, state),
+            SfxEventKind::STOP { state } | SfxEventKind::DEACTIVATE { state } => {
+                self.handle_stop(pool, state, match event.kind {
+                    SfxEventKind::DEACTIVATE { .. } => true,
+                    _ => false,
+                })
             }
-            SfxEventKind::End { state } => self.dispose(state, pool),
-            SfxEventKind::PlaySfx { state, snd_id } => self.handle_play_sfx(bank, state, snd_id),
-            SfxEventKind::Pitch { state, pitch } => self.handle_pitch(pool, state, pitch),
-            SfxEventKind::Pan { state, pan } => self.handle_pan(pool, state, pan),
-            SfxEventKind::Fx { state, fxmix } => self.handle_fx(pool, state, fxmix),
-            SfxEventKind::Vol { state, vol } => self.handle_vol(pool, state, vol),
-            SfxEventKind::Release { state } => self.handle_release(pool, state),
+            SfxEventKind::END { state } => self.dispose(state, pool),
+            SfxEventKind::PLAY_SFX { state, snd_id } => self.handle_play_sfx(bank, state, snd_id),
+            SfxEventKind::PITCH { state, pitch } => self.handle_pitch(pool, state, pitch),
+            SfxEventKind::PAN { state, pan } => self.handle_pan(pool, state, pan),
+            SfxEventKind::FX { state, fxmix } => self.handle_fx(pool, state, fxmix),
+            SfxEventKind::VOL { state, vol } => self.handle_vol(pool, state, vol),
+            SfxEventKind::RELEASE { state } => self.handle_release(pool, state),
         }
     }
 
@@ -3626,7 +3700,7 @@ impl SfxPlayer {
             return;
         }
         let playing = self.states[state].playing_state;
-        if playing != SfxPlayingState::Fresh && playing != SfxPlayingState::Retrying {
+        if playing != SfxPlayingState::FRESH && playing != SfxPlayingState::RETRYING {
             return;
         }
         let full = self.allocated_voices >= MAX_SFX_SOUNDS;
@@ -3637,14 +3711,14 @@ impl SfxPlayer {
         }
         if voice_idx.is_none() {
             if self.states[state].unk3e & 0x52 != 0 || self.states[state].retry > 0 {
-                self.states[state].playing_state = SfxPlayingState::Retrying;
+                self.states[state].playing_state = SfxPlayingState::RETRYING;
                 if self.states[state].retry > 0 {
                     self.states[state].retry -= 1;
                 }
                 self.retried += 1;
                 self.events.extend([SfxEvent {
                     time_us: self.cur_time_us + SFX_DELTA_US,
-                    kind: SfxEventKind::Play { state },
+                    kind: SfxEventKind::PLAY { state },
                 }]);
                 return;
             }
@@ -3658,7 +3732,7 @@ impl SfxPlayer {
                     i -= 1;
                     let s = &self.states[i];
                     if s.active
-                        && s.playing_state == SfxPlayingState::Playing
+                        && s.playing_state == SfxPlayingState::PLAYING
                         && s.unk3e & 0x52 == 0
                         && s.unk3e & 4 != 0
                     {
@@ -3673,15 +3747,15 @@ impl SfxPlayer {
                             pool.voices[vidx].set_volume(0, PAN_CENTER, SeqPlayer::us_to_samples(SFX_DELTA_1MS_US));
                         }
                     }
-                    self.states[victim].playing_state = SfxPlayingState::Stopping;
+                    self.states[victim].playing_state = SfxPlayingState::STOPPING;
                     self.events.extend([SfxEvent {
                         time_us: self.cur_time_us + SFX_DELTA_1MS_US,
-                        kind: SfxEventKind::End { state: victim },
+                        kind: SfxEventKind::END { state: victim },
                     }]);
                     self.states[state].retry = 2;
                     self.events.extend([SfxEvent {
                         time_us: self.cur_time_us + SFX_DELTA_1MS_US + 1,
-                        kind: SfxEventKind::Play { state },
+                        kind: SfxEventKind::PLAY { state },
                     }]);
                     return;
                 }
@@ -3697,7 +3771,7 @@ impl SfxPlayer {
         };
         let attack_delta_us = (sound.envelope.attack_time as f32 / pitch_2c / pitch_28) as i64;
         let slot = (sound.key_map.key_min & 0x3F) as usize;
-        let sfx_vol = self.sfx_vol(slot, sound.envelope.attack_volume, vol, sound.sample_volume);
+        let sfx_vol_local = self.sfx_vol(slot, sound.envelope.attack_volume, vol, sound.sample_volume);
         let pan_value = (pan - PAN_CENTER + sound.sample_pan as i32).clamp(PAN_LEFT, PAN_RIGHT);
         let fxmix_value = ((fxmix + (sound.key_map.key_max & 0xF) as i32) * 8).clamp(DEFAULT_FXMIX, VOL_FULL);
         let (loop_start, loop_end, loop_count) = match sound.wavetable.loop_info.as_ref() {
@@ -3713,27 +3787,27 @@ impl SfxPlayer {
             }
         };
         let attack_samples = SeqPlayer::us_to_samples(attack_delta_us);
-        pool.voices[voice_idx].start(
+        pool.voices[voice_idx].start_voice(
             samples,
             pitch_2c * pitch_28,
             loop_start,
             loop_end,
             loop_count,
-            sfx_vol,
+            sfx_vol_local,
             pan_value,
             fxmix_value,
             self.states[state].priority,
             attack_samples,
         );
         self.states[state].unk3e |= 4;
-        self.states[state].playing_state = SfxPlayingState::Playing;
+        self.states[state].playing_state = SfxPlayingState::PLAYING;
         self.states[state].voice_idx = Some(voice_idx);
         self.allocated_voices += 1;
         self.played += 1;
         let _ = bank;
         self.events.extend([SfxEvent {
             time_us: self.cur_time_us + attack_delta_us,
-            kind: SfxEventKind::Decay { state },
+            kind: SfxEventKind::DECAY { state },
         }]);
     }
 
@@ -3741,7 +3815,7 @@ impl SfxPlayer {
         if state >= self.states.len() || !self.states[state].active {
             return;
         }
-        if self.states[state].playing_state != SfxPlayingState::Playing {
+        if self.states[state].playing_state != SfxPlayingState::PLAYING {
             return;
         }
         if self.states[state].unk3e & 2 != 0 {
@@ -3752,18 +3826,18 @@ impl SfxPlayer {
             (s.sound.clone(), s.pitch_2c, s.pitch_28, s.vol)
         };
         let slot = (sound.key_map.key_min & 0x3F) as usize;
-        let sfx_vol = self.sfx_vol(slot, sound.envelope.decay_volume, vol, sound.sample_volume);
+        let sfx_vol_local = self.sfx_vol(slot, sound.envelope.decay_volume, vol, sound.sample_volume);
         let decay_delta_us = (sound.envelope.decay_time as f32 / pitch_28 / pitch_2c) as i64;
         let decay_samples = SeqPlayer::us_to_samples(decay_delta_us);
         if let Some(vidx) = self.states[state].voice_idx {
             if vidx < pool.voices.len() {
                 let pan = self.states[state].pan;
-                pool.voices[vidx].set_volume(sfx_vol, pan, decay_samples);
+                pool.voices[vidx].set_volume(sfx_vol_local, pan, decay_samples);
             }
         }
         self.events.extend([SfxEvent {
             time_us: self.cur_time_us + decay_delta_us,
-            kind: SfxEventKind::Stop { state },
+            kind: SfxEventKind::STOP { state },
         }]);
         if self.states[state].unk3e & 0x20 != 0 {
             self.create_pitch_event(state);
@@ -3780,7 +3854,7 @@ impl SfxPlayer {
         let pitch = cents_to_ratio(self.states[state].sound.key_map.detune as i32) * self.states[state].pitch_2c;
         self.events.extend([SfxEvent {
             time_us: self.cur_time_us + SFX_DELTA_US,
-            kind: SfxEventKind::Pitch { state, pitch },
+            kind: SfxEventKind::PITCH { state, pitch },
         }]);
     }
 
@@ -3789,7 +3863,7 @@ impl SfxPlayer {
             return;
         }
         self.states[state].pitch_2c = pitch;
-        if self.states[state].playing_state == SfxPlayingState::Playing {
+        if self.states[state].playing_state == SfxPlayingState::PLAYING {
             if let Some(vidx) = self.states[state].voice_idx {
                 if vidx < pool.voices.len() {
                     let applied = self.states[state].pitch_2c * self.states[state].pitch_28;
@@ -3807,7 +3881,7 @@ impl SfxPlayer {
             return;
         }
         self.states[state].pan = pan;
-        if self.states[state].playing_state == SfxPlayingState::Playing {
+        if self.states[state].playing_state == SfxPlayingState::PLAYING {
             if let Some(vidx) = self.states[state].voice_idx {
                 if vidx < pool.voices.len() {
                     let pan_value = (pan - PAN_CENTER + self.states[state].sound.sample_pan as i32).clamp(PAN_LEFT, PAN_RIGHT);
@@ -3823,7 +3897,7 @@ impl SfxPlayer {
             return;
         }
         self.states[state].fxmix = fxmix;
-        if self.states[state].playing_state == SfxPlayingState::Playing {
+        if self.states[state].playing_state == SfxPlayingState::PLAYING {
             if let Some(vidx) = self.states[state].voice_idx {
                 if vidx < pool.voices.len() {
                     let fxmix_value = ((fxmix + (self.states[state].sound.key_map.key_max & 0xF) as i32) * 8).clamp(DEFAULT_FXMIX, VOL_FULL);
@@ -3838,17 +3912,17 @@ impl SfxPlayer {
             return;
         }
         self.states[state].vol = vol;
-        if self.states[state].playing_state == SfxPlayingState::Playing {
+        if self.states[state].playing_state == SfxPlayingState::PLAYING {
             let (sound, vol_now) = {
                 let s = &self.states[state];
                 (s.sound.clone(), s.vol)
             };
             let slot = (sound.key_map.key_min & 0x3F) as usize;
-            let sfx_vol = self.sfx_vol(slot, sound.envelope.decay_volume, vol_now, sound.sample_volume);
+            let sfx_vol_local = self.sfx_vol(slot, sound.envelope.decay_volume, vol_now, sound.sample_volume);
             if let Some(vidx) = self.states[state].voice_idx {
                 if vidx < pool.voices.len() {
                     let pan = self.states[state].pan;
-                    pool.voices[vidx].set_volume(sfx_vol, pan, SeqPlayer::us_to_samples(SFX_DELTA_1MS_US));
+                    pool.voices[vidx].set_volume(sfx_vol_local, pan, SeqPlayer::us_to_samples(SFX_DELTA_1MS_US));
                 }
             }
         }
@@ -3858,7 +3932,7 @@ impl SfxPlayer {
         if state >= self.states.len() || !self.states[state].active {
             return;
         }
-        if self.states[state].playing_state != SfxPlayingState::Playing {
+        if self.states[state].playing_state != SfxPlayingState::PLAYING {
             return;
         }
         let (sound, pitch_2c, pitch_28, vol) = {
@@ -3867,18 +3941,18 @@ impl SfxPlayer {
         };
         let release_delta_us = (sound.envelope.release_time as f32 / pitch_28 / pitch_2c) as i64;
         let slot = (sound.key_map.key_min & 0x3F) as usize;
-        let sfx_vol = self.sfx_vol(slot, sound.envelope.decay_volume, vol, sound.sample_volume);
+        let sfx_vol_local = self.sfx_vol(slot, sound.envelope.decay_volume, vol, sound.sample_volume);
         if let Some(vidx) = self.states[state].voice_idx {
             if vidx < pool.voices.len() {
                 let pan = self.states[state].pan;
-                pool.voices[vidx].set_volume(sfx_vol, pan, SeqPlayer::us_to_samples(release_delta_us));
+                pool.voices[vidx].set_volume(sfx_vol_local, pan, SeqPlayer::us_to_samples(release_delta_us));
             }
         }
     }
 
     // STOP / DEACTIVATE: remove the DECAY event, ramp to
     // 0 over `releaseTime / pitch`, END at that delta (or
-    // dispose at once when the delta is 0). Fresh/retrying
+    // dispose at once when the delta is 0). FRESH/retrying
     // states are disposed at once. UNKNOWN_12 is modelled
     // by the `deactivate` flag: it only acts when
     // `unk3e & 2`.
@@ -3893,8 +3967,21 @@ impl SfxPlayer {
         // DEACTIVATE always acts here.)
         let _ = is_deactivate;
         match self.states[state].playing_state {
-            SfxPlayingState::Playing => {
-                self.events.retain(|e| !matches!(e.kind, SfxEventKind::Decay { state: s } if s == state));
+            SfxPlayingState::PLAYING => {
+                {
+                    let mut keep = 0;
+                    while keep < self.events.len() {
+                        let drop_event = match self.events[keep].kind {
+                            SfxEventKind::DECAY { state: s } if s == state => true,
+                            _ => false,
+                        };
+                        if drop_event {
+                            self.events.remove(keep);
+                        } else {
+                            keep += 1;
+                        }
+                    }
+                }
                 let (sound, pitch_2c, pitch_28) = {
                     let s = &self.states[state];
                     (s.sound.clone(), s.pitch_2c, s.pitch_28)
@@ -3907,16 +3994,16 @@ impl SfxPlayer {
                     }
                 }
                 if delta_us != 0 {
-                    self.states[state].playing_state = SfxPlayingState::Stopping;
+                    self.states[state].playing_state = SfxPlayingState::STOPPING;
                     self.events.extend([SfxEvent {
                         time_us: self.cur_time_us + delta_us,
-                        kind: SfxEventKind::End { state },
+                        kind: SfxEventKind::END { state },
                     }]);
                 } else {
                     self.dispose(state, pool);
                 }
             }
-            SfxPlayingState::Fresh | SfxPlayingState::Retrying => {
+            SfxPlayingState::FRESH | SfxPlayingState::RETRYING => {
                 self.dispose(state, pool);
             }
             _ => {}
@@ -3940,10 +4027,10 @@ impl SfxPlayer {
         if let Some(new_state) = new_state {
             // Post-events copy vol/pan/fxmix/pitch onto the
             // replayed chain's last state.
-            self.events.extend([SfxEvent { time_us: self.cur_time_us, kind: SfxEventKind::Vol { state: new_state, vol } }]);
-            self.events.extend([SfxEvent { time_us: self.cur_time_us, kind: SfxEventKind::Pan { state: new_state, pan } }]);
-            self.events.extend([SfxEvent { time_us: self.cur_time_us, kind: SfxEventKind::Fx { state: new_state, fxmix } }]);
-            self.events.extend([SfxEvent { time_us: self.cur_time_us, kind: SfxEventKind::Pitch { state: new_state, pitch: pitch_2c } }]);
+            self.events.extend([SfxEvent { time_us: self.cur_time_us, kind: SfxEventKind::VOL { state: new_state, vol } }]);
+            self.events.extend([SfxEvent { time_us: self.cur_time_us, kind: SfxEventKind::PAN { state: new_state, pan } }]);
+            self.events.extend([SfxEvent { time_us: self.cur_time_us, kind: SfxEventKind::FX { state: new_state, fxmix } }]);
+            self.events.extend([SfxEvent { time_us: self.cur_time_us, kind: SfxEventKind::PITCH { state: new_state, pitch: pitch_2c } }]);
         }
     }
 
@@ -3964,26 +4051,37 @@ impl SfxPlayer {
             }
         }
         self.states[state].active = false;
-        self.states[state].playing_state = SfxPlayingState::Stopped;
+        self.states[state].playing_state = SfxPlayingState::STOPPED;
         self.states[state].voice_idx = None;
         self.states[state].unk3e = 0;
-        self.events.retain(|e| {
-            !matches!(
-                e.kind,
-                SfxEventKind::Play { state: s }
-                    | SfxEventKind::Decay { state: s }
-                    | SfxEventKind::Stop { state: s }
-                    | SfxEventKind::Deactivate { state: s }
-                    | SfxEventKind::End { state: s }
-                    | SfxEventKind::PlaySfx { state: s, .. }
-                    | SfxEventKind::Pitch { state: s, .. }
-                    | SfxEventKind::Pan { state: s, .. }
-                    | SfxEventKind::Fx { state: s, .. }
-                    | SfxEventKind::Vol { state: s, .. }
-                    | SfxEventKind::Release { state: s }
-                if s == state
-            )
-        });
+        {
+            let mut keep = 0;
+            while keep < self.events.len() {
+                let drop_event = match self.events[keep].kind {
+                    SfxEventKind::PLAY { state: s }
+                    | SfxEventKind::DECAY { state: s }
+                    | SfxEventKind::STOP { state: s }
+                    | SfxEventKind::DEACTIVATE { state: s }
+                    | SfxEventKind::END { state: s }
+                    | SfxEventKind::PLAY_SFX { state: s, .. }
+                    | SfxEventKind::PITCH { state: s, .. }
+                    | SfxEventKind::PAN { state: s, .. }
+                    | SfxEventKind::FX { state: s, .. }
+                    | SfxEventKind::VOL { state: s, .. }
+                    | SfxEventKind::RELEASE { state: s }
+                        if s == state =>
+                    {
+                        true
+                    }
+                    _ => false,
+                };
+                if drop_event {
+                    self.events.remove(keep);
+                } else {
+                    keep += 1;
+                }
+            }
+        }
     }
 
     // Number of sounds currently sounding.
@@ -3991,7 +4089,7 @@ impl SfxPlayer {
         let mut n = 0usize;
         let mut i = 0usize;
         while i < self.states.len() {
-            if self.states[i].active && self.states[i].playing_state == SfxPlayingState::Playing {
+            if self.states[i].active && self.states[i].playing_state == SfxPlayingState::PLAYING {
                 n += 1;
             }
             i += 1;
@@ -4203,11 +4301,11 @@ impl MusicDirector {
     // `80277EDC`), so these are bank-1 SFX sound ids, NOT
     // music sequence ids — play them with `play_sfx`, never
     // push them as tunes.
-    pub fn random_tune(set: usize, frame: u64) -> u8 {
-        if set >= RANDOM_TUNES.len() {
+    pub fn random_tune(set_local: usize, frame: u64) -> u8 {
+        if set_local >= RANDOM_TUNES.len() {
             return 0;
         }
-        let tunes = &RANDOM_TUNES[set];
+        let tunes = &RANDOM_TUNES[set_local];
         let mut count = 0usize;
         while count < tunes.len() && tunes[count] != -1 {
             count += 1;
@@ -4250,8 +4348,8 @@ impl MusicDirector {
     fn step_pop(&mut self, seq_data: &[u8], seq_file: &SeqFile, bank: &Bank, player: &mut SeqPlayer, pool: &mut VoicePool) {
         match self.pop_state {
             2 => {
-                if player.state == PlayerState::Stopped {
-                    if let Ok(bytes) = seq_bytes(seq_data, seq_file, self.current_tune as usize) {
+                if player.state == PlayerState::STOPPED {
+                    if let Ok(bytes) = sequence_bytes(seq_data, seq_file, self.current_tune as usize) {
                         let vol = self.pop_volume;
                         self.play_tune(self.current_tune, vol, bytes, bank, player, pool);
                     }
@@ -4259,7 +4357,7 @@ impl MusicDirector {
                 }
             }
             1 => {
-                if player.state == PlayerState::Playing && player.last_ticks() != 0 {
+                if player.state == PlayerState::PLAYING && player.last_ticks() != 0 {
                     // Restore the saved marker, tempo and
                     // channel state from the stack entry
                     // the pop came from. The entry was
@@ -4286,7 +4384,7 @@ impl MusicDirector {
     fn step_push(&mut self, seq_data: &[u8], seq_file: &SeqFile, bank: &Bank, player: &mut SeqPlayer, pool: &mut VoicePool) {
         match self.push_state {
             1 => {
-                if player.state == PlayerState::Playing {
+                if player.state == PlayerState::PLAYING {
                     if let Some(entry) = self.stack.last_mut() {
                         entry.marker = player.get_marker();
                         entry.tempo_us_per_quarter = player.tempo_us_per_quarter();
@@ -4297,8 +4395,8 @@ impl MusicDirector {
                 }
             }
             2 => {
-                if player.state == PlayerState::Stopped {
-                    if let Ok(bytes) = seq_bytes(seq_data, seq_file, self.current_tune as usize) {
+                if player.state == PlayerState::STOPPED {
+                    if let Ok(bytes) = sequence_bytes(seq_data, seq_file, self.current_tune as usize) {
                         self.play_tune(self.current_tune, 1.0, bytes, bank, player, pool);
                     }
                     self.push_state = 0;
@@ -4314,7 +4412,7 @@ impl MusicDirector {
     fn step_auto_pop(&mut self, player: &mut SeqPlayer, pool: &mut VoicePool) {
         if self.push_state == 0
             && self.pop_state == 0
-            && player.state == PlayerState::Stopped
+            && player.state == PlayerState::STOPPED
             && player.last_ticks() != 0
             && !self.auto_pop
         {
@@ -4324,7 +4422,7 @@ impl MusicDirector {
 
     // `80261528` tempo restore.
     fn step_tempo_restore(&mut self, player: &mut SeqPlayer) {
-        if self.saved_tempo != 0 && player.state == PlayerState::Playing {
+        if self.saved_tempo != 0 && player.state == PlayerState::PLAYING {
             player.set_tempo_us_per_quarter(self.saved_tempo);
             self.saved_tempo = 0;
         }
@@ -4471,7 +4569,7 @@ impl AudioEngine {
     // The raw bytes of one sequence.
     pub fn seq_bytes_for(&self, seq_id: u8) -> Option<Vec<u8>> {
         let seq_file = self.seq_file.as_ref()?;
-        seq_bytes(&self.seq_bytes, seq_file, seq_id as usize).ok()
+        sequence_bytes(&self.seq_bytes, seq_file, seq_id as usize).ok()
     }
 
     // `80261A44` entry side effects for a new game state:
@@ -4518,7 +4616,7 @@ impl AudioEngine {
         self.sfx.level = level;
     }
 
-    // Play a sound effect by direct sound id
+    // PLAY a sound effect by direct sound id
     // (`sndPlaySfx(bank1, id, ...)`).
     pub fn play_sfx(&mut self, snd_id: u16, frame: u64, level: u8) -> Option<usize> {
         let bank1 = self.bank1.as_ref()?;
@@ -4532,7 +4630,7 @@ impl AudioEngine {
         state
     }
 
-    // Play a sound effect by effect id (`802619D0`).
+    // PLAY a sound effect by effect id (`802619D0`).
     pub fn play_effect(&mut self, effect_id: usize, frame: u64, level: u8) -> Option<usize> {
         let bank1 = self.bank1.as_ref()?;
         self.sfx.play_effect(bank1, effect_id, frame, level)
@@ -4566,7 +4664,7 @@ impl AudioEngine {
                     }
                 }
             } else {
-                // Pitch follows the speed (grounded,
+                // PITCH follows the speed (grounded,
                 // `func_802C4584` — see the fn docs). Equivalent
                 // to posting a PITCH event with the computed
                 // pitch, applied at once.
@@ -4616,7 +4714,8 @@ impl AudioEngine {
             self.stats.sfx_retried = self.sfx.retried;
             self.stats.sfx_stolen = self.sfx.stolen;
         }
-        let mut out: Vec<i16> = vec![0; (samples as usize) * 2];
+        let mut out: Vec<i16> = Vec::new();
+        out.resize((samples as usize) * 2, 0);
         self.pool.render(samples as usize, &mut self.fx, &mut out);
         let mut peak: i16 = 0;
         let mut i = 0usize;

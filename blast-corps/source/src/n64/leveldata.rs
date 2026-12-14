@@ -145,12 +145,12 @@ pub fn lap_box(x: i32, z: i32, entry: &LevelDataEntry) -> u8 {
     } else {
         0
     };
-    let row = if z_half != 0 {
+    let row_local = if z_half != 0 {
         (z - entry.u4 as i32) / z_half
     } else {
         0
     };
-    (row * 2 + col) as u8
+    (row_local * 2 + col) as u8
 }
 
 // START-gate test: `8026394C` (x in `[unkA, unkE)`,
@@ -245,19 +245,19 @@ pub fn level_entry(level: u8) -> Option<&'static LevelDataEntry> {
 // `time_tenths` is the finish time in tenths of a second;
 // `world_progress` is the player `unk91` counter (1 at the start,
 // +1 per world cleared). Returns a `MEDAL_*` coin.
-pub fn medal_for(level: u8, time_tenths: u16, world_progress: u8) -> u8 {
+pub fn medal_for(level: u8, time_tenths_local: u16, world_progress: u8) -> u8 {
     let entry = match level_entry(level) {
         Some(entry) => entry,
         None => return MEDAL_NONE,
     };
     let t = entry.medal_times;
-    if t[0] >= time_tenths && world_progress >= 12 {
+    if t[0] >= time_tenths_local && world_progress >= 12 {
         MEDAL_PLATINUM
-    } else if t[1] >= time_tenths {
+    } else if t[1] >= time_tenths_local {
         MEDAL_GOLD
-    } else if t[2] >= time_tenths {
+    } else if t[2] >= time_tenths_local {
         MEDAL_SILVER
-    } else if t[3] >= time_tenths {
+    } else if t[3] >= time_tenths_local {
         MEDAL_BRONZE
     } else {
         MEDAL_NONE
@@ -290,21 +290,21 @@ pub fn level_area(level: u8) -> u8 {
 // Objective kind for a level type, from the `80262840` text switch.
 pub enum Objective {
     // Type 1: clear the carrier path (the default demolition level).
-    ClearCarrierPath,
+    CLEAR_CARRIER_PATH,
     // Type 2: finish `count` laps.
-    Laps(u32),
+    LAPS(u32),
     // Type 4: destroy `count` buildings (`8026303C`:
     // `buildingsDestroyed >= unk18`).
-    DestroyCount(u32),
+    DESTROY_COUNT(u32),
     // Type 0x20: destroy the counted buildings (`80263140`:
     // `buildingsDestroyed >= 8036EB92`, the counted total).
-    DestroyCounted,
+    DESTROY_COUNTED,
     // Type 8: cause `$count` damage.
-    Damage(u32),
+    DAMAGE(u32),
     // Types 0x10 / 0x40: find `count` RDUs.
-    FindRdus(u32),
+    FIND_RDUS(u32),
     // Type 0x80 (runtime): clear the carrier path (unlocked form).
-    ClearCarrierPathUnlocked,
+    CLEAR_CARRIER_PATH_UNLOCKED,
 }
 
 // Manual trait impls: the GamePKG source scanner rejects
@@ -312,13 +312,13 @@ pub enum Objective {
 impl Clone for Objective {
     fn clone(&self) -> Self {
         match self {
-            Self::ClearCarrierPath => Self::ClearCarrierPath,
-            Self::Laps(v0) => Self::Laps(v0.clone()),
-            Self::DestroyCount(v0) => Self::DestroyCount(v0.clone()),
-            Self::DestroyCounted => Self::DestroyCounted,
-            Self::Damage(v0) => Self::Damage(v0.clone()),
-            Self::FindRdus(v0) => Self::FindRdus(v0.clone()),
-            Self::ClearCarrierPathUnlocked => Self::ClearCarrierPathUnlocked,
+            Self::CLEAR_CARRIER_PATH => Self::CLEAR_CARRIER_PATH,
+            Self::LAPS(v0) => Self::LAPS(v0.clone()),
+            Self::DESTROY_COUNT(v0) => Self::DESTROY_COUNT(v0.clone()),
+            Self::DESTROY_COUNTED => Self::DESTROY_COUNTED,
+            Self::DAMAGE(v0) => Self::DAMAGE(v0.clone()),
+            Self::FIND_RDUS(v0) => Self::FIND_RDUS(v0.clone()),
+            Self::CLEAR_CARRIER_PATH_UNLOCKED => Self::CLEAR_CARRIER_PATH_UNLOCKED,
         }
     }
 }
@@ -326,13 +326,13 @@ impl Copy for Objective {}
 impl PartialEq for Objective {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::ClearCarrierPath, Self::ClearCarrierPath) => true,
-            (Self::Laps(a0), Self::Laps(b0)) => a0 == b0,
-            (Self::DestroyCount(a0), Self::DestroyCount(b0)) => a0 == b0,
-            (Self::DestroyCounted, Self::DestroyCounted) => true,
-            (Self::Damage(a0), Self::Damage(b0)) => a0 == b0,
-            (Self::FindRdus(a0), Self::FindRdus(b0)) => a0 == b0,
-            (Self::ClearCarrierPathUnlocked, Self::ClearCarrierPathUnlocked) => true,
+            (Self::CLEAR_CARRIER_PATH, Self::CLEAR_CARRIER_PATH) => true,
+            (Self::LAPS(a0), Self::LAPS(b0)) => a0 == b0,
+            (Self::DESTROY_COUNT(a0), Self::DESTROY_COUNT(b0)) => a0 == b0,
+            (Self::DESTROY_COUNTED, Self::DESTROY_COUNTED) => true,
+            (Self::DAMAGE(a0), Self::DAMAGE(b0)) => a0 == b0,
+            (Self::FIND_RDUS(a0), Self::FIND_RDUS(b0)) => a0 == b0,
+            (Self::CLEAR_CARRIER_PATH_UNLOCKED, Self::CLEAR_CARRIER_PATH_UNLOCKED) => true,
             _ => false,
         }
     }
@@ -343,13 +343,13 @@ impl Eq for Objective {}
 pub fn objective_for(level: u8) -> Option<Objective> {
     let entry = level_entry(level)?;
     Some(match entry.level_type {
-        TYPE_DEMOLITION => Objective::ClearCarrierPath,
-        TYPE_LAPS => Objective::Laps(entry.objective_count),
-        TYPE_DESTROY => Objective::DestroyCount(entry.objective_count),
-        TYPE_DESTROY_TARGETS => Objective::DestroyCounted,
-        TYPE_DAMAGE => Objective::Damage(entry.objective_count),
-        TYPE_RDU | TYPE_RDU_2 => Objective::FindRdus(entry.objective_count),
-        TYPE_CARRIER => Objective::ClearCarrierPathUnlocked,
+        TYPE_DEMOLITION => Objective::CLEAR_CARRIER_PATH,
+        TYPE_LAPS => Objective::LAPS(entry.objective_count),
+        TYPE_DESTROY => Objective::DESTROY_COUNT(entry.objective_count),
+        TYPE_DESTROY_TARGETS => Objective::DESTROY_COUNTED,
+        TYPE_DAMAGE => Objective::DAMAGE(entry.objective_count),
+        TYPE_RDU | TYPE_RDU_2 => Objective::FIND_RDUS(entry.objective_count),
+        TYPE_CARRIER => Objective::CLEAR_CARRIER_PATH_UNLOCKED,
         _ => return None,
     })
 }
@@ -509,8 +509,8 @@ pub fn tenths_to_frames(tenths: u16) -> u32 {
 
 // Format a timeCode as `MM:SS.t`: `missionsFormatTime` (`1D990.c:1712`).
 // Returns the 7 ASCII bytes (no NUL).
-pub fn format_time(time_tenths: u16) -> [u8; 7] {
-    let mut tc = time_tenths;
+pub fn format_time(time_tenths_local: u16) -> [u8; 7] {
+    let mut tc = time_tenths_local;
     let mut out = [b'0'; 7];
     out[0] = b'0' + (tc / 6000) as u8;
     tc %= 6000;

@@ -61,7 +61,7 @@
 // - RDUs come from header section 0x34 (positions). The
 //   collection radius is MODELLED; the retail pickup test is
 //   GLOBAL_ASM.
-// - Laps use the grounded box-crossing detector from
+// - LAPS use the grounded box-crossing detector from
 //   `func_hd_code_802633E0` (`1D990.c`): the level is split
 //   into 4 boxes by the LevelData `unk2/unk4/unk6/unk8`
 //   boundaries; the vehicle must cross the boxes in the
@@ -172,8 +172,8 @@ impl Copy for CarrierState {}
 
 // How a level ended.
 pub enum LevelOutcome {
-    Completed { medal: u8, time_tenths: u16 },
-    FailedTimeout,
+    COMPLETED { medal: u8, time_tenths_local: u16 },
+    FAILED_TIMEOUT,
 }
 
 // Manual trait impls: the GamePKG source scanner rejects
@@ -181,8 +181,8 @@ pub enum LevelOutcome {
 impl Clone for LevelOutcome {
     fn clone(&self) -> Self {
         match self {
-            Self::Completed { medal, time_tenths } => Self::Completed { medal: medal.clone(), time_tenths: time_tenths.clone() },
-            Self::FailedTimeout => Self::FailedTimeout,
+            Self::COMPLETED { medal, time_tenths_local } => Self::COMPLETED { medal: medal.clone(), time_tenths_local: time_tenths_local.clone() },
+            Self::FAILED_TIMEOUT => Self::FAILED_TIMEOUT,
         }
     }
 }
@@ -190,8 +190,8 @@ impl Copy for LevelOutcome {}
 impl PartialEq for LevelOutcome {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::Completed { medal: a_medal, time_tenths: a_time_tenths }, Self::Completed { medal: b_medal, time_tenths: b_time_tenths }) => a_medal == b_medal && a_time_tenths == b_time_tenths,
-            (Self::FailedTimeout, Self::FailedTimeout) => true,
+            (Self::COMPLETED { medal: a_medal, time_tenths_local: a_time_tenths }, Self::COMPLETED { medal: b_medal, time_tenths_local: b_time_tenths }) => a_medal == b_medal && a_time_tenths == b_time_tenths,
+            (Self::FAILED_TIMEOUT, Self::FAILED_TIMEOUT) => true,
             _ => false,
         }
     }
@@ -353,16 +353,16 @@ impl Gameplay {
     // error, so carrier-less levels still load.
     pub fn new(
         level: u8,
-        level_data: &LevelData,
+        level_data_local: &LevelData,
         terrain: &[TerrainTri],
         world_progress: u8,
     ) -> Result<Gameplay, &'static str> {
         let entry = level_entry(level).ok_or("unknown level id")?;
         let objective = objective_for(level).ok_or("level has no objective")?;
-        let buildings = level_data.buildings()?;
-        let rdus = level_data.rdus()?;
+        let buildings = level_data_local.buildings()?;
+        let rdus = level_data_local.rdus()?;
         let buildings_counted_total = buildings.iter().filter(|b| b.counts == 1).count() as u32;
-        let carrier = match level_data.carrier() {
+        let carrier = match level_data_local.carrier() {
             Ok(settings) => {
                 let y = LevelData::terrain_height_at(terrain, settings.x as f32, settings.z as f32)
                     .unwrap_or(0.0);
@@ -392,7 +392,7 @@ impl Gameplay {
             world_progress,
             elapsed_frames: 0,
             time_limit_frames: tenths_to_frames(entry.medal_times[3]),
-            carrier,
+            carrier: carrier,
             buildings: buildings
                 .iter()
                 .map(|b| BuildingState { building: *b, destroyed: false })
@@ -405,7 +405,7 @@ impl Gameplay {
             buildings_counted_total,
             rdus_found: 0,
             money: 0,
-            model_values: level_data.model_values.clone(),
+            model_values: level_data_local.model_values.clone(),
             laps: 0,
             outcome: None,
             lap: LapTracker::new(),
@@ -442,8 +442,8 @@ impl Gameplay {
     // Raise a pending SFX bit (used by the engine's
     // countdown: the beeps are raised outside `step`, which
     // does not run during the countdown).
-    pub fn raise_sfx(&mut self, bit: u32) {
-        self.pending_sfx |= bit;
+    pub fn raise_sfx(&mut self, bit_local: u32) {
+        self.pending_sfx |= bit_local;
     }
 
     // One 60 Hz gameplay frame: advance the carrier, test
@@ -508,7 +508,7 @@ impl Gameplay {
             }
             j += 1;
         }
-        if matches!(self.objective, Objective::Laps(_)) {
+        if matches!(self.objective, Objective::LAPS(_)) {
             if let Some(entry) = level_entry(self.level) {
                 if self.lap.step(
                     vehicle.pos[0] as i32,
@@ -531,7 +531,7 @@ impl Gameplay {
         // Island, level 38) has no port-modelled completion
         // condition and can only time out.
         let done = match self.objective {
-            Objective::ClearCarrierPath | Objective::ClearCarrierPathUnlocked => {
+            Objective::CLEAR_CARRIER_PATH | Objective::CLEAR_CARRIER_PATH_UNLOCKED => {
                 if self.carrier.active {
                     self.carrier.arrived
                         && self.buildings_destroyed >= self.buildings_counted_total
@@ -551,23 +551,23 @@ impl Gameplay {
                         && self.buildings_destroyed >= self.buildings.len() as u32
                 }
             }
-            Objective::DestroyCount(target) => self.buildings_destroyed >= target,
-            Objective::DestroyCounted => {
+            Objective::DESTROY_COUNT(target) => self.buildings_destroyed >= target,
+            Objective::DESTROY_COUNTED => {
                 self.buildings_destroyed >= self.buildings_counted_total
             }
-            Objective::Damage(target) => self.money >= target,
-            Objective::FindRdus(target) => self.rdus_found >= target,
-            Objective::Laps(target) => self.laps >= target,
+            Objective::DAMAGE(target) => self.money >= target,
+            Objective::FIND_RDUS(target) => self.rdus_found >= target,
+            Objective::LAPS(target) => self.laps >= target,
         };
         if done {
-            let time_tenths = self.time_tenths();
-            let medal = medal_for(self.level, time_tenths, self.world_progress);
-            self.outcome = Some(LevelOutcome::Completed { medal, time_tenths });
+            let time_tenths_local = self.time_tenths();
+            let medal = medal_for(self.level, time_tenths_local, self.world_progress);
+            self.outcome = Some(LevelOutcome::COMPLETED { medal, time_tenths_local });
             self.pending_sfx |= SFX_COMPLETED;
             return;
         }
         if self.elapsed_frames > self.time_limit_frames {
-            self.outcome = Some(LevelOutcome::FailedTimeout);
+            self.outcome = Some(LevelOutcome::FAILED_TIMEOUT);
         }
     }
 }

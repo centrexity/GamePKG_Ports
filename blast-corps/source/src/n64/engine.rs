@@ -178,7 +178,10 @@ impl Engine {
             vehicle.jb_low = entry.u1c as f32;
             vehicle.jb_high = entry.u1e as f32;
         }
-        vehicle.gear_doubled = matches!(level_id, 40 | 43 | 44 | 45 | 46);
+        vehicle.gear_doubled = match level_id {
+            40 | 43 | 44 | 45 | 46 => true,
+            _ => false,
+        };
         let info = vehicle_info(vehicle_id).ok_or("unknown vehicle id")?;
         if info.model_rom_end <= info.model_rom_start || info.dl_rom_end <= info.dl_rom_start {
             return Err("vehicle has no model data");
@@ -240,7 +243,7 @@ impl Engine {
             i += 1;
         }
         // Gameplay state (carrier, demolition, timer, scoring).
-        // Fresh profile: world progress 1 (platinum needs 12).
+        // FRESH profile: world progress 1 (platinum needs 12).
         let gameplay = Gameplay::new(level_id, &level, &terrain, 1)?;
         let (proj, norm) = perspective(LEVEL_FOV, ASPECT_RATIO, PROJ_NEAR, PROJ_FAR);
         f3d.proj = proj;

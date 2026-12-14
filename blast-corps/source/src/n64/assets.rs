@@ -120,6 +120,15 @@ pub const MODEL_VALUE_OFFSET: usize = 8;
 // the $1,000,000 target — the modelled flat $10,000 gave only
 // $240,000 for the 24 the driver destroyed, which is why the
 // level could not complete.
+fn model_table_offset(rom: &[u8], table: usize, index: usize) -> u32 {
+    u32::from_be_bytes([
+        rom[table + index * 4],
+        rom[table + index * 4 + 1],
+        rom[table + index * 4 + 2],
+        rom[table + index * 4 + 3],
+    ])
+}
+
 pub fn model_dollar_value(rom: &[u8], kind: u16) -> Option<u32> {
     let kind = kind as usize;
     if kind + 1 >= MODEL_TABLE_ENTRIES {
@@ -129,16 +138,8 @@ pub fn model_dollar_value(rom: &[u8], kind: u16) -> Option<u32> {
     if table + (kind + 2) * 4 > rom.len() {
         return None;
     }
-    let off = |i: usize| -> u32 {
-        u32::from_be_bytes([
-            rom[table + i * 4],
-            rom[table + i * 4 + 1],
-            rom[table + i * 4 + 2],
-            rom[table + i * 4 + 3],
-        ])
-    };
-    let start = table + off(kind) as usize;
-    let end = table + off(kind + 1) as usize;
+    let start = table + model_table_offset(rom, table, kind) as usize;
+    let end = table + model_table_offset(rom, table, kind + 1) as usize;
     if end <= start || end > rom.len() {
         return None;
     }

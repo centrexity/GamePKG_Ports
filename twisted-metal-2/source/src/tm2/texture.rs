@@ -80,7 +80,7 @@ pub struct TexImage {
     pub clut_y: i32,
     pub npal: usize,
     pub per: usize,
-    pub clut_count_local: usize,
+    pub clut_count: usize,
     pub clut: [u16; TIM_MAX_CLUT],
     pub indices: Vec<u16>,
 }
@@ -89,7 +89,7 @@ pub struct TexImage {
 // derive attributes, so these are written out by hand.
 impl Clone for TexImage {
     fn clone(&self) -> Self {
-        Self { x_px: self.x_px.clone(), y: self.y.clone(), width: self.width.clone(), height: self.height.clone(), bpp: self.bpp.clone(), clut_x: self.clut_x.clone(), clut_y: self.clut_y.clone(), npal: self.npal.clone(), per: self.per.clone(), clut_count_local: self.clut_count.clone(), clut: self.clut.clone(), indices: self.indices.clone() }
+        Self { x_px: self.x_px.clone(), y: self.y.clone(), width: self.width.clone(), height: self.height.clone(), bpp: self.bpp.clone(), clut_x: self.clut_x.clone(), clut_y: self.clut_y.clone(), npal: self.npal.clone(), per: self.per.clone(), clut_count: self.clut_count.clone(), clut: self.clut.clone(), indices: self.indices.clone() }
     }
 }
 
@@ -394,8 +394,8 @@ impl TextureSet {
             if o + 4 > tms.len() {
                 break;
             }
-            let sz_local = read_u32_le(tms, o) as usize;
-            if sz_local == 0 || o + 4 + sz_local > tms.len() {
+            let sz = read_u32_le(tms, o) as usize;
+            if sz == 0 || o + 4 + sz > tms.len() {
                 break;
             }
             let tim_off = o + 4;
@@ -407,7 +407,7 @@ impl TextureSet {
                     added = added + 1;
                 }
             }
-            o = o + 4 + sz_local;
+            o = o + 4 + sz;
             i = i + 1;
         }
         added
@@ -420,8 +420,8 @@ impl TextureSet {
     // caller has already registered the palette, or - for key
     // reuse - the earlier copy's palette is the one the prims
     // sample, so this image's palette must NOT be registered.
-    fn register_tim_image(&mut self, tim: &crate::tm2::assets::TimImage, data: &[u8], x_px: u32, y: u32, clut_x: i32, clut_y: i32, add_clut_local: bool) {
-        if add_clut_local {
+    fn register_tim_image(&mut self, tim: &crate::tm2::assets::TimImage, data: &[u8], x_px: u32, y: u32, clut_x: i32, clut_y: i32, add_clut: bool) {
+        if add_clut {
             self.add_clut_at(tim, clut_x, clut_y);
         }
         let mut indices: Vec<u16> = Vec::new();
@@ -442,7 +442,7 @@ impl TextureSet {
             clut_y: clut_y,
             npal: tim.npal,
             per: tim.per,
-            clut_count_local: tim.clut_count,
+            clut_count: tim.clut_count,
             clut: tim.clut,
             indices: indices,
         }]);
@@ -866,9 +866,9 @@ impl VramMap {
         let i = VramMap::bit_index(x, y);
         (self.bits[i >> 6] >> (i & 63)) & 1 == 0
     }
-    pub fn mark_rect(&mut self, x: u32, y: u32, w: u32, h_local: u32) {
+    pub fn mark_rect(&mut self, x: u32, y: u32, w: u32, h: u32) {
         let mut yy = y;
-        while yy < y + h_local && yy < VRAM_ROWS {
+        while yy < y + h && yy < VRAM_ROWS {
             let mut xx = x;
             while xx < x + w && xx < VRAM_COLS {
                 let i = VramMap::bit_index(xx, yy);
@@ -894,8 +894,8 @@ impl VramMap {
     // each column is tried top to bottom before the next
     // column. The spot test is the top-left texel only
     // (bitmapIsFreeXY); the whole rect is then marked used.
-    pub fn place_pixels(&mut self, w: u32, h_local: u32) -> Option<(u32, u32)> {
-        if w == 0 || h_local == 0 || w > VRAM_COLS || h_local > VRAM_ROWS { return None; }
+    pub fn place_pixels(&mut self, w: u32, h: u32) -> Option<(u32, u32)> {
+        if w == 0 || h == 0 || w > VRAM_COLS || h > VRAM_ROWS { return None; }
         let mut pass = 0u32;
         while pass < 2 {
             let px0 = if pass == 0 { 960 } else { 0 };
@@ -906,10 +906,10 @@ impl VramMap {
                     let mut y = 256;
                     while y < VRAM_ROWS {
                         if self.is_free(x, y) {
-                            self.mark_rect(x, y, w, h_local);
+                            self.mark_rect(x, y, w, h);
                             return Some((x, y));
                         }
-                        y = y + h_local;
+                        y = y + h;
                     }
                     x = x + w;
                 }
@@ -923,7 +923,7 @@ impl VramMap {
     // step h (1), x step w. Same top-left test.
     pub fn place_clut(&mut self, w: u32) -> Option<(u32, u32)> {
         if w == 0 || w > VRAM_COLS { return None; }
-        let h_local = 1u32;
+        let h = 1u32;
         let mut py = 0u32;
         while py < VRAM_ROWS {
             let mut px = 0u32;
@@ -933,12 +933,12 @@ impl VramMap {
                     let mut x = px;
                     while x < px + 256 && x < VRAM_COLS {
                         if self.is_free(x, y) {
-                            self.mark_rect(x, y, w, h_local);
+                            self.mark_rect(x, y, w, h);
                             return Some((x, y));
                         }
                         x = x + w;
                     }
-                    y = y + h_local;
+                    y = y + h;
                 }
                 px = px + 256;
             }
@@ -1017,8 +1017,8 @@ impl TextureSet {
         let mut i: usize = 0;
         while i < count {
             if o + 4 > tms.len() { break; }
-            let sz_local = read_u32_le(tms, o) as usize;
-            if sz_local == 0 || o + 4 + sz_local > tms.len() { break; }
+            let sz = read_u32_le(tms, o) as usize;
+            if sz == 0 || o + 4 + sz > tms.len() { break; }
             let key = read_u32_le(tms, 16 + 4 * i);
             let tim_off = o + 4;
             if let Some(tim) = parse_tim(tms, tim_off) {
@@ -1042,7 +1042,7 @@ impl TextureSet {
                     loaded = loaded + 1;
                 }
             }
-            o = o + 4 + sz_local;
+            o = o + 4 + sz;
             i = i + 1;
         }
         loaded
@@ -1066,8 +1066,8 @@ impl TextureSet {
         let mut i: usize = 0;
         while i < count {
             if o + 4 > tms.len() { break; }
-            let sz_local = read_u32_le(tms, o) as usize;
-            if sz_local == 0 || o + 4 + sz_local > tms.len() { break; }
+            let sz = read_u32_le(tms, o) as usize;
+            if sz == 0 || o + 4 + sz > tms.len() { break; }
             let key = read_u32_le(tms, 16 + 4 * i);
             let tim_off = o + 4;
             if let Some(tim) = parse_tim(tms, tim_off) {
@@ -1117,7 +1117,7 @@ impl TextureSet {
                     stats.slots.extend([None]);
                 }
             }
-            o = o + 4 + sz_local;
+            o = o + 4 + sz;
             i = i + 1;
         }
         stats

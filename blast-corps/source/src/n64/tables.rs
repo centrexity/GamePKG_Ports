@@ -608,7 +608,7 @@ pub const LEVEL_NAMES: [&'static str; 60] = [
     "Dagger Pass", "Geode Square", "Shuttle Island", "Mica Park",
     "Moon", "Cobalt Quarry", "Moraine Chase", "Mercury",
     "Venus", "Mars", "Neptune", "CMO Intro",
-    "Silver Junction", "End Sequence", "Shuttle Clear", "Dark Heartland",
+    "Silver Junction", "END Sequence", "Shuttle Clear", "Dark Heartland",
     "Magma Peak", "Thunderfist", "Saline Watch", "Backlash",
     "Bison Ridge", "Ember Hamlet", "Cromlech Court", "Lizard Island",
 ];
@@ -617,7 +617,7 @@ pub const LEVEL_NAMES: [&'static str; 60] = [
 // Ids 0, 6, 8, 11, 12, 14, 15, 17, 18, 19 are still UNKNOWN_* in the decomp.
 pub const VEHICLE_NAMES: [&'static str; 20] = [
     "UNKNOWN_0", "Sideswipe", "Thunderfist", "Skyfall",
-    "Ramdozer", "Backlash", "UNKNOWN_6", "Train",
+    "RAMDOZER", "Backlash", "UNKNOWN_6", "Train",
     "UNKNOWN_8", "J Bomb", "Ballista", "UNKNOWN_11",
     "UNKNOWN_12", "Police Car", "UNKNOWN_14", "UNKNOWN_15",
     "Cyclone Suit", "UNKNOWN_17", "UNKNOWN_18", "UNKNOWN_19",

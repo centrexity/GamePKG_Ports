@@ -322,7 +322,7 @@ impl Combiner {
 // is the previous cycle's output (0 for cycle 0); `texel1`
 // is the second texture unit's texel (unused by the game for
 // level geometry, treated as texel0's alpha sources only).
-fn mux_value(mux: u8, texel: (u8, u8, u8, u8), texel1: (u8, u8, u8, u8), shade: (u8, u8, u8, u8), prim: (u8, u8, u8, u8), envelope: (u8, u8, u8, u8), combined: (u8, u8, u8, u8), chan: usize) -> u8 {
+fn mux_value(mux: u8, texel_local: (u8, u8, u8, u8), texel1: (u8, u8, u8, u8), shade_local: (u8, u8, u8, u8), prim: (u8, u8, u8, u8), envelope: (u8, u8, u8, u8), combined_local: (u8, u8, u8, u8), chan: usize) -> u8 {
     let pick = |v: (u8, u8, u8, u8)| -> u8 {
         if chan == 0 {
             v.0
@@ -339,15 +339,15 @@ fn mux_value(mux: u8, texel: (u8, u8, u8, u8), texel1: (u8, u8, u8, u8), shade: 
         // 2 TEXEL1, 3 PRIMITIVE, 4 SHADE, 5 ENVIRONMENT,
         // 6 = 1, 7 = 0.
         if mux == MUX_COMBINED {
-            pick(combined)
+            pick(combined_local)
         } else if mux == MUX_TEXEL0 {
-            texel.3
+            texel_local.3
         } else if mux == MUX_TEXEL1 {
             texel1.3
         } else if mux == MUX_PRIMITIVE {
             prim.3
         } else if mux == MUX_SHADE {
-            shade.3
+            shade_local.3
         } else if mux == MUX_ENVIRONMENT {
             envelope.3
         } else if mux == AMUX_ONE {
@@ -356,27 +356,27 @@ fn mux_value(mux: u8, texel: (u8, u8, u8, u8), texel1: (u8, u8, u8, u8), shade: 
             0
         }
     } else if mux == MUX_COMBINED {
-        pick(combined)
+        pick(combined_local)
     } else if mux == MUX_TEXEL0 {
-        pick(texel)
+        pick(texel_local)
     } else if mux == MUX_TEXEL1 {
         pick(texel1)
     } else if mux == MUX_PRIMITIVE {
         pick(prim)
     } else if mux == MUX_SHADE {
-        pick(shade)
+        pick(shade_local)
     } else if mux == MUX_ENVIRONMENT {
         pick(envelope)
     } else if mux == MUX_CENTER {
         128
     } else if mux == MUX_TEXEL0_ALPHA {
-        texel.3
+        texel_local.3
     } else if mux == MUX_TEXEL1_ALPHA {
         texel1.3
     } else if mux == MUX_PRIMITIVE_ALPHA {
         prim.3
     } else if mux == MUX_SHADE_ALPHA {
-        shade.3
+        shade_local.3
     } else if mux == MUX_ENV_ALPHA {
         envelope.3
     } else {
@@ -387,7 +387,7 @@ fn mux_value(mux: u8, texel: (u8, u8, u8, u8), texel1: (u8, u8, u8, u8), shade: 
 // The RDP combiner: colour = (A - B) * C + D, per channel.
 // `combined` is the previous cycle's output (pass (0,0,0,0)
 // for a 1-cycle combine).
-pub fn combine(comb: &Combiner, texel: (u8, u8, u8, u8), texel1: (u8, u8, u8, u8), shade: (u8, u8, u8, u8), prim: (u8, u8, u8, u8), envelope: (u8, u8, u8, u8), combined: (u8, u8, u8, u8)) -> (u8, u8, u8, u8) {
+pub fn combine(comb: &Combiner, texel_local: (u8, u8, u8, u8), texel1: (u8, u8, u8, u8), shade_local: (u8, u8, u8, u8), prim: (u8, u8, u8, u8), envelope: (u8, u8, u8, u8), combined_local: (u8, u8, u8, u8)) -> (u8, u8, u8, u8) {
     let mut out: [u8; 4] = [0; 4];
     let mut chan = 0usize;
     while chan < 4 {
@@ -396,10 +396,10 @@ pub fn combine(comb: &Combiner, texel: (u8, u8, u8, u8), texel1: (u8, u8, u8, u8
         } else {
             (comb.a_rgb, comb.b_rgb, comb.c_rgb, comb.d_rgb)
         };
-        let av = mux_value(a, texel, texel1, shade, prim, envelope, combined, chan) as f32;
-        let bv = mux_value(b, texel, texel1, shade, prim, envelope, combined, chan) as f32;
-        let cv = mux_value(c, texel, texel1, shade, prim, envelope, combined, chan) as f32;
-        let dv = mux_value(d, texel, texel1, shade, prim, envelope, combined, chan) as f32;
+        let av = mux_value(a, texel_local, texel1, shade_local, prim, envelope, combined_local, chan) as f32;
+        let bv = mux_value(b, texel_local, texel1, shade_local, prim, envelope, combined_local, chan) as f32;
+        let cv = mux_value(c, texel_local, texel1, shade_local, prim, envelope, combined_local, chan) as f32;
+        let dv = mux_value(d, texel_local, texel1, shade_local, prim, envelope, combined_local, chan) as f32;
         let mut v = (av - bv) * cv / 255.0 + dv;
         if v < 0.0 {
             v = 0.0;
@@ -591,7 +591,7 @@ fn plan_combiner(comb: &Combiner, is_cycle0: bool) -> CombPlan {
 // with three alpha variants, or black with shade alpha. Each
 // is evaluated with exact integer arithmetic (`eval_shape`),
 // which is bit-identical to the f32 `(A-B)*C/255+D` formula.
-// Anything else classifies as `Other` and uses the general
+// Anything else classifies as `OTHER` and uses the general
 // `eval_combiner` path, so a combiner the census missed
 // costs speed, never correctness.
 //
@@ -610,17 +610,17 @@ fn plan_combiner(comb: &Combiner, is_cycle0: bool) -> CombPlan {
 // product `(texel.a*shade.a)/255`.
 enum CombShape {
     // rgb = texel*shade, alpha = 0.
-    ModulateA0,
+    MODULATE_A0,
     // rgb = texel*shade, alpha = shade.a.
-    ModulateAShade,
+    MODULATE_A_SHADE,
     // rgb = texel*shade, alpha = texel.a*shade.a.
-    ModulateAProd,
+    MODULATE_A_PROD,
     // rgb = texel, alpha = shade.a.
-    TexelAShade,
+    TEXEL_A_SHADE,
     // rgb = 0, alpha = shade.a.
-    BlackAShade,
+    BLACK_A_SHADE,
     // Not a fast shape: use eval_combiner.
-    Other,
+    OTHER,
 }
 
 // Manual trait impls: the GamePKG source scanner rejects
@@ -628,12 +628,12 @@ enum CombShape {
 impl Clone for CombShape {
     fn clone(&self) -> Self {
         match self {
-            Self::ModulateA0 => Self::ModulateA0,
-            Self::ModulateAShade => Self::ModulateAShade,
-            Self::ModulateAProd => Self::ModulateAProd,
-            Self::TexelAShade => Self::TexelAShade,
-            Self::BlackAShade => Self::BlackAShade,
-            Self::Other => Self::Other,
+            Self::MODULATE_A0 => Self::MODULATE_A0,
+            Self::MODULATE_A_SHADE => Self::MODULATE_A_SHADE,
+            Self::MODULATE_A_PROD => Self::MODULATE_A_PROD,
+            Self::TEXEL_A_SHADE => Self::TEXEL_A_SHADE,
+            Self::BLACK_A_SHADE => Self::BLACK_A_SHADE,
+            Self::OTHER => Self::OTHER,
         }
     }
 }
@@ -641,12 +641,12 @@ impl Copy for CombShape {}
 impl PartialEq for CombShape {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::ModulateA0, Self::ModulateA0) => true,
-            (Self::ModulateAShade, Self::ModulateAShade) => true,
-            (Self::ModulateAProd, Self::ModulateAProd) => true,
-            (Self::TexelAShade, Self::TexelAShade) => true,
-            (Self::BlackAShade, Self::BlackAShade) => true,
-            (Self::Other, Self::Other) => true,
+            (Self::MODULATE_A0, Self::MODULATE_A0) => true,
+            (Self::MODULATE_A_SHADE, Self::MODULATE_A_SHADE) => true,
+            (Self::MODULATE_A_PROD, Self::MODULATE_A_PROD) => true,
+            (Self::TEXEL_A_SHADE, Self::TEXEL_A_SHADE) => true,
+            (Self::BLACK_A_SHADE, Self::BLACK_A_SHADE) => true,
+            (Self::OTHER, Self::OTHER) => true,
             _ => false,
         }
     }
@@ -661,30 +661,30 @@ fn mul255(a: u8, b: u8) -> u8 {
 
 // Evaluate a fast-shape combiner. Only called for the four
 // fast shapes (callers fall back to `eval_combiner` for
-// `Other`).
-fn eval_shape(shape: CombShape, texel: (u8, u8, u8, u8), shade: (u8, u8, u8, u8)) -> (u8, u8, u8, u8) {
+// `OTHER`).
+fn eval_shape(shape: CombShape, texel_local: (u8, u8, u8, u8), shade_local: (u8, u8, u8, u8)) -> (u8, u8, u8, u8) {
     match shape {
-        CombShape::ModulateA0 => (
-            mul255(texel.0, shade.0),
-            mul255(texel.1, shade.1),
-            mul255(texel.2, shade.2),
+        CombShape::MODULATE_A0 => (
+            mul255(texel_local.0, shade_local.0),
+            mul255(texel_local.1, shade_local.1),
+            mul255(texel_local.2, shade_local.2),
             0,
         ),
-        CombShape::ModulateAShade => (
-            mul255(texel.0, shade.0),
-            mul255(texel.1, shade.1),
-            mul255(texel.2, shade.2),
-            shade.3,
+        CombShape::MODULATE_A_SHADE => (
+            mul255(texel_local.0, shade_local.0),
+            mul255(texel_local.1, shade_local.1),
+            mul255(texel_local.2, shade_local.2),
+            shade_local.3,
         ),
-        CombShape::ModulateAProd => (
-            mul255(texel.0, shade.0),
-            mul255(texel.1, shade.1),
-            mul255(texel.2, shade.2),
-            mul255(texel.3, shade.3),
+        CombShape::MODULATE_A_PROD => (
+            mul255(texel_local.0, shade_local.0),
+            mul255(texel_local.1, shade_local.1),
+            mul255(texel_local.2, shade_local.2),
+            mul255(texel_local.3, shade_local.3),
         ),
-        CombShape::TexelAShade => (texel.0, texel.1, texel.2, shade.3),
-        CombShape::BlackAShade => (0, 0, 0, shade.3),
-        CombShape::Other => unreachable!("eval_shape called for CombShape::Other"),
+        CombShape::TEXEL_A_SHADE => (texel_local.0, texel_local.1, texel_local.2, shade_local.3),
+        CombShape::BLACK_A_SHADE => (0, 0, 0, shade_local.3),
+        CombShape::OTHER => unreachable!("eval_shape_local called for CombShape::OTHER"),
     }
 }
 
@@ -706,6 +706,15 @@ fn mux_is(mux: u8, want: u8, combined_as: Option<u8>) -> bool {
     mux == want || (mux == MUX_COMBINED && combined_as == Some(want))
 }
 
+// Mux zero check: the function-item form is not admissible in guest source.
+fn mux_zero(mux: u8, cycle0: bool, alpha: bool) -> bool {
+    if alpha {
+        mux_a_zero(mux, cycle0)
+    } else {
+        mux_rgb_zero(mux, cycle0)
+    }
+}
+
 // (A-B)*C+D == X*Y, with A=X, B=0, C=Y, D=0.
 fn term_mul(
     a: u8,
@@ -718,11 +727,10 @@ fn term_mul(
     alpha: bool,
     combined_as: Option<u8>,
 ) -> bool {
-    let zero = if alpha { mux_a_zero } else { mux_rgb_zero };
     mux_is(a, x, combined_as)
-        && zero(b, cycle0)
+        && mux_zero(b, cycle0, alpha)
         && mux_is(c, y, combined_as)
-        && zero(d, cycle0)
+        && mux_zero(d, cycle0, alpha)
 }
 
 // (A-B)*C+D == X, with (C=0 or A=B) and D=X.
@@ -736,14 +744,15 @@ fn term_src(
     alpha: bool,
     combined_as: Option<u8>,
 ) -> bool {
-    let zero = if alpha { mux_a_zero } else { mux_rgb_zero };
-    (zero(c, cycle0) || a == b) && mux_is(d, x, combined_as)
+    (mux_zero(c, cycle0, alpha) || a == b) && mux_is(d, x, combined_as)
 }
 
 // (A-B)*C+D == 0: D is 0 and the (A-B)*C part is 0.
 fn term_zero(a: u8, b: u8, c: u8, d: u8, cycle0: bool, alpha: bool) -> bool {
-    let zero = if alpha { mux_a_zero } else { mux_rgb_zero };
-    zero(d, cycle0) && (zero(c, cycle0) || a == b || (zero(a, cycle0) && zero(b, cycle0)))
+    mux_zero(d, cycle0, alpha)
+        && (mux_zero(c, cycle0, alpha)
+            || a == b
+            || (mux_zero(a, cycle0, alpha) && mux_zero(b, cycle0, alpha)))
 }
 
 // Classify one cycle's combiner. `combined_as` is the source
@@ -753,24 +762,24 @@ fn term_zero(a: u8, b: u8, c: u8, d: u8, cycle0: bool, alpha: bool) -> bool {
 fn classify_cycle(c: &Combiner, cycle0: bool, combined_as: Option<u8>) -> CombShape {
     if term_mul(c.a_rgb, c.b_rgb, c.c_rgb, c.d_rgb, MUX_TEXEL0, MUX_SHADE, cycle0, false, combined_as) {
         if term_zero(c.a_a, c.b_a, c.c_a, c.d_a, cycle0, true) {
-            CombShape::ModulateA0
+            CombShape::MODULATE_A0
         } else if term_src(c.a_a, c.b_a, c.c_a, c.d_a, MUX_SHADE, cycle0, true, combined_as) {
-            CombShape::ModulateAShade
+            CombShape::MODULATE_A_SHADE
         } else if term_mul(c.a_a, c.b_a, c.c_a, c.d_a, MUX_TEXEL0, MUX_SHADE, cycle0, true, combined_as) {
-            CombShape::ModulateAProd
+            CombShape::MODULATE_A_PROD
         } else {
-            CombShape::Other
+            CombShape::OTHER
         }
     } else if term_src(c.a_rgb, c.b_rgb, c.c_rgb, c.d_rgb, MUX_TEXEL0, cycle0, false, combined_as)
         && term_src(c.a_a, c.b_a, c.c_a, c.d_a, MUX_SHADE, cycle0, true, combined_as)
     {
-        CombShape::TexelAShade
+        CombShape::TEXEL_A_SHADE
     } else if term_zero(c.a_rgb, c.b_rgb, c.c_rgb, c.d_rgb, cycle0, false)
         && term_src(c.a_a, c.b_a, c.c_a, c.d_a, MUX_SHADE, cycle0, true, combined_as)
     {
-        CombShape::BlackAShade
+        CombShape::BLACK_A_SHADE
     } else {
-        CombShape::Other
+        CombShape::OTHER
     }
 }
 
@@ -787,7 +796,7 @@ fn classify_combiner(comb0: &Combiner, comb1: Option<&Combiner>) -> CombShape {
             {
                 classify_cycle(c1, false, Some(MUX_TEXEL0))
             } else {
-                CombShape::Other
+                CombShape::OTHER
             }
         }
     }
@@ -800,12 +809,12 @@ fn classify_combiner(comb0: &Combiner, comb1: Option<&Combiner>) -> CombShape {
 fn eval_combiner(
     plan: &CombPlan,
     comb: &Combiner,
-    texel: (u8, u8, u8, u8),
+    texel_local: (u8, u8, u8, u8),
     texel1: (u8, u8, u8, u8),
-    shade: (u8, u8, u8, u8),
+    shade_local: (u8, u8, u8, u8),
     prim: (u8, u8, u8, u8),
     envelope: (u8, u8, u8, u8),
-    combined: (u8, u8, u8, u8),
+    combined_local: (u8, u8, u8, u8),
 ) -> (u8, u8, u8, u8) {
     let mut out: [u8; 4] = [0; 4];
     let mut chan = 0usize;
@@ -815,13 +824,13 @@ fn eval_combiner(
         } else {
             (comb.a_rgb, comb.b_rgb, comb.c_rgb, comb.d_rgb)
         };
-        let dv = mux_value(d, texel, texel1, shade, prim, envelope, combined, chan) as f32;
+        let dv = mux_value(d, texel_local, texel1, shade_local, prim, envelope, combined_local, chan) as f32;
         let mut v = if plan.fold_d[chan].is_some() {
             dv
         } else {
-            let av = mux_value(a, texel, texel1, shade, prim, envelope, combined, chan) as f32;
-            let bv = mux_value(b, texel, texel1, shade, prim, envelope, combined, chan) as f32;
-            let cv = mux_value(c, texel, texel1, shade, prim, envelope, combined, chan) as f32;
+            let av = mux_value(a, texel_local, texel1, shade_local, prim, envelope, combined_local, chan) as f32;
+            let bv = mux_value(b, texel_local, texel1, shade_local, prim, envelope, combined_local, chan) as f32;
+            let cv = mux_value(c, texel_local, texel1, shade_local, prim, envelope, combined_local, chan) as f32;
             (av - bv) * cv / 255.0 + dv
         };
         if v < 0.0 {
@@ -1407,7 +1416,7 @@ impl Rasterizer {
         let span = RowSpan::for_triangle(v);
         let mut y = y0;
         while y < y1 {
-            let row = (y as usize) * FB_WIDTH;
+            let row_local = (y as usize) * FB_WIDTH;
             let (mut x, x_end) = match span.row(v, area, y, x0, x1) {
                 Some((lo, hi)) => (lo, hi),
                 None => {
@@ -1463,7 +1472,7 @@ impl Rasterizer {
                     // `row + x` is this pixel's framebuffer
                     // index. The `x += 1` keeps the loop moving
                     // (`continue` alone would skip it).
-                    if self.defer_mode && self.defer_resolved[row + (x as usize)] != 0 {
+                    if self.defer_mode && self.defer_resolved[row_local + (x as usize)] != 0 {
                         x += 1;
                         continue;
                     }
@@ -1477,7 +1486,7 @@ impl Rasterizer {
                         } else {
                             0.0
                         };
-                        let zi = row + (x as usize);
+                        let zi = row_local + (x as usize);
                         let pass = !z_test || z < self.zbuf[zi];
                         if pass {
                             let (s, t) = if need_st {
@@ -1488,7 +1497,7 @@ impl Rasterizer {
                             } else {
                                 (0.0, 0.0)
                             };
-                            let shade: (u8, u8, u8, u8) = if need_shade {
+                            let shade_local: (u8, u8, u8, u8) = if need_shade {
                                 (
                                     (w0 * v[0].r as f32 + w1 * v[1].r as f32 + w2 * v[2].r as f32) as u8,
                                     (w0 * v[0].g as f32 + w1 * v[1].g as f32 + w2 * v[2].g as f32) as u8,
@@ -1498,7 +1507,7 @@ impl Rasterizer {
                             } else {
                                 (0, 0, 0, 0)
                             };
-                            let texel: (u8, u8, u8, u8) = if need_tex0 {
+                            let texel_local: (u8, u8, u8, u8) = if need_tex0 {
                                 match tex {
                                     Some(texture) if bilinear => texture.sample_bilinear(s, t),
                                     Some(texture) => texture.texel(s.floor() as i32, t.floor() as i32),
@@ -1525,20 +1534,20 @@ impl Rasterizer {
                             // the second eval is skipped for it.
                             let mut colour = if let Some(cc) = const_colour {
                                 cc
-                            } else if shape != CombShape::Other {
-                                eval_shape(shape, texel, shade)
+                            } else if shape != CombShape::OTHER {
+                                eval_shape(shape, texel_local, shade_local)
                             } else {
-                                eval_combiner(&plan0, comb0, texel, texel1, shade, prim, envelope, (0, 0, 0, 0))
+                                eval_combiner(&plan0, comb0, texel_local, texel1, shade_local, prim, envelope, (0, 0, 0, 0))
                             };
                             if const_colour.is_none() {
                                 if let Some(c1) = comb1 {
-                                    if shape == CombShape::Other {
+                                    if shape == CombShape::OTHER {
                                         colour = eval_combiner(
                                             crate::n64::require(plan1.as_ref()),
                                             c1,
-                                            texel,
+                                            texel_local,
                                             texel1,
-                                            shade,
+                                            shade_local,
                                             prim,
                                             envelope,
                                             colour,

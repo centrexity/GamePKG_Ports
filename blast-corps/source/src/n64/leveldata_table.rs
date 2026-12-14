@@ -83,7 +83,7 @@ static LEVEL_DATA_4: [LevelDataEntry; 10] = [
     LevelDataEntry { id: 46, level_type: 0x02, world: 9, u2: 0, u4: 0, u6: 10000, u8: 8000, u_a: 5180, u_c: 2060, u_e: 5260, u10: 2700, unk12: [1, 3, 2, 0], objective_count: 4, u1c: 0, u1e: 320, u24: -32768, unk2c: 32, cam: [1000, 500, 1000], medal_times: [880, 1000, 1100, 1200] }, // Neptune
     LevelDataEntry { id: 47, level_type: 0x01, world: 14, u2: 0, u4: 0, u6: 10000, u8: 8000, u_a: 5180, u_c: 2060, u_e: 5260, u10: 2700, unk12: [1, 3, 2, 0], objective_count: 4, u1c: 0, u1e: 320, u24: -32768, unk2c: 24888, cam: [1000, 500, 1000], medal_times: [210, 900, 1050, 2400] }, // CMO Intro
     LevelDataEntry { id: 48, level_type: 0x20, world: 2, u2: 0, u4: 0, u6: 0, u8: 0, u_a: 0, u_c: 0, u_e: 0, u10: 0, unk12: [0, 0, 0, 0], objective_count: 25, u1c: 0, u1e: 320, u24: -32768, unk2c: 4, cam: [1000, 500, 1000], medal_times: [300, 600, 1000, 1200] }, // Silver Junction
-    LevelDataEntry { id: 49, level_type: 0x01, world: 14, u2: 0, u4: 0, u6: 0, u8: 0, u_a: 0, u_c: 0, u_e: 0, u10: 0, unk12: [0, 0, 0, 0], objective_count: 4, u1c: 0, u1e: 320, u24: -32768, unk2c: 24888, cam: [1000, 500, 1000], medal_times: [210, 750, 1000, 1200] }, // End Sequence
+    LevelDataEntry { id: 49, level_type: 0x01, world: 14, u2: 0, u4: 0, u6: 0, u8: 0, u_a: 0, u_c: 0, u_e: 0, u10: 0, unk12: [0, 0, 0, 0], objective_count: 4, u1c: 0, u1e: 320, u24: -32768, unk2c: 24888, cam: [1000, 500, 1000], medal_times: [210, 750, 1000, 1200] }, // END Sequence
 ];
 
 static LEVEL_DATA_5: [LevelDataEntry; 10] = [

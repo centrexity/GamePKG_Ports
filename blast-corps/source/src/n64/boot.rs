@@ -1,4 +1,4 @@
-// Boot sequence: init loader -> MainJump -> Thread1 -> Thread3.
+// Boot sequence: init loader -> MAIN_JUMP -> THREAD1 -> Thread3.
 //
 // A Rust reimplementation of the boot LOGIC (timing / state
 // machine only). There is NO MIPS execution anywhere in the port.
@@ -11,12 +11,12 @@
 //   NON_MATCHING): `osInitialize`, PI-DMA the RZIP blob, inflate
 //   `hd_code` (two `func_init_80220360` calls: code member, then
 //   data member), zero hd_code BSS, write the mailbox, print
-//   "got here 2", call `MainJump()`.
+//   "got here 2", call `MAIN_JUMP()`.
 // - `game/src/vram.h`: front end 0x801E7000, hd_code 0x802447C0,
 //   heap start 0x8004B400.
-// - `game/src/hd_code/hd.c`: `MainJump()` (read 16 words from
-//   0xFFB000, `func_hd_code_80270AE0`, create Thread1 priority 10),
-//   `Thread1` (clear RSP freeze, PI manager, create/start
+// - `game/src/hd_code/hd.c`: `MAIN_JUMP()` (read 16 words from
+//   0xFFB000, `func_hd_code_80270AE0`, create THREAD1 priority 10),
+//   `THREAD1` (clear RSP freeze, PI manager, create/start
 //   Thread3, idle), `Thread3` (`func_hd_code_80255AD0` setup,
 //   then the state-machine loop), `func_hd_code_80255AD0`
 //   (sets `g_currentGameState = 0x20`, creates the scheduler and
@@ -66,33 +66,33 @@ pub const FRONT_END_ZERO_FILL: u32 = 0x37D00;
 // it reaches; a `--boot` run prints them.
 pub enum BootStage {
     // entry.s: stack set, jump to func_init_80220730.
-    Entry,
+    ENTRY,
     // entry.s: init BSS (0x23A0 bytes) zeroed.
-    ZeroInitBss,
+    ZERO_INIT_BSS,
     // PI-DMA of the compressed region to BOOT_ADDRESS_ULTRA.
-    DmaCompressed,
+    DMA_COMPRESSED,
     // Two RZIP inflates: hd_code code + data into VRAM_HD_CODE.
-    InflateHdCode,
+    INFLATE_HD_CODE,
     // hd_code BSS zeroed up to hd_code_BSS_END (modelled: the exact
     // BSS end is not recoverable from the decomp checkout).
-    ZeroHdCodeBss,
-    // Mailbox written: [BSS_END-8] = front-end ROM start,
+    ZERO_HD_CODE_BSS,
+    // MAILBOX written: [BSS_END-8] = front-end ROM start,
     // [BSS_END-4] = layout end. Prints "got here 2".
-    Mailbox,
-    // MainJump: 16 header words read, debug args parsed (none on
-    // retail), Thread1 created (priority 10) and started.
-    MainJump,
-    // Thread1: RSP freeze cleared, PI manager created, Thread3
-    // created and started, Thread1 idles.
-    Thread1,
+    MAILBOX,
+    // MAIN_JUMP: 16 header words read, debug args parsed (none on
+    // retail), THREAD1 created (priority 10) and started.
+    MAIN_JUMP,
+    // THREAD1: RSP freeze cleared, PI manager created, Thread3
+    // created and started, THREAD1 idles.
+    THREAD1,
     // Thread3 setup (func_hd_code_80255AD0): scheduler, queues,
     // controller init, VI special features, g_currentGameState
     // and g_nextGameState picked.
-    Thread3Setup,
+    THREAD3_SETUP,
     // Front-end DMA + inflate into VRAM_FRONT_END, zero-filled.
-    FrontEndDma,
+    FRONT_END_DMA,
     // func_hd_front_end_801F57B0() reached; prints "got front end".
-    FrontEndEntry,
+    FRONT_END_ENTRY,
 }
 
 // Manual trait impls: the GamePKG source scanner rejects
@@ -100,17 +100,17 @@ pub enum BootStage {
 impl Clone for BootStage {
     fn clone(&self) -> Self {
         match self {
-            Self::Entry => Self::Entry,
-            Self::ZeroInitBss => Self::ZeroInitBss,
-            Self::DmaCompressed => Self::DmaCompressed,
-            Self::InflateHdCode => Self::InflateHdCode,
-            Self::ZeroHdCodeBss => Self::ZeroHdCodeBss,
-            Self::Mailbox => Self::Mailbox,
-            Self::MainJump => Self::MainJump,
-            Self::Thread1 => Self::Thread1,
-            Self::Thread3Setup => Self::Thread3Setup,
-            Self::FrontEndDma => Self::FrontEndDma,
-            Self::FrontEndEntry => Self::FrontEndEntry,
+            Self::ENTRY => Self::ENTRY,
+            Self::ZERO_INIT_BSS => Self::ZERO_INIT_BSS,
+            Self::DMA_COMPRESSED => Self::DMA_COMPRESSED,
+            Self::INFLATE_HD_CODE => Self::INFLATE_HD_CODE,
+            Self::ZERO_HD_CODE_BSS => Self::ZERO_HD_CODE_BSS,
+            Self::MAILBOX => Self::MAILBOX,
+            Self::MAIN_JUMP => Self::MAIN_JUMP,
+            Self::THREAD1 => Self::THREAD1,
+            Self::THREAD3_SETUP => Self::THREAD3_SETUP,
+            Self::FRONT_END_DMA => Self::FRONT_END_DMA,
+            Self::FRONT_END_ENTRY => Self::FRONT_END_ENTRY,
         }
     }
 }
@@ -118,17 +118,17 @@ impl Copy for BootStage {}
 impl PartialEq for BootStage {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::Entry, Self::Entry) => true,
-            (Self::ZeroInitBss, Self::ZeroInitBss) => true,
-            (Self::DmaCompressed, Self::DmaCompressed) => true,
-            (Self::InflateHdCode, Self::InflateHdCode) => true,
-            (Self::ZeroHdCodeBss, Self::ZeroHdCodeBss) => true,
-            (Self::Mailbox, Self::Mailbox) => true,
-            (Self::MainJump, Self::MainJump) => true,
-            (Self::Thread1, Self::Thread1) => true,
-            (Self::Thread3Setup, Self::Thread3Setup) => true,
-            (Self::FrontEndDma, Self::FrontEndDma) => true,
-            (Self::FrontEndEntry, Self::FrontEndEntry) => true,
+            (Self::ENTRY, Self::ENTRY) => true,
+            (Self::ZERO_INIT_BSS, Self::ZERO_INIT_BSS) => true,
+            (Self::DMA_COMPRESSED, Self::DMA_COMPRESSED) => true,
+            (Self::INFLATE_HD_CODE, Self::INFLATE_HD_CODE) => true,
+            (Self::ZERO_HD_CODE_BSS, Self::ZERO_HD_CODE_BSS) => true,
+            (Self::MAILBOX, Self::MAILBOX) => true,
+            (Self::MAIN_JUMP, Self::MAIN_JUMP) => true,
+            (Self::THREAD1, Self::THREAD1) => true,
+            (Self::THREAD3_SETUP, Self::THREAD3_SETUP) => true,
+            (Self::FRONT_END_DMA, Self::FRONT_END_DMA) => true,
+            (Self::FRONT_END_ENTRY, Self::FRONT_END_ENTRY) => true,
             _ => false,
         }
     }
@@ -209,28 +209,28 @@ impl BootResult {
 impl BootStage {
     // Short name for the `--boot` stage log.
     pub fn name(self) -> &'static str {
-        if self == BootStage::Entry {
-            "Entry"
-        } else if self == BootStage::ZeroInitBss {
-            "ZeroInitBss"
-        } else if self == BootStage::DmaCompressed {
-            "DmaCompressed"
-        } else if self == BootStage::InflateHdCode {
-            "InflateHdCode"
-        } else if self == BootStage::ZeroHdCodeBss {
-            "ZeroHdCodeBss"
-        } else if self == BootStage::Mailbox {
-            "Mailbox"
-        } else if self == BootStage::MainJump {
-            "MainJump"
-        } else if self == BootStage::Thread1 {
-            "Thread1"
-        } else if self == BootStage::Thread3Setup {
-            "Thread3Setup"
-        } else if self == BootStage::FrontEndDma {
-            "FrontEndDma"
+        if self == BootStage::ENTRY {
+            "ENTRY"
+        } else if self == BootStage::ZERO_INIT_BSS {
+            "ZERO_INIT_BSS"
+        } else if self == BootStage::DMA_COMPRESSED {
+            "DMA_COMPRESSED"
+        } else if self == BootStage::INFLATE_HD_CODE {
+            "INFLATE_HD_CODE"
+        } else if self == BootStage::ZERO_HD_CODE_BSS {
+            "ZERO_HD_CODE_BSS"
+        } else if self == BootStage::MAILBOX {
+            "MAILBOX"
+        } else if self == BootStage::MAIN_JUMP {
+            "MAIN_JUMP"
+        } else if self == BootStage::THREAD1 {
+            "THREAD1"
+        } else if self == BootStage::THREAD3_SETUP {
+            "THREAD3_SETUP"
+        } else if self == BootStage::FRONT_END_DMA {
+            "FRONT_END_DMA"
         } else {
-            "FrontEndEntry"
+            "FRONT_END_ENTRY"
         }
     }
 }
@@ -244,50 +244,50 @@ fn push_stage(stages: &mut [BootStage; 11], count: &mut usize, stage: BootStage)
 // the OS steps (thread creation, scheduler, VI) are modelled as
 // state transitions, since the host owns timing and threads.
 pub fn boot_from_rom(rom: &[u8]) -> Result<BootResult, &'static str> {
-    let mut stages: [BootStage; 11] = [BootStage::Entry; 11];
+    let mut stages: [BootStage; 11] = [BootStage::ENTRY; 11];
     let mut stage_count = 0usize;
-    push_stage(&mut stages, &mut stage_count, BootStage::Entry);
+    push_stage(&mut stages, &mut stage_count, BootStage::ENTRY);
     if rom.len() != ROM_SIZE {
-        return Err("ROM is not 8 MiB");
+        return Err("ROM is_local not 8 MiB");
     }
     let header = RomHeader::parse(rom)?;
     if !header.is_blast_corps_us_v11() {
-        return Err("ROM is not Blast Corps (USA) (Rev 1)");
+        return Err("ROM is_local not Blast Corps (USA) (Rev 1)");
     }
     let rom_sha1 = sha1(rom);
     if hex_digest(&rom_sha1) != EXPECTED_ROM_SHA1_HEX {
         return Err("ROM SHA-1 mismatch");
     }
     // entry.s zeroes the init BSS, then jumps to 80220730.
-    push_stage(&mut stages, &mut stage_count, BootStage::ZeroInitBss);
+    push_stage(&mut stages, &mut stage_count, BootStage::ZERO_INIT_BSS);
     // The DMA region must lie inside the ROM image.
     if HD_FRONT_END_ROM_START as usize + 1 > rom.len() {
         return Err("DMA region outside ROM");
     }
     let _dma_length = INIT_DMA_LENGTH;
-    push_stage(&mut stages, &mut stage_count, BootStage::DmaCompressed);
+    push_stage(&mut stages, &mut stage_count, BootStage::DMA_COMPRESSED);
     let hd_code = inflate_overlay(rom, &HD_CODE)?;
-    push_stage(&mut stages, &mut stage_count, BootStage::InflateHdCode);
-    push_stage(&mut stages, &mut stage_count, BootStage::ZeroHdCodeBss);
-    // Mailbox at the end of hd_code BSS (address not recoverable
+    push_stage(&mut stages, &mut stage_count, BootStage::INFLATE_HD_CODE);
+    push_stage(&mut stages, &mut stage_count, BootStage::ZERO_HD_CODE_BSS);
+    // MAILBOX at the end of hd_code BSS (address not recoverable
     // from the checkout; the VALUES are what the front-end DMA
     // reads, and they are exact).
     let mailbox_front_end_rom_start = HD_FRONT_END_ROM_START;
     let mailbox_layout_end = LAYOUT_END;
-    push_stage(&mut stages, &mut stage_count, BootStage::Mailbox);
-    // MainJump: the 16 words at 0xFFB000 parse as no debug args on
-    // retail, so every debug flag stays zero and Thread1 starts.
-    push_stage(&mut stages, &mut stage_count, BootStage::MainJump);
-    push_stage(&mut stages, &mut stage_count, BootStage::Thread1);
+    push_stage(&mut stages, &mut stage_count, BootStage::MAILBOX);
+    // MAIN_JUMP: the 16 words at 0xFFB000 parse as no debug args on
+    // retail, so every debug flag stays zero and THREAD1 starts.
+    push_stage(&mut stages, &mut stage_count, BootStage::MAIN_JUMP);
+    push_stage(&mut stages, &mut stage_count, BootStage::THREAD1);
     // Thread3 setup: current = Rare intro (0x20); with a
     // controller attached the next state is Nintendo intro (0x10).
-    push_stage(&mut stages, &mut stage_count, BootStage::Thread3Setup);
+    push_stage(&mut stages, &mut stage_count, BootStage::THREAD3_SETUP);
     // Front-end overlay: DMA length from the mailbox, then inflate
     // both members (code + data) into VRAM_FRONT_END.
     let _fe_dma_length = FRONT_END_DMA_LENGTH;
     let front_end = inflate_overlay(rom, &HD_FRONT_END)?;
-    push_stage(&mut stages, &mut stage_count, BootStage::FrontEndDma);
-    push_stage(&mut stages, &mut stage_count, BootStage::FrontEndEntry);
+    push_stage(&mut stages, &mut stage_count, BootStage::FRONT_END_DMA);
+    push_stage(&mut stages, &mut stage_count, BootStage::FRONT_END_ENTRY);
     let hd_code_code_sha1 = sha1(&hd_code[..HD_CODE.code_decompressed_size]);
     let hd_code_data_sha1 = sha1(&hd_code[HD_CODE.code_decompressed_size..]);
     let front_end_code_sha1 = sha1(&front_end[..HD_FRONT_END.code_decompressed_size]);

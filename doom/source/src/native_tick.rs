@@ -685,7 +685,7 @@ pub fn nt_text_from_utf8_owned(bytes_value: Vec<u8>) -> std::result::Result<Stri
 }
 
 
-pub fn nt_nt_abort() -> ! {
+pub fn nt_abort() -> ! {
     // Game source has no macro-based abort, so an impossible division takes
     // the audited panic path. The divisor is runtime data, never folded.
     let mut reply = [0u8; 8];

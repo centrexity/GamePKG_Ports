@@ -329,13 +329,13 @@ pub fn fill_black_alpha(fb: &mut FrameBuffer, alpha: u8) {
 // One palette row's RGBA quad (`yoshi.c` `D_hd_code_802F47B0`:
 // bytes 0..4 are the first colour, 4..8 the second).
 // `quad` 0 selects bytes 0..4, 1 selects bytes 4..8.
-pub fn palette_rgba(row: usize, quad: usize) -> u32 {
-    let row = &YOSHI_PALETTE[row % YOSHI_PALETTE.len()];
+pub fn palette_rgba(row_local: usize, quad: usize) -> u32 {
+    let row_local = &YOSHI_PALETTE[row_local % YOSHI_PALETTE.len()];
     let base = if quad == 0 { 0 } else { 4 };
-    ((row[base] as u32) << 24)
-        | ((row[base + 1] as u32) << 16)
-        | ((row[base + 2] as u32) << 8)
-        | (row[base + 3] as u32)
+    ((row_local[base] as u32) << 24)
+        | ((row_local[base + 1] as u32) << 16)
+        | ((row_local[base + 2] as u32) << 8)
+        | (row_local[base + 3] as u32)
 }
 
 // 5x7 bitmap font (MODELLED — the decomp's glyph pipeline from
@@ -429,17 +429,17 @@ pub fn draw_glyph_5x7(
         FONT_5X7[0]
     };
     let s = if scale < 1 { 1 } else { scale };
-    let mut row = 0i32;
-    while row < 7 {
-        let bits = glyph[row as usize];
+    let mut row_local = 0i32;
+    while row_local < 7 {
+        let bits = glyph[row_local as usize];
         let mut col = 0i32;
         while col < 5 {
             if bits & (0x10 >> col) != 0 {
-                fill_rect(fb, x + col * s, y + row * s, s, s, rgba);
+                fill_rect(fb, x + col * s, y + row_local * s, s, s, rgba);
             }
             col += 1;
         }
-        row += 1;
+        row_local += 1;
     }
     6 * s
 }
@@ -469,16 +469,16 @@ pub fn blit_rgba16(
     if alpha == 0 {
         return;
     }
-    let mut row = 0usize;
-    while row < h {
+    let mut row_local = 0usize;
+    while row_local < h {
         let mut col = 0usize;
         while col < w {
-            let idx = row * w + col;
+            let idx = row_local * w + col;
             if idx < pixels.len() {
                 let px = pixels[idx];
                 if px & 1 != 0 {
                     let x = dx + col as i32;
-                    let y = dy + row as i32;
+                    let y = dy + row_local as i32;
                     if x >= 0 && y >= 0 && (x as usize) < FB_WIDTH && (y as usize) < FB_HEIGHT {
                         let src = rgba16_to_rgba8(px);
                         let dst = fb.get(x as usize, y as usize);
@@ -488,7 +488,7 @@ pub fn blit_rgba16(
             }
             col += 1;
         }
-        row += 1;
+        row_local += 1;
     }
 }
 
@@ -504,17 +504,17 @@ pub fn blit_ia8(
     dy: i32,
     prim: (u8, u8, u8, u8),
 ) {
-    let mut row = 0usize;
-    while row < h {
+    let mut row_local = 0usize;
+    while row_local < h {
         let mut col = 0usize;
         while col < w {
-            let idx = row * w + col;
+            let idx = row_local * w + col;
             if idx < bytes.len() {
                 let src = ia8_modulate(bytes[idx], prim.0, prim.1, prim.2, prim.3);
                 let a = (src & 0xFF) as u8;
                 if a != 0 {
                     let x = dx + col as i32;
-                    let y = dy + row as i32;
+                    let y = dy + row_local as i32;
                     if x >= 0 && y >= 0 && (x as usize) < FB_WIDTH && (y as usize) < FB_HEIGHT {
                         let dst = fb.get(x as usize, y as usize);
                         fb.set(x as usize, y as usize, blend_pixel(dst, src, a));
@@ -523,7 +523,7 @@ pub fn blit_ia8(
             }
             col += 1;
         }
-        row += 1;
+        row_local += 1;
     }
 }
 
@@ -609,8 +609,8 @@ pub fn draw_yoshi_window(fb: &mut FrameBuffer, frontend: &FrontEnd) {
         if let Some(text) = item.text {
             if !text.is_empty() {
                 let selected = selected_idx == i;
-                let row = if selected { item.colour1 } else { item.colour0 };
-                let colour = palette_rgba(row as usize, 0);
+                let row_local = if selected { item.colour1 } else { item.colour0 };
+                let colour = palette_rgba(row_local as usize, 0);
                 let (tx, ty) = (item.x as i32, item.y as i32);
                 if selected {
                     fill_rect(fb, tx - 2, ty - 2, 6 * text.len() as i32 + 4, 11, border);
@@ -742,7 +742,7 @@ pub fn draw_vehicle_select(fb: &mut FrameBuffer, frontend: &FrontEnd) {
         }
         i += 1;
     }
-    // End arrows: "<" at the left end, ">" at the right end.
+    // END arrows: "<" at the left end, ">" at the right end.
     if vs.count > 0 {
         draw_text_5x7(fb, "<", 8, 120, 2, 0xFFFF_FFFF);
         draw_text_5x7(fb, ">", 304, 120, 2, 0xFFFF_FFFF);

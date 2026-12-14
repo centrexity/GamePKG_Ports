@@ -257,7 +257,7 @@ impl PartialEq for PlayerInfo {
 impl Eq for PlayerInfo {}
 
 impl PlayerInfo {
-    // Fresh player from the default template (`8020BEE0`).
+    // FRESH player from the default template (`8020BEE0`).
     pub fn new_default() -> PlayerInfo {
         PlayerInfo { data: PAK_DEFAULT_PLAYER_INFO }
     }
@@ -723,20 +723,6 @@ impl<B: SaveBackend + Clone> Clone for PakState<B> {
         }
     }
 }
-impl<B: SaveBackend + core::fmt::Debug> core::fmt::Debug for PakState<B> {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("PakState")
-            .field("backend", &self.backend)
-            .field("players", &self.players)
-            .field("notes", &self.notes)
-            .field("eeprom_mode", &self.eeprom_mode)
-            .field("pak_screen", &self.pak_screen)
-            .field("busy", &self.busy)
-            .field("min_player", &self.min_player)
-            .field("mirror", &self.mirror)
-            .finish()
-    }
-}
 
 impl<B: SaveBackend> PakState<B> {
     pub fn new(backend: B) -> PakState<B> {
@@ -921,7 +907,7 @@ impl<B: SaveBackend> PakState<B> {
         // (selection - 37); the port's backend lists files by
         // player slot, so this maps a selection to a player slot
         // only when the selection is a player note (37..41).
-        // Other files are not deletable through this path.
+        // OTHER files are not deletable through this path.
         0
     }
 
@@ -1186,10 +1172,10 @@ impl<B: SaveBackend> PakState<B> {
         let entries = self.backend.file_list();
         if entries.is_empty() {
             let mut line = [b' '; 40];
-            let empty = b"PAK EMPTY!";
+            let empty_local = b"PAK EMPTY!";
             let mut i = 0usize;
-            while i < empty.len() {
-                line[i] = empty[i];
+            while i < empty_local.len() {
+                line[i] = empty_local[i];
                 i += 1;
             }
             (vec![line], false)
