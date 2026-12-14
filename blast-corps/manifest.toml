@@ -6,7 +6,7 @@ genres = ["Action", "Driving"]
 engine_version = ">=0.1.38, <0.2.0"
 format_version = 1
 id = "com.sirdorksalot.blastcorps"
-version = "0.1.0"
+version = "0.1.1"
 entry_world = "game"
 update_url = "https://github.com/centrexity/GamePKG_Ports/releases/latest/download/blastcorps.gamepkg"
 lockfile_sha256 = "068354babba3e1b78c8ad185a808c2872a2378e2585f87ccf00861bb6c791932"

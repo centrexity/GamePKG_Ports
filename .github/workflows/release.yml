@@ -50,8 +50,7 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --title "Ports $tag" \
             --notes "Signed port packages for $tag. Import ports.gamepkglist. Packages contain no ROMs, WADs, Halo maps, disc images, or OpenCE source." \
-            "$RUNNER_TEMP/ports-release/pokemon-yellow.gamepkg" \
-            "$RUNNER_TEMP/ports-release/sms-port.gamepkg" \
+            "$RUNNER_TEMP"/ports-release/*.gamepkg \
             "$RUNNER_TEMP/ports-release/ports.gamepkglist" \
             "$RUNNER_TEMP/ports-release/creator-identity.json" \
             "$RUNNER_TEMP/ports-release/ports.sha256"

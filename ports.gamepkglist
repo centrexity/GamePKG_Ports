@@ -1,12 +1,36 @@
 format_version = 1
 
 [[games]]
+id = "com.gamepkg.2048"
+description = "Slide numbered tiles together to merge matching values. Plan each move, build larger tiles and keep space on the board."
+title = "GamePKG - 2048"
+version = "0.1.6"
+requires_rom = false
+download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.7/2048.gamepkg"
+
+[[games]]
+id = "com.gamepkg.arkanoo"
+description = "Break colorful brick layouts with a paddle and bouncing ball. Collect power-ups, manage extra balls and work through nine campaign layouts."
+title = "GamePKG - Arkanoo"
+version = "0.1.77"
+requires_rom = false
+download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.7/arkanoo.gamepkg"
+
+[[games]]
+id = "com.gamepkg.doom"
+description = "Play the classic first-person shooter using your own compatible DOOM or DOOM II WAD. Select your game data once and return to the same files for later sessions."
+title = "PC - DOOM — requires your PC IWAD"
+version = "0.2.1"
+requires_rom = true
+download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.7/doom.gamepkg"
+
+[[games]]
 id = "com.gamepkg.pokemon-yellow"
 description = "Dependency-free Rust port of gen1recomp's Yellow engine on GamePKG native services. Select your own clean Pokemon Yellow (UE) ROM; no ROM or extracted assets are included."
 title = "GB - Pokemon Yellow — requires your clean UE ROM"
 version = "0.1.19"
 requires_rom = true
-download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.6/pokemon-yellow.gamepkg"
+download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.7/pokemon-yellow.gamepkg"
 
 [[games]]
 id = "com.gamepkg.sms-port"
@@ -14,4 +38,20 @@ description = "Native Rust Super Mario Sunshine direct-port foundation. Select y
 title = "GC - Super Mario Sunshine — requires your GMSE01 disc"
 version = "0.2.431"
 requires_rom = true
-download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.6/sms-port.gamepkg"
+download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.7/sms-port.gamepkg"
+
+[[games]]
+id = "com.sirdorksalot.blastcorps"
+description = "100% accurate, 100% Rust native port of Blast Corps (USA) (Rev 1) to GamePKG. Demolish buildings, clear routes and rescue survivors across 60 levels with 20 vehicles. Your ROM stays on your drive; no original game data is included in this package."
+title = "N64 - Blast Corps"
+version = "0.1.1"
+requires_rom = true
+download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.7/blastcorps.gamepkg"
+
+[[games]]
+id = "com.sirdorksalot.tm2"
+description = "100% Rust native port of Twisted Metal 2 (PlayStation, 1996) to GamePKG. Vehicular combat across 8 arenas with 15 cars. Your disc stays on your drive; no original game data is included in this package."
+title = "PS1 - Twisted Metal 2"
+version = "0.1.1"
+requires_rom = true
+download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.7/tm2.gamepkg"
