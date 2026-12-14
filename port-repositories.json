@@ -1,0 +1,105 @@
+{
+  "format_version": 1,
+  "catalog_repository": "https://github.com/centrexity/GamePKG_Ports",
+  "ports": [
+    {
+      "id": "com.gamepkg.2048",
+      "package_directory": "2048",
+      "platform": "PC",
+      "repository": "https://github.com/centrexity/GamePKG_Port_PC_2048",
+      "branch": "main",
+      "import_commit": "ca36982e9ca72dde53e614aff7cb7586a86a6003",
+      "source_revision": "3ee08c4446646c2242edde7bab3368a7eb444f6b"
+    },
+    {
+      "id": "com.gamepkg.arkanoo",
+      "package_directory": "arkanoo",
+      "platform": "PC",
+      "repository": "https://github.com/centrexity/GamePKG_Port_PC_Arkanoo",
+      "branch": "main",
+      "import_commit": "f7e95ed4175167d6325b93fb91a2a69943828bd8",
+      "source_revision": "3ee08c4446646c2242edde7bab3368a7eb444f6b"
+    },
+    {
+      "id": "com.gamepkg.zelda3",
+      "package_directory": "zelda3",
+      "platform": "SNES",
+      "repository": "https://github.com/centrexity/GamePKG_Port_SNES_Zelda3",
+      "branch": "main",
+      "import_commit": "7dacbc4954402a8b9f31e983753bc0da065220a9",
+      "source_revision": "3ee08c4446646c2242edde7bab3368a7eb444f6b"
+    },
+    {
+      "id": "com.gamepkg.doom",
+      "package_directory": "doom",
+      "platform": "PC",
+      "repository": "https://github.com/centrexity/GamePKG_Port_PC_DOOM",
+      "branch": "main",
+      "import_commit": "f77c2ac8652fd71b41a589629121028bd5da7717",
+      "source_revision": "3ee08c4446646c2242edde7bab3368a7eb444f6b"
+    },
+    {
+      "id": "com.gamepkg.cube2",
+      "package_directory": "cube2",
+      "platform": "PC",
+      "repository": "https://github.com/centrexity/GamePKG_Port_PC_Cube2",
+      "branch": "main",
+      "import_commit": "19608c3f2097439150dff15300c20611ea2a078d",
+      "source_revision": "3ee08c4446646c2242edde7bab3368a7eb444f6b"
+    },
+    {
+      "id": "com.gamepkg.takedawn",
+      "package_directory": "takedawn",
+      "platform": "XBOX",
+      "repository": "https://github.com/centrexity/GamePKG_Port_XBOX_Burnout3Takedown",
+      "branch": "main",
+      "import_commit": "4208ac87f6030cd3e6c3b955bd1f4de4b1a0b900",
+      "source_revision": "3ee08c4446646c2242edde7bab3368a7eb444f6b"
+    },
+    {
+      "id": "com.gamepkg.halo",
+      "package_directory": "halo",
+      "platform": "XBOX",
+      "repository": "https://github.com/centrexity/GamePKG_Port_XBOX_HaloCombatEvolved",
+      "branch": "main",
+      "import_commit": "0f8ef4c35fdedd6d55bf38e3ca842ea089f9027a",
+      "source_revision": "3ee08c4446646c2242edde7bab3368a7eb444f6b"
+    },
+    {
+      "id": "com.gamepkg.pokemon-yellow",
+      "package_directory": "pokemon-yellow",
+      "platform": "GB",
+      "repository": "https://github.com/centrexity/GamePKG_Port_GB_PokemonYellow",
+      "branch": "main",
+      "import_commit": "866f2fe8470ee562b89757fb0fbb7e75606733e2",
+      "source_revision": "3ee08c4446646c2242edde7bab3368a7eb444f6b"
+    },
+    {
+      "id": "com.gamepkg.sms-port",
+      "package_directory": "super-mario-sunshine",
+      "platform": "GC",
+      "repository": "https://github.com/centrexity/GamePKG_Port_GC_SuperMarioSunshine",
+      "branch": "main",
+      "import_commit": "e68ccfedabb14db968e22b23587e959744bb5b3d",
+      "source_revision": "3ee08c4446646c2242edde7bab3368a7eb444f6b"
+    },
+    {
+      "id": "com.sirdorksalot.blastcorps",
+      "package_directory": "blast-corps",
+      "platform": "N64",
+      "repository": "https://github.com/centrexity/GamePKG_Port_N64_BlastCorps",
+      "branch": "main",
+      "import_commit": "6fa0e0ffc40c43cc145b3ee09d881bb6b1ed5ac4",
+      "source_revision": "3ee08c4446646c2242edde7bab3368a7eb444f6b"
+    },
+    {
+      "id": "com.sirdorksalot.tm2",
+      "package_directory": "twisted-metal-2",
+      "platform": "PS1",
+      "repository": "https://github.com/centrexity/GamePKG_Port_PS1_TwistedMetal2",
+      "branch": "main",
+      "import_commit": "e64dd4590a43a0b7c483fc18b72773bf97d9bc39",
+      "source_revision": "3ee08c4446646c2242edde7bab3368a7eb444f6b"
+    }
+  ]
+}

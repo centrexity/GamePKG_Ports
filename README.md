@@ -2,6 +2,31 @@
 
 Source recipes for games adapted to [GamePKG](https://github.com/centrexity/GamePKG), maintained by Centrexity.
 
+## Individual port repositories
+
+Each port now has a dedicated repository using `GamePKG_Port_<Platform>_<Game>`.
+New port development belongs in those repositories. This repository retains the
+shared catalog, tooling, historical commits, releases and compatibility source
+snapshots so existing app pins and package downloads keep their original inputs.
+The split preserves package IDs, publisher identity and existing update URLs.
+Release URLs will move only when replacement signed assets are published.
+
+| Port package | Dedicated repository |
+| --- | --- |
+| `2048` | [GamePKG_Port_PC_2048](https://github.com/centrexity/GamePKG_Port_PC_2048) |
+| `arkanoo` | [GamePKG_Port_PC_Arkanoo](https://github.com/centrexity/GamePKG_Port_PC_Arkanoo) |
+| `zelda3` | [GamePKG_Port_SNES_Zelda3](https://github.com/centrexity/GamePKG_Port_SNES_Zelda3) |
+| `doom` | [GamePKG_Port_PC_DOOM](https://github.com/centrexity/GamePKG_Port_PC_DOOM) |
+| `cube2` | [GamePKG_Port_PC_Cube2](https://github.com/centrexity/GamePKG_Port_PC_Cube2) |
+| `takedawn` | [GamePKG_Port_XBOX_Burnout3Takedown](https://github.com/centrexity/GamePKG_Port_XBOX_Burnout3Takedown) |
+| `halo` | [GamePKG_Port_XBOX_HaloCombatEvolved](https://github.com/centrexity/GamePKG_Port_XBOX_HaloCombatEvolved) |
+| `pokemon-yellow` | [GamePKG_Port_GB_PokemonYellow](https://github.com/centrexity/GamePKG_Port_GB_PokemonYellow) |
+| `super-mario-sunshine` | [GamePKG_Port_GC_SuperMarioSunshine](https://github.com/centrexity/GamePKG_Port_GC_SuperMarioSunshine) |
+| `blast-corps` | [GamePKG_Port_N64_BlastCorps](https://github.com/centrexity/GamePKG_Port_N64_BlastCorps) |
+| `twisted-metal-2` | [GamePKG_Port_PS1_TwistedMetal2](https://github.com/centrexity/GamePKG_Port_PS1_TwistedMetal2) |
+
+[port-repositories.json](port-repositories.json) records the package IDs, repository URLs and exact import commits.
+
 ## Import into GamePKG
 
 In the desktop Library source field paste:

@@ -5,6 +5,26 @@ This directory is the independent GamePKG_Ports Git repository. Start individual
 GamePKG application: the GamePKG checkout beside this repository.
 Ports repository: this checkout.
 
+## Dedicated port repositories
+
+The eleven ports have been split into `centrexity/GamePKG_Port_<Platform>_<Game>`
+repositories. 2048 and Arkanoo use the PC platform label. See
+[port-repositories.json](port-repositories.json) for the exact names and initial
+import commits. New game-specific work belongs in its dedicated repository,
+including that port's `host-integration/engines/<port>` migration inputs.
+
+This repository continues to own the shared catalog and maintainer tooling.
+Existing package/integration folders remain compatibility snapshots for app pins,
+history and old release reproduction. There is no automatic synchronization;
+updating a compatibility snapshot is separate, explicit integration work.
+Existing release downloads and signed update URLs remain unchanged until a
+separately authorized package release migration. The app's pinned `ports/`
+submodule and shared service SDK remain unchanged by this repository split.
+
+All new commits use `SirDorksAlot` and
+`3157739+SirDorksAlot@users.noreply.github.com` for author and committer identity.
+Preserve upstream attribution and existing published commit history.
+
 ## Ownership
 
 The top-level game folders contain package manifests, launcher/source recipes, thumbnails and notices. `host-integration/engines/<port>` contains tracked, asset-free integration source copied from the active app so each port task has its current patches, bridges and tests. `host-integration/snapshot.json` records provenance and file hashes. This is a migration starting point, not a second automatically synchronized build source. Existing app builds still consume their pinned `engines/<port>` copies. Coordinate any change that needs new shared interfaces with the app task before updating its pinned integration.
