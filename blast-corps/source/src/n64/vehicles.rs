@@ -241,7 +241,7 @@ pub const STICK_RANGE: i32 = 80;
 // frame is two port frames. Speeds are stored units per game frame.
 pub const SPEED_DIV: f32 = 64.0;
 // Radians per 12-bit angle unit, per port frame (halved for 60 Hz).
-pub const RAD_PER_UNIT_PER_PORT_FRAME: f32 = (2.0 * PI / 4096.0) / 2.0;
+pub const RAD_PER_UNIT_PER_PORT_FRAME: f32 = (2.0 * core::f32::consts::PI / 4096.0) / 2.0;
 // Slope push scale in port units: push = (nearer_diff_world / div) * -2.0.
 pub const SLOPE_PUSH: f32 = -2.0;
 // Wheel rise cap: WHEEL_RISE_MAX 0x240 stored = 9.0 world/port-frame.
@@ -379,7 +379,7 @@ impl Copy for VehicleParams {}
 
 pub enum BounceKind {
     // No bounce fn in the module frame (Sideswipe: wall flag only).
-    None,
+    NONE,
     // Restore, throttle off, speed clamped >= min then reversed+halved.
     REVERSE_HALVE,
     // Ballista: bounded ranges, reversed NOT halved.
@@ -397,7 +397,7 @@ pub enum BounceKind {
 impl Clone for BounceKind {
     fn clone(&self) -> Self {
         match self {
-            Self::None => Self::None,
+            Self::NONE => Self::NONE,
             Self::REVERSE_HALVE => Self::REVERSE_HALVE,
             Self::BOUNDED_NO_HALVE => Self::BOUNDED_NO_HALVE,
             Self::RAMDOZER => Self::RAMDOZER,
@@ -410,7 +410,7 @@ impl Copy for BounceKind {}
 impl PartialEq for BounceKind {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::None, Self::None) => true,
+            (Self::NONE, Self::NONE) => true,
             (Self::REVERSE_HALVE, Self::REVERSE_HALVE) => true,
             (Self::BOUNDED_NO_HALVE, Self::BOUNDED_NO_HALVE) => true,
             (Self::RAMDOZER, Self::RAMDOZER) => true,
@@ -494,7 +494,7 @@ static VEHICLE_PARAMS_0: [VehicleParams; 2] = [
         steer_div_air: 6.0,
         steer_fixed: 0,
         steer_fixed_air: 0,
-        bounce: BounceKind::None,
+        bounce: BounceKind::NONE,
         hit_frames: 0,
         hit_min: 0,
         roll_heavy: false,
@@ -667,7 +667,7 @@ static VEHICLE_PARAMS_3: [VehicleParams; 2] = [
         steer_div_air: 0.0,
         steer_fixed: 0,
         steer_fixed_air: 0,
-        bounce: BounceKind::None,
+        bounce: BounceKind::NONE,
         hit_frames: 0,
         hit_min: 0,
         roll_heavy: false,
@@ -1601,11 +1601,10 @@ pub fn past_bottom(speed_stored: i32, gears: &[GearRow; 5], stick_y: i32) -> boo
 // double: 1+1+2); mode 4 -> always 4; else (mode 3) -> 4 if any wheel
 // down else 0. `air` is [wheel0, wheel1, wheel2] airborne.
 pub fn drive_factor(mode: i32, air: [bool; 3]) -> i32 {
-    let down = |i: usize| if air[i] { 0 } else { 1 };
     match mode {
-        0 => 2 * down(0) + 2 * down(1),
-        1 => 4 * down(2),
-        2 => down(0) + down(1) + 2 * down(2),
+        0 => 2 * down_count(air, 0) + 2 * down_count(air, 1),
+        1 => 4 * down_count(air, 2),
+        2 => down_count(air, 0) + down_count(air, 1) + 2 * down_count(air, 2),
         4 => 4,
         _ => {
             if !air[0] || !air[1] || !air[2] {
@@ -1666,7 +1665,7 @@ pub fn throttle_step(
             speed = lo_half;
         }
     }
-    let step = drive_factor(drive_mode, air);
+    let step_amount = drive_factor(drive_mode, air);
     if brake_z {
         return brake_toward_zero(speed, brake / 2);
     }
@@ -1680,7 +1679,7 @@ pub fn throttle_step(
         } else if !past_top(speed, gears, stick_y) {
             let accel = gear_accel(speed, gears, grip, carrying);
             if accel != 0 {
-                speed += accel * step / 2;
+                speed += accel * step_amount / 2;
             } else {
                 // No gear row holds the speed: -6/game-frame -> -3/port.
                 speed -= 3;
@@ -1694,7 +1693,7 @@ pub fn throttle_step(
             let accel = gear_accel(speed, gears, grip, carrying);
             // NOTE: the reverse branch subtracts the gear accel even when
             // it is 0 (no -6 fallback on the reverse branch).
-            speed -= accel * step / 2;
+            speed -= accel * step_amount / 2;
         }
     }
     speed
@@ -1757,8 +1756,8 @@ pub fn turn_toward_units(from: i32, target: i32, max_step: i32) -> (i32, bool) {
     if diff == 0 {
         return (from, false);
     }
-    let step = diff.abs().min(max_step);
-    let new_local = (from + if diff > 0 { step } else { -step }).rem_euclid(0x1000);
+    let step_value = diff.abs().min(max_step);
+    let new_local = (from + if diff > 0 { step_value } else { -step_value }).rem_euclid(0x1000);
     (new_local, new_local != target)
 }
 
@@ -1768,7 +1767,7 @@ pub fn turn_toward_units(from: i32, target: i32, max_step: i32) -> (i32, bool) {
 // HEADING by |step|; if not turning and within TURN_SNAP, the MOVE
 // heading snaps to the target directly. Operates on 12-bit-unit
 // headings; the port converts radians <-> units at the boundary
-// (units = heading_rad * 4096 / 2*PI).
+// (units = heading_rad * 4096 / 2*core::f32::consts::PI).
 // Returns (new_turn_units, new_move_units, turning).
 //
 // READING NOTE (re-check verbatim 7FD8 on resume): the summary of the
@@ -1792,10 +1791,10 @@ pub fn turn_chase_units(
         return (turn_units, move_units, false);
     }
     // step = (u32)rate * grip / speed, signed division; then iabs.
-    let step = ((rate as u32).wrapping_mul(grip as u32) as i32 / speed_stored).abs();
-    let (new_turn, turn_turning) = turn_toward_units(turn_units, heading_units, step);
+    let step_value = ((rate as u32).wrapping_mul(grip as u32) as i32 / speed_stored).abs();
+    let (new_turn, turn_turning) = turn_toward_units(turn_units, heading_units, step_value);
     // MOVE chases TURN by the same step (see the reading note above).
-    let (mut new_move, move_turning) = turn_toward_units(move_units, new_turn, step);
+    let (mut new_move, move_turning) = turn_toward_units(move_units, new_turn, step_value);
     if !turn_turning && !move_turning {
         // Both arrived: within TURN_SNAP by construction — snap the move
         // heading to the target directly and clear the turning flag.
@@ -1931,7 +1930,7 @@ pub fn fall_drop(rise_port: f32, t: i32, gravity_port: f32) -> f32 {
     rise_port * tf + gravity_port * tf * tf
 }
 
-// Grip (func_802A9164): grip_part(m) = m if m < 100 else 2; grip =
+// Grip (func_802A9164): grip_part_index(m) = m if m < 100 else 2; grip =
 // (g0+g1+g2)/3 integer division. Top material = max of the three.
 // Materials: the raw terrain byte (DIRT 1, ROAD 2, GRASS 3, POND 5,
 // GRAVEL 0x67=103 -> part 2). DEADLY 0x64 / DEADLY_ALWAYS 0x66: the
@@ -1939,14 +1938,8 @@ pub fn fall_drop(rise_port: f32, t: i32, gravity_port: f32) -> f32 {
 // the 5 above), so the lose-level hook is dormant — the function still
 // returns the top material so the caller can check.
 pub fn grip_from_materials(materials: [u8; 3]) -> (i32, u8) {
-    let part = |m: u8| -> i32 {
-        if (m as i32) < 100 {
-            m as i32
-        } else {
-            2
-        }
-    };
-    let grip = (part(materials[0]) + part(materials[1]) + part(materials[2])) / 3;
+
+    let grip = (part_index(materials[0]) + part_index(materials[1]) + part_index(materials[2])) / 3;
     let top = materials[0].max(materials[1]).max(materials[2]);
     (grip, top)
 }
@@ -2075,7 +2068,7 @@ pub fn bounce_barge(speed_stored: i32) -> i32 {
 pub fn apply_hit_bounce(params: &VehicleParams, speed_stored: i32) -> (i32, u32) {
     let frames = (params.hit_frames * 2).max(0) as u32;
     let speed = match params.bounce {
-        BounceKind::None => speed_stored,
+        BounceKind::NONE => speed_stored,
         BounceKind::REVERSE_HALVE => bounce_reverse_halve(speed_stored, params.hit_min),
         BounceKind::BOUNDED_NO_HALVE => bounce_ballista(speed_stored),
         BounceKind::RAMDOZER => bounce_ramdozer(speed_stored),
@@ -2546,7 +2539,10 @@ impl VehicleState {
             let mut i = 0usize;
             while i < 3 {
                 let (ox, oz) = wheel_offset_world(&params, i, self.heading);
-                let ground = terrain_sample(terrain, self.pos[0] + ox, self.pos[2] + oz).map(|(h, _)| h);
+                let mut ground = None;
+                if let Some((sample_height, _)) = terrain_sample(terrain, self.pos[0] + ox, self.pos[2] + oz) {
+                    ground = Some(sample_height);
+                }
                 match ground {
                     Some(g) if self.pos[1] - g <= WHEEL_LAND_SLACK_PORT => {
                         self.wheel_h[i] = g;
@@ -2649,7 +2645,7 @@ impl VehicleState {
         } else if input.stick_x < 0 {
             self.heading -= turn_rad;
         }
-        self.heading = self.heading.rem_euclid(2.0 * PI);
+        self.heading = self.heading.rem_euclid(2.0 * core::f32::consts::PI);
 
         // 7. Throttle (785C) unless hit frames; coast when stick_y == 0.
         if !skip_throttle {
@@ -2689,14 +2685,13 @@ impl VehicleState {
         // heading directly).
         if !is_jb {
             let rate = rate_override(self.level_id, self.frames_since_start, params.turn_rate);
-            let to_units = |r: f32| -> i32 { (r * 4096.0 / (2.0 * PI)).round() as i32 };
-            let from_units = |u: i32| -> f32 { u as f32 * 2.0 * PI / 4096.0 };
+
             let (new_turn, new_move, turning) = turn_chase_units(
                 rate, speed_stored, grip,
-                to_units(self.heading_turn), to_units(self.heading), to_units(self.heading_move),
+                angle_to_units(self.heading_turn), angle_to_units(self.heading), angle_to_units(self.heading_move),
             );
-            self.heading_turn = from_units(new_turn);
-            self.heading_move = from_units(new_move);
+            self.heading_turn = units_to_angle(new_turn);
+            self.heading_move = units_to_angle(new_move);
             self.turning = turning;
         } else {
             self.heading_turn = self.heading;
@@ -2760,7 +2755,10 @@ impl VehicleState {
         while i < 3 {
             let (ox, oz) = wheel_offset_world(&params, i, self.heading);
             let sample = terrain_sample(terrain, self.pos[0] + ox, self.pos[2] + oz);
-            let ground = sample.map(|(h, _)| h);
+            let mut ground = None;
+            if let Some((sample_height, _)) = sample {
+                ground = Some(sample_height);
+            }
             if let Some((_, m)) = sample {
                 materials[i] = m;
             }
@@ -2819,4 +2817,26 @@ impl VehicleState {
     }
 }
 
+fn down_count(air: [bool; 3], index: usize) -> i32 {
+    if air[index] {
+        0
+    } else {
+        1
+    }
+}
 
+fn part_index(m: u8) -> i32 {
+    if (m as i32) < 100 {
+        m as i32
+    } else {
+        2
+    }
+}
+
+fn angle_to_units(r: f32) -> i32 {
+    (r * 4096.0 / (2.0 * core::f32::consts::PI)).round() as i32
+}
+
+fn units_to_angle(u: i32) -> f32 {
+    u as f32 * 2.0 * core::f32::consts::PI / 4096.0
+}

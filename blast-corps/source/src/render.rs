@@ -677,9 +677,9 @@ pub fn draw_intro(fb: &mut FrameBuffer, frontend: &FrontEnd, assets: Option<&Fro
     // model (blocked — see e5fa0.rs). The port draws a centred
     // label whose size follows the exact zoom value, at the
     // exact align angle / translate from `introRender`.
-    let zoom = intro.zoom();
+    let zoom_value = intro.zoom();
     let label = if intro.mode == 2 { "RARE" } else { "NINTENDO" };
-    let scale = if zoom > 800.0 { 4 } else if zoom > 500.0 { 3 } else { 2 };
+    let scale = if zoom_value > 800.0 { 4 } else if zoom_value > 500.0 { 3 } else { 2 };
     let (tx, ty) = (160 - 6 * scale * (label.len() as i32) / 2, 110);
     let _ = intro.align_angle();
     let _ = intro.translate_y();
@@ -722,7 +722,7 @@ pub fn draw_vehicle_select(fb: &mut FrameBuffer, frontend: &FrontEnd) {
     while i < vs.count {
         if vs.is_visible(i) {
             let vehicle = vs.available[i];
-            let name = if (vehicle as usize) < VEHICLE_NAMES.len() {
+            let shown_vehicle_name = if (vehicle as usize) < VEHICLE_NAMES.len() {
                 VEHICLE_NAMES[vehicle as usize]
             } else {
                 "UNKNOWN"
@@ -738,7 +738,7 @@ pub fn draw_vehicle_select(fb: &mut FrameBuffer, frontend: &FrontEnd) {
             fill_rect(fb, x - w / 2, y - h / 2, w, h, 0x2020_40FF);
             fill_rect(fb, x - w / 2, y - h / 2, w, 2, colour);
             fill_rect(fb, x - w / 2, y + h / 2 - 2, w, 2, colour);
-            draw_text_5x7(fb, name, x - 3 * name.len() as i32, y + h / 2 + 4, 1, colour);
+            draw_text_5x7(fb, shown_vehicle_name, x - 3 * shown_vehicle_name.len() as i32, y + h / 2 + 4, 1, colour);
         }
         i += 1;
     }
@@ -756,12 +756,12 @@ pub fn draw_vehicle_select(fb: &mut FrameBuffer, frontend: &FrontEnd) {
 pub fn draw_world_view(fb: &mut FrameBuffer, frontend: &FrontEnd) {
     let wv = &frontend.world_view;
     let level = wv.display_level as usize;
-    let name = if level < LEVEL_NAMES.len() {
+    let shown_level_name = if level < LEVEL_NAMES.len() {
         LEVEL_NAMES[level]
     } else {
         "UNKNOWN LEVEL"
     };
-    draw_text_5x7(fb, name, 40, 100, 3, 0xFFFF_FFFF);
+    draw_text_5x7(fb, shown_level_name, 40, 100, 3, 0xFFFF_FFFF);
     let banner = frontend.player_banner(frontend.player_number);
     draw_text_5x7(fb, &banner, 8, 8, 1, 0xFFFF_FFFF);
     // Zoom state (phase 0 zooming in, 1 ready, 2 zooming to level).
@@ -811,12 +811,12 @@ pub fn draw_stats_screen(fb: &mut FrameBuffer, frontend: &FrontEnd) {
     };
     draw_text_5x7(fb, text, 40, 60, 2, 0xFFFF_FFFF);
     let level = frontend.current_level as usize;
-    let name = if level < LEVEL_NAMES.len() {
+    let shown_level_name = if level < LEVEL_NAMES.len() {
         LEVEL_NAMES[level]
     } else {
         "UNKNOWN LEVEL"
     };
-    draw_text_5x7(fb, name, 40, 90, 2, 0xFFFF_FFFF);
+    draw_text_5x7(fb, shown_level_name, 40, 90, 2, 0xFFFF_FFFF);
 }
 
 // Front-end frame render: backdrop, then the state-specific

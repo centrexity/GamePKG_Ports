@@ -558,13 +558,19 @@ pub struct MemSave {
 // derive attributes, so these replace the derived impls.
 impl Clone for MemSave {
     fn clone(&self) -> Self {
+        let mut notes = [None, None, None, None];
+        let mut index = 0;
+        while index < 4 {
+            notes[index] = self.notes[index].clone();
+            index += 1;
+        }
         Self {
-            pak_present: self.pak_present.clone(),
-            eeprom_present: self.eeprom_present.clone(),
-            notes: self.notes.clone(),
-            eeprom_player_info: self.eeprom_player_info.clone(),
-            eeprom_blocks: self.eeprom_blocks.clone(),
-            free_bytes_value: self.free_bytes_value.clone(),
+            pak_present: self.pak_present,
+            eeprom_present: self.eeprom_present,
+            notes,
+            eeprom_player_info: self.eeprom_player_info,
+            eeprom_blocks: self.eeprom_blocks,
+            free_bytes_value: self.free_bytes_value,
         }
     }
 }
@@ -687,15 +693,29 @@ pub struct PakState {
 // derive attributes, so these replace the derived impls.
 impl Clone for PakState {
     fn clone(&self) -> Self {
+        // Clone the fixed arrays element-wise: array::clone goes through the
+        // trusted-iterator helper, whose panic path the object audit denies.
+        let mut players = [PlayerInfo::new_default(), PlayerInfo::new_default(), PlayerInfo::new_default(), PlayerInfo::new_default()];
+        let mut index = 0;
+        while index < 4 {
+            players[index] = self.players[index].clone();
+            index += 1;
+        }
+        let mut notes = [None, None, None, None];
+        index = 0;
+        while index < 4 {
+            notes[index] = self.notes[index].clone();
+            index += 1;
+        }
         Self {
             backend: self.backend.clone(),
-            players: self.players.clone(),
-            notes: self.notes.clone(),
-            eeprom_mode: self.eeprom_mode.clone(),
-            pak_screen: self.pak_screen.clone(),
-            busy: self.busy.clone(),
-            min_player: self.min_player.clone(),
-            mirror: self.mirror.clone(),
+            players,
+            notes,
+            eeprom_mode: self.eeprom_mode,
+            pak_screen: self.pak_screen,
+            busy: self.busy,
+            min_player: self.min_player,
+            mirror: self.mirror,
         }
     }
 }

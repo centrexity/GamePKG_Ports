@@ -15,7 +15,7 @@
 // Modelled (recorded in PLAN.md):
 // - The level type (`802E8F94[level].unk0`) and level
 //   coordinates (`LevelData`) are not in the C sources, so
-//   `level_type()` returns 2 for every level (a normal
+//   `modelled_level_type()` returns 2 for every level (a normal
 //   mission level) and the world-view focus flight uses a
 //   fixed 8-frame flight; the area function (`80264BA4`) is
 //   GLOBAL_ASM, so the area is reported as 6 (unknown) and
@@ -63,7 +63,7 @@ pub const STATS_SCREENS: [u16; 8] = [0x0F, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0
 // record-carrying level type; 0x20/0x80 are the other types
 // seen in the decomp. The real table is a data-segment
 // extraction (Phase 3).
-pub fn level_type(_level: u8) -> u8 {
+pub fn modelled_level_type(_level: u8) -> u8 {
     2
 }
 
@@ -488,7 +488,14 @@ impl FrontEnd {
     // one. The rank name comes from `RANK_NAMES[rankLevel]`.
     pub fn player_banner(&self, player: u8) -> String {
         let p = &self.pak.players[player as usize % 4];
-        let player_name = String::from_utf8_lossy(p.name_bytes()).into_owned();
+        let raw_name = p.name_bytes();
+        let mut player_name = String::new();
+        match core::str::from_utf8(raw_name) {
+            Ok(text) => player_name.push_str(text),
+            // Lossy prefix: keep the valid leading text, as from_utf8_lossy does
+            // for the first chunk, without its iterator machinery.
+            Err(error) => player_name.push_str(core::str::from_utf8(&raw_name[..error.valid_up_to()]).unwrap_or("")),
+        }
         if self.player_exists[player as usize % 4] {
             let rank = RANK_NAMES[p.rank_level() as usize % RANK_NAMES.len()];
             let mut finished = 0u32;
@@ -716,7 +723,7 @@ impl FrontEnd {
                 self.player_number = self.player_number_at_start;
                 self.world_view.setup(self.current_level);
                 let finished = self.level_finished(self.current_level);
-                let ty = level_type(self.current_level);
+                let ty = modelled_level_type(self.current_level);
                 self.world_view.set_level_info(finished, ty);
                 self.attract_demo_running = false;
             }
@@ -751,7 +758,7 @@ impl FrontEnd {
                 // (Phase 3). The port records the request and
                 // stays here; the menu flow is complete.
                 self.level_load_requested = true;
-                self.stats_mode = level_type(self.current_level) as u32;
+                self.stats_mode = modelled_level_type(self.current_level) as u32;
             }
             0x4 => {
                 // Level start (in-game; Phase 3). The music
@@ -762,7 +769,7 @@ impl FrontEnd {
             }
             0x80 => {
                 // Pre-level stats.
-                self.stats_mode = level_type(self.current_level) as u32;
+                self.stats_mode = modelled_level_type(self.current_level) as u32;
                 let screen = self.stats_screen_id();
                 self.yoshi.show(screen | YOSHI_DEMAND_SHOW);
                 // Default selection: unkE + unk10 - 3.
@@ -787,7 +794,7 @@ impl FrontEnd {
                     0,
                     self.player_number,
                 );
-                self.stats_mode = level_type(self.current_level) as u32;
+                self.stats_mode = modelled_level_type(self.current_level) as u32;
                 let screen = self.stats_screen_id();
                 self.yoshi.show(screen | YOSHI_DEMAND_SHOW);
                 if let Some(s) = YoshiState::screen_for(screen as u16) {
@@ -1249,14 +1256,14 @@ impl FrontEnd {
                 if self.world_view.level != self.current_level {
                     self.current_level = self.world_view.level;
                     let finished = self.level_finished(self.current_level);
-                    let ty = level_type(self.current_level);
+                    let ty = modelled_level_type(self.current_level);
                     self.world_view.set_level_info(finished, ty);
                 }
                 if let Some(n) = selected {
                     // `801ECB18` (CCAE0.c:1044): pak records /
                     // best-times messages on select.
                     if self.level_finished(self.current_level) {
-                        if level_type(self.current_level) == 1 {
+                        if modelled_level_type(self.current_level) == 1 {
                             let _ = self.pak_execute(
                                 PAK_CMD_READ_RECORDS,
                                 self.current_level,
@@ -1354,9 +1361,8 @@ fn append_u32(out: &mut String, value: u32) {
     if value >= 10 {
         append_u32(out, value / 10);
     }
-    let digits = "0123456789";
-    let index = (value % 10) as usize;
-    out.push_str(&digits[index..index + 1]);
+    const DIGITS: [&str; 10] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
+    out.push_str(DIGITS[(value % 10) as usize]);
 }
 
 fn append_i32(out: &mut String, value: i32) {
