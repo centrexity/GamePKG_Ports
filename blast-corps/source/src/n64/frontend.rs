@@ -228,11 +228,7 @@ pub fn music_track_for(state: u64, level: u8, level_is_area3: bool) -> u8 {
             // Falls through to the 0x4 case when the level
             // type is 1 (`LevelData.unk0`, the table
             // `level_type` field); otherwise it fades.
-            if crate::n64::leveldata::level_entry(level)
-                .map(|e| e.level_type)
-                .unwrap_or(0)
-                == 1
-            {
+            if level_type_of(level) == 1 {
                 crate::n64::audio::LEVEL_TUNE[level as usize]
             } else {
                 0
@@ -252,10 +248,7 @@ pub fn music_fade_out(state: u64, level: u8) -> bool {
     match state {
         0x80000000 | 0x4000000000000 | 0x800000000000 => true,
         0x2000 => {
-            crate::n64::leveldata::level_entry(level)
-                .map(|e| e.level_type)
-                .unwrap_or(0)
-                != 1
+            level_type_of(level) != 1
         }
         _ => false,
     }
@@ -298,7 +291,7 @@ pub struct FrontEnd {
     // World view state.
     pub world_view: WorldViewState,
     // Controller Pak state.
-    pub pak: PakState<MemSave>,
+    pub pak: PakState,
     // Current music track (`80364A70`).
     pub music_track: u8,
     // The selector forced a replay of the current track
@@ -495,7 +488,7 @@ impl FrontEnd {
     // one. The rank name comes from `RANK_NAMES[rankLevel]`.
     pub fn player_banner(&self, player: u8) -> String {
         let p = &self.pak.players[player as usize % 4];
-        let name = String::from_utf8_lossy(p.name_bytes()).into_owned();
+        let player_name = String::from_utf8_lossy(p.name_bytes()).into_owned();
         if self.player_exists[player as usize % 4] {
             let rank = RANK_NAMES[p.rank_level() as usize % RANK_NAMES.len()];
             let mut finished = 0u32;
@@ -511,14 +504,17 @@ impl FrontEnd {
             } else {
                 ""
             };
-            format!(
-                "..... {}{} ({})... {} LEVELS ${}",
-                guest,
-                name,
-                rank,
-                finished,
-                p.money()
-            )
+            let mut banner = String::new();
+            banner.push_str("..... ");
+            banner.push_str(guest);
+            banner.push_str(&player_name);
+            banner.push_str(" (");
+            banner.push_str(rank);
+            banner.push_str(")... ");
+            append_u32(&mut banner, finished);
+            banner.push_str(" LEVELS $");
+            append_i32(&mut banner, p.money());
+            banner
         } else {
             "... NEW GAME".to_string()
         }
@@ -1346,3 +1342,28 @@ impl FrontEnd {
     }
 }
 
+fn level_type_of(level: u8) -> u8 {
+    match crate::n64::leveldata::level_entry(level) {
+        Some(entry) => entry.level_type,
+        None => 0,
+    }
+}
+
+// No formatting macros in guest source: append decimal digits directly.
+fn append_u32(out: &mut String, value: u32) {
+    if value >= 10 {
+        append_u32(out, value / 10);
+    }
+    let digits = "0123456789";
+    let index = (value % 10) as usize;
+    out.push_str(&digits[index..index + 1]);
+}
+
+fn append_i32(out: &mut String, value: i32) {
+    if value < 0 {
+        out.push_str("-");
+        append_u32(out, value.unsigned_abs());
+    } else {
+        append_u32(out, value as u32);
+    }
+}

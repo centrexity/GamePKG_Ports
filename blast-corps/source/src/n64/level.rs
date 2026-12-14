@@ -585,8 +585,13 @@ impl LevelData {
         // Per-kind dollar values for this level's buildings
         // (Model.unk8): distinct kinds only, so the model
         // table is read once per kind, not once per building.
-        if let Ok(buildings) = level.buildings() {
-            let mut kinds: Vec<u16> = buildings.iter().map(|b| b.kind).collect();
+        if let Ok(level_buildings) = level.buildings() {
+            let mut kinds: Vec<u16> = Vec::new();
+            let mut building_index = 0;
+            while building_index < level_buildings.len() {
+                kinds.extend([level_buildings[building_index].kind]);
+                building_index += 1;
+            }
             kinds.sort_unstable();
             kinds.dedup();
             for kind in kinds {

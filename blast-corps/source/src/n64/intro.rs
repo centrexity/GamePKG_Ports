@@ -321,10 +321,7 @@ impl TitleState {
     // Should the title picture be drawn this frame? Phases
     // 0/1/4 (phase 4 breaks after the picture).
     pub fn draw_picture(&self) -> bool {
-        matches!(
-            self.phase,
-            TITLE_PHASE_PICTURE_IN | TITLE_PHASE_PICTURE_OUT | TITLE_PHASE_ENTER_NAME
-        )
+        match self.phase { TITLE_PHASE_PICTURE_IN | TITLE_PHASE_PICTURE_OUT | TITLE_PHASE_ENTER_NAME => true, _ => false }
     }
 
     // Should the title logo be drawn this frame? Phases 2/3

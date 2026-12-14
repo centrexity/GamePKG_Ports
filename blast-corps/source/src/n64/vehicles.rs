@@ -2532,7 +2532,7 @@ impl VehicleState {
         // Gear doubling (6F00) applies on D_80367C10 levels only to
         // the modules that call it (Skyfall/RAMDOZER/Backlash —
         // Sideswipe never does).
-        let double_gears = self.gear_doubled && matches!(self.vehicle_type, 3 | 4 | 5);
+        let double_gears = self.gear_doubled && match self.vehicle_type { 3 | 4 | 5 => true, _ => false };
         // Last frame's grip/airborne.
         let any_air = self.wheel_air[0] || self.wheel_air[1] || self.wheel_air[2];
         let grip = self.grip;

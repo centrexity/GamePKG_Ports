@@ -270,10 +270,10 @@ impl PlayerInfo {
         &self.data[0..end]
     }
 
-    pub fn set_name(&mut self, name: &[u8]) {
+    pub fn set_name(&mut self, new_name: &[u8]) {
         let mut i = 0usize;
         while i < 8 {
-            self.data[i] = if i < name.len() { name[i] } else { 0 };
+            self.data[i] = if i < new_name.len() { new_name[i] } else { 0 };
             i += 1;
         }
     }
@@ -485,15 +485,15 @@ impl PakFileEntry {
     // pages < 9. Returns the formatted line (without NUL).
     pub fn format_line(&self) -> [u8; 40] {
         let mut line = [b' '; 40];
-        let mut name = [b' '; 16];
+        let mut short_name = [b' '; 16];
         let mut i = 0usize;
         while i < 16 && self.game_name[i] != 0 {
-            name[i] = self.game_name[i];
+            short_name[i] = self.game_name[i];
             i += 1;
         }
         let mut pos = 0usize;
         while pos < 16 {
-            line[pos] = name[pos];
+            line[pos] = short_name[pos];
             pos += 1;
         }
         line[16] = if self.ext_name[0] != 0 { b'.' } else { b' ' };
@@ -541,30 +541,6 @@ impl PakFileEntry {
 // The save backend: what the libultra PFS/EEPROM layer becomes
 // on the host. All methods are synchronous; the port drives them
 // from `game_tick`, one pak command per call site.
-pub trait SaveBackend {
-    // Is a Controller Pak present? (`801F5FE4`: SI status bit 0.)
-    fn probe(&mut self) -> bool;
-    // Is an EEPROM present? (`osEepromProbe`, cmd 16.)
-    fn eeprom_probe(&mut self) -> bool;
-    // Read one player's whole note file (0xE00 bytes).
-    fn read_note(&mut self, player: u8) -> Result<PakNote, i32>;
-    // Write one player's whole note file (0xE00 bytes).
-    fn write_note(&mut self, player: u8, note: &PakNote) -> Result<(), i32>;
-    // Delete one player's note file.
-    fn delete_note(&mut self, player: u8) -> Result<(), i32>;
-    // List the files on the pak (for `801F6F18`).
-    fn file_list(&mut self) -> Vec<PakFileEntry>;
-    // Free blocks on the pak, in bytes (`osPfsFreeBlocks`).
-    fn free_bytes(&mut self) -> u32;
-    // Read the EEPROM playerInfo mirror (0x100 bytes at addr 0).
-    fn eeprom_read_player_info(&mut self) -> Result<[u8; PAK_PLAYER_INFO_SIZE], i32>;
-    // Write the EEPROM playerInfo mirror.
-    fn eeprom_write_player_info(&mut self, data: &[u8; PAK_PLAYER_INFO_SIZE]) -> Result<(), i32>;
-    // Read 8 EEPROM bytes at a block address (`osEepromRead`).
-    fn eeprom_read(&mut self, addr: u8) -> Result<[u8; 8], i32>;
-    // Write 8 EEPROM bytes at a block address (`osEepromWrite`).
-    fn eeprom_write(&mut self, addr: u8, data: &[u8; 8]) -> Result<(), i32>;
-}
 
 // In-memory save backend: the default for tests and the dev
 // launcher. Notes live in RAM; nothing is persisted.
@@ -612,7 +588,7 @@ impl Default for MemSave {
     }
 }
 
-impl SaveBackend for MemSave {
+impl MemSave {
     fn probe(&mut self) -> bool {
         self.pak_present
     }
@@ -648,10 +624,10 @@ impl SaveBackend for MemSave {
                     ext_name: [0u8; 5],
                     pages: (PAK_NOTE_SIZE as u32) >> 8,
                 };
-                let name = PAK_GAME_NAME.as_bytes();
+                let game_name = PAK_GAME_NAME.as_bytes();
                 let mut i = 0usize;
-                while i < name.len() && i < 16 {
-                    entry.game_name[i] = name[i];
+                while i < game_name.len() && i < 16 {
+                    entry.game_name[i] = game_name[i];
                     i += 1;
                 }
                 entry.ext_name[0] = (p as u8) + 0x11;
@@ -693,8 +669,8 @@ impl SaveBackend for MemSave {
 // `eeprom_mode` is `D_802E8BF8` (EEPROM instead of pak);
 // `pak_screen` is the pak-message screen id the thread would
 // show via `801EE398` (0x5C/0x5D), if any; `busy` is `g_pakBusy`.
-pub struct PakState<B: SaveBackend> {
-    pub backend: B,
+pub struct PakState {
+    pub backend: MemSave,
     pub players: [PlayerInfo; 4],
     pub notes: [Option<PakNote>; 4],
     pub eeprom_mode: bool,
@@ -709,7 +685,7 @@ pub struct PakState<B: SaveBackend> {
 
 // Manual trait impls: the GamePKG source scanner rejects
 // derive attributes, so these replace the derived impls.
-impl<B: SaveBackend + Clone> Clone for PakState<B> {
+impl Clone for PakState {
     fn clone(&self) -> Self {
         Self {
             backend: self.backend.clone(),
@@ -724,8 +700,8 @@ impl<B: SaveBackend + Clone> Clone for PakState<B> {
     }
 }
 
-impl<B: SaveBackend> PakState<B> {
-    pub fn new(backend: B) -> PakState<B> {
+impl PakState {
+    pub fn new(backend: MemSave) -> PakState {
         PakState {
             backend,
             players: [
@@ -812,7 +788,7 @@ impl<B: SaveBackend> PakState<B> {
     // A result of 3 requeues the checker (cmd 18) after retrying
     // the same command up to 4 times.
     pub fn dispatch(&mut self, word: u32) -> Option<i32> {
-        let (mut cmd, arg1, player, reply) = PakState::<B>::decode_command(word);
+        let (mut cmd, arg1, player, reply) = PakState::decode_command(word);
         self.busy = true;
         let mut retries = 0u32;
         let mut result: i32;
@@ -934,7 +910,10 @@ impl<B: SaveBackend> PakState<B> {
             }
         } else {
             if write {
-                let mut note = self.notes[p].clone().unwrap_or_else(PakNote::new);
+                let mut note = match self.notes[p].clone() {
+                Some(note) => note,
+                None => PakNote::new(),
+            };
                 note.player_info_mut().copy_from_slice(&self.players[p].data);
                 note.set_semaphore(PAK_SEMAPHORE_INVALID);
                 match self.backend.write_note(player, &note) {
@@ -1178,7 +1157,7 @@ impl<B: SaveBackend> PakState<B> {
                 line[i] = empty_local[i];
                 i += 1;
             }
-            (vec![line], false)
+            ([line].to_vec(), false)
         } else {
             let mut lines = Vec::new();
             let mut i = 0usize;

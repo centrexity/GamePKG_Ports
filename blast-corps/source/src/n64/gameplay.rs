@@ -359,10 +359,17 @@ impl Gameplay {
     ) -> Result<Gameplay, &'static str> {
         let entry = level_entry(level).ok_or("unknown level id")?;
         let objective = objective_for(level).ok_or("level has no objective")?;
-        let buildings = level_data_local.buildings()?;
-        let rdus = level_data_local.rdus()?;
-        let buildings_counted_total = buildings.iter().filter(|b| b.counts == 1).count() as u32;
-        let carrier = match level_data_local.carrier() {
+        let level_buildings = level_data_local.buildings()?;
+        let level_rdus = level_data_local.rdus()?;
+        let mut buildings_counted_total = 0u32;
+        let mut counted_index = 0usize;
+        while counted_index < level_buildings.len() {
+            if level_buildings[counted_index].counts == 1 {
+                buildings_counted_total += 1;
+            }
+            counted_index += 1;
+        }
+        let carrier_state = match level_data_local.carrier() {
             Ok(settings) => {
                 let y = LevelData::terrain_height_at(terrain, settings.x as f32, settings.z as f32)
                     .unwrap_or(0.0);
@@ -392,15 +399,9 @@ impl Gameplay {
             world_progress,
             elapsed_frames: 0,
             time_limit_frames: tenths_to_frames(entry.medal_times[3]),
-            carrier: carrier,
-            buildings: buildings
-                .iter()
-                .map(|b| BuildingState { building: *b, destroyed: false })
-                .collect(),
-            rdus: rdus
-                .iter()
-                .map(|r| RduState { rdu: *r, collected: false })
-                .collect(),
+            carrier: carrier_state,
+            buildings: building_states(&level_buildings),
+            rdus: rdu_states(&level_rdus),
             buildings_destroyed: 0,
             buildings_counted_total,
             rdus_found: 0,
@@ -508,7 +509,10 @@ impl Gameplay {
             }
             j += 1;
         }
-        if matches!(self.objective, Objective::LAPS(_)) {
+        if match self.objective {
+            Objective::LAPS(_) => true,
+            _ => false,
+        } {
             if let Some(entry) = level_entry(self.level) {
                 if self.lap.step(
                     vehicle.pos[0] as i32,
@@ -572,3 +576,22 @@ impl Gameplay {
     }
 }
 
+fn building_states(level_buildings: &[Building]) -> Vec<BuildingState> {
+    let mut states = Vec::new();
+    let mut index = 0;
+    while index < level_buildings.len() {
+        states.extend([BuildingState { building: level_buildings[index], destroyed: false }]);
+        index += 1;
+    }
+    states
+}
+
+fn rdu_states(level_rdus: &[Rdu]) -> Vec<RduState> {
+    let mut states = Vec::new();
+    let mut index = 0;
+    while index < level_rdus.len() {
+        states.extend([RduState { rdu: level_rdus[index], collected: false }]);
+        index += 1;
+    }
+    states
+}

@@ -213,20 +213,20 @@ impl Texture {
         let (r10, g10, b10, a10) = self.texel(s0 + 1, t0);
         let (r01, g01, b01, a01) = self.texel(s0, t0 + 1);
         let (r11, g11, b11, a11) = self.texel(s0 + 1, t0 + 1);
-        let lerp = |a: u8, b: u8, f: f32| -> u8 { (a as f32 + (b as f32 - a as f32) * f) as u8 };
-        let top_r = lerp(r00, r10, frac_s);
-        let top_g = lerp(g00, g10, frac_s);
-        let top_b = lerp(b00, b10, frac_s);
-        let top_a = lerp(a00, a10, frac_s);
-        let bot_r = lerp(r01, r11, frac_s);
-        let bot_g = lerp(g01, g11, frac_s);
-        let bot_b = lerp(b01, b11, frac_s);
-        let bot_a = lerp(a01, a11, frac_s);
+
+        let top_r = lerp_u8(r00, r10, frac_s);
+        let top_g = lerp_u8(g00, g10, frac_s);
+        let top_b = lerp_u8(b00, b10, frac_s);
+        let top_a = lerp_u8(a00, a10, frac_s);
+        let bot_r = lerp_u8(r01, r11, frac_s);
+        let bot_g = lerp_u8(g01, g11, frac_s);
+        let bot_b = lerp_u8(b01, b11, frac_s);
+        let bot_a = lerp_u8(a01, a11, frac_s);
         (
-            lerp(top_r, bot_r, ft),
-            lerp(top_g, bot_g, ft),
-            lerp(top_b, bot_b, ft),
-            lerp(top_a, bot_a, ft),
+            lerp_u8(top_r, bot_r, ft),
+            lerp_u8(top_g, bot_g, ft),
+            lerp_u8(top_b, bot_b, ft),
+            lerp_u8(top_a, bot_a, ft),
         )
     }
 }
@@ -323,23 +323,13 @@ impl Combiner {
 // is the second texture unit's texel (unused by the game for
 // level geometry, treated as texel0's alpha sources only).
 fn mux_value(mux: u8, texel_local: (u8, u8, u8, u8), texel1: (u8, u8, u8, u8), shade_local: (u8, u8, u8, u8), prim: (u8, u8, u8, u8), envelope: (u8, u8, u8, u8), combined_local: (u8, u8, u8, u8), chan: usize) -> u8 {
-    let pick = |v: (u8, u8, u8, u8)| -> u8 {
-        if chan == 0 {
-            v.0
-        } else if chan == 1 {
-            v.1
-        } else if chan == 2 {
-            v.2
-        } else {
-            v.3
-        }
-    };
+
     if chan == 3 {
         // Alpha muxes are 3-bit: 0 COMBINED, 1 TEXEL0,
         // 2 TEXEL1, 3 PRIMITIVE, 4 SHADE, 5 ENVIRONMENT,
         // 6 = 1, 7 = 0.
         if mux == MUX_COMBINED {
-            pick(combined_local)
+            pick_channel(chan, combined_local)
         } else if mux == MUX_TEXEL0 {
             texel_local.3
         } else if mux == MUX_TEXEL1 {
@@ -356,17 +346,17 @@ fn mux_value(mux: u8, texel_local: (u8, u8, u8, u8), texel1: (u8, u8, u8, u8), s
             0
         }
     } else if mux == MUX_COMBINED {
-        pick(combined_local)
+        pick_channel(chan, combined_local)
     } else if mux == MUX_TEXEL0 {
-        pick(texel_local)
+        pick_channel(chan, texel_local)
     } else if mux == MUX_TEXEL1 {
-        pick(texel1)
+        pick_channel(chan, texel1)
     } else if mux == MUX_PRIMITIVE {
-        pick(prim)
+        pick_channel(chan, prim)
     } else if mux == MUX_SHADE {
-        pick(shade_local)
+        pick_channel(chan, shade_local)
     } else if mux == MUX_ENVIRONMENT {
-        pick(envelope)
+        pick_channel(chan, envelope)
     } else if mux == MUX_CENTER {
         128
     } else if mux == MUX_TEXEL0_ALPHA {
@@ -461,9 +451,7 @@ const SRC_COMBINED: u8 = 4;
 // Mirrors `mux_value`'s rgb branch: every mux id not listed
 // there as a source or a constant falls through to 0.
 fn mux_rgb_is_zero(mux: u8) -> bool {
-    !matches!(
-        mux,
-        MUX_COMBINED
+    !match mux { MUX_COMBINED
             | MUX_TEXEL0
             | MUX_TEXEL1
             | MUX_PRIMITIVE
@@ -474,8 +462,7 @@ fn mux_rgb_is_zero(mux: u8) -> bool {
             | MUX_TEXEL1_ALPHA
             | MUX_PRIMITIVE_ALPHA
             | MUX_SHADE_ALPHA
-            | MUX_ENV_ALPHA
-    )
+            | MUX_ENV_ALPHA => true, _ => false }
 }
 
 // Does this alpha-channel mux resolve to 0 for every input?
@@ -521,15 +508,7 @@ fn plan_combiner(comb: &Combiner, is_cycle0: bool) -> CombPlan {
     let mut uses_tex1 = false;
     let mut uses_shade = false;
     let mut uses_combined = false;
-    let mark = |src: u8, uses_tex0: &mut bool, uses_tex1: &mut bool, uses_shade: &mut bool, uses_combined: &mut bool| {
-        match src {
-            SRC_TEX0 => *uses_tex0 = true,
-            SRC_TEX1 => *uses_tex1 = true,
-            SRC_SHADE => *uses_shade = true,
-            SRC_COMBINED => *uses_combined = true,
-            _ => {}
-        }
-    };
+
     let mut chan = 0usize;
     while chan < 4 {
         let (a, b, c, d) = if chan == 3 {
@@ -539,22 +518,12 @@ fn plan_combiner(comb: &Combiner, is_cycle0: bool) -> CombPlan {
         };
         // A mux resolves to 0 when it is a zero mux, or (cycle 0
         // only) the COMBINED input, which is the constant 0.
-        let is_zero = |mux: u8| -> bool {
-            if is_cycle0 && mux == MUX_COMBINED {
-                return true;
-            }
-            if chan == 3 {
-                mux_a_is_zero(mux)
-            } else {
-                mux_rgb_is_zero(mux)
-            }
-        };
-        let c_zero = is_zero(c);
+        let c_zero = is_zero_mux(is_cycle0, chan, c);
         let ab_same = a == b;
-        let ab_both_zero = is_zero(a) && is_zero(b);
+        let ab_both_zero = is_zero_mux(is_cycle0, chan, a) && is_zero_mux(is_cycle0, chan, b);
         if c_zero || ab_same || ab_both_zero {
             fold_d[chan] = Some(d);
-            mark(
+            mark_source(
                 mux_source(d, chan, is_cycle0),
                 &mut uses_tex0,
                 &mut uses_tex1,
@@ -563,7 +532,7 @@ fn plan_combiner(comb: &Combiner, is_cycle0: bool) -> CombPlan {
             );
         } else {
             for mux in [a, b, c, d] {
-                mark(
+                mark_source(
                     mux_source(mux, chan, is_cycle0),
                     &mut uses_tex0,
                     &mut uses_tex1,
@@ -684,7 +653,7 @@ fn eval_shape(shape: CombShape, texel_local: (u8, u8, u8, u8), shade_local: (u8,
         ),
         CombShape::TEXEL_A_SHADE => (texel_local.0, texel_local.1, texel_local.2, shade_local.3),
         CombShape::BLACK_A_SHADE => (0, 0, 0, shade_local.3),
-        CombShape::OTHER => unreachable!("eval_shape_local called for CombShape::OTHER"),
+        CombShape::OTHER => { crate::native_tick::nt_abort() },
     }
 }
 
@@ -1172,8 +1141,16 @@ impl Rasterizer {
             px_bucket_inside: [0; 4],
             px_bucket_drawn: [0; 4],
             defer_mode: false,
-            defer_resolved: vec![0u8; FB_WIDTH * FB_HEIGHT],
-            defer_tile_count: vec![0u32; DEFER_TILE_W * DEFER_TILE_H],
+            defer_resolved: {
+                let mut resolved = Vec::new();
+                resolved.resize(FB_WIDTH * FB_HEIGHT, 0);
+                resolved
+            },
+            defer_tile_count: {
+                let mut counts = Vec::new();
+                counts.resize(DEFER_TILE_W * DEFER_TILE_H, 0);
+                counts
+            },
         }
     }
 
@@ -1256,7 +1233,7 @@ impl Rasterizer {
     // `comb1` is the second cycle's combiner for 2-cycle
     // draws (its COMBINED input is cycle 0's output); pass
     // `None` for 1-cycle draws.
-    pub fn draw_triangle(&mut self, v: &[ScreenVert; 3], tex: Option<&Texture>, tex1: Option<&Texture>, bilinear: bool, comb0: &Combiner, comb1: Option<&Combiner>, prim: (u8, u8, u8, u8), envelope: (u8, u8, u8, u8), fog_on: bool, fog_color: (u8, u8, u8, u8), z_write: bool, z_test: bool) {
+    pub fn draw_triangle(&mut self, v: &[ScreenVert; 3], tex: Option<&Texture>, tex1: Option<&Texture>, bilinear: bool, comb0: &Combiner, comb1: Option<&Combiner>, prim: (u8, u8, u8, u8), envelope: (u8, u8, u8, u8), fog_on: bool, fog_color: (u8, u8, u8, u8), depth_write: bool, depth_test: bool) {
         let area = Self::edge(v[0].x, v[0].y, v[1].x, v[1].y, v[2].x, v[2].y);
         if area == 0.0 {
             return;
@@ -1306,16 +1283,16 @@ impl Rasterizer {
         // are bumped so the profile's triangle counts stay
         // honest.
         if self.defer_mode && self.defer_all_tiles_full(x0, y0, x1, y1) {
-            let b = (z_test as usize) * 2 + (z_write as usize);
+            let b = (depth_test as usize) * 2 + (depth_write as usize);
             self.px_bucket_tri[b] += 1;
             self.triangles_drawn += 1;
             return;
         }
-        // Phase 8K census bucket: (z_test, z_write). Counted
+        // Phase 8K census bucket: (depth_test, depth_write). Counted
         // here, after the degenerate/off-screen early-outs, so
         // the bucket counts cover exactly the triangles the
         // pixel loop visits.
-        let bucket = (z_test as usize) * 2 + (z_write as usize);
+        let bucket = (depth_test as usize) * 2 + (depth_write as usize);
         self.px_bucket_tri[bucket] += 1;
         // Perspective-correct interpolants.
         let inv_w: [f32; 3] = [1.0 / v[0].w, 1.0 / v[1].w, 1.0 / v[2].w];
@@ -1333,19 +1310,32 @@ impl Rasterizer {
         // bit-identical. `z` is only computed when the z test or
         // the z write needs it.
         let plan0 = plan_combiner(comb0, true);
-        let plan1 = comb1.map(|c| plan_combiner(c, false));
+        let plan1 = match comb1 {
+            Some(combiner) => Some(plan_combiner(combiner, false)),
+            None => None,
+        };
         // Phase 8J (P8): fast-shape classification for the
         // pixel loop (per triangle; the shape is constant
         // across the triangle's pixels).
         let shape = classify_combiner(comb0, comb1);
+        let mut plan1_uses_tex0 = false;
+        let mut plan1_uses_tex1 = false;
+        let mut plan1_uses_shade = false;
+        let mut plan1_uses_combined = false;
+        if let Some(plan) = plan1.as_ref() {
+            plan1_uses_tex0 = plan.uses_tex0;
+            plan1_uses_tex1 = plan.uses_tex1;
+            plan1_uses_shade = plan.uses_shade;
+            plan1_uses_combined = plan.uses_combined;
+        }
         let need_tex0 = tex.is_some()
-            && (plan0.uses_tex0 || plan1.as_ref().map_or(false, |p| p.uses_tex0));
+            && (plan0.uses_tex0 || plan1_uses_tex0);
         let need_tex1 = tex1.is_some()
-            && (plan0.uses_tex1 || plan1.as_ref().map_or(false, |p| p.uses_tex1));
-        let need_shade = plan0.uses_shade || plan1.as_ref().map_or(false, |p| p.uses_shade);
-        let need_combined = plan1.as_ref().map_or(false, |p| p.uses_combined);
+            && (plan0.uses_tex1 || plan1_uses_tex1);
+        let need_shade = plan0.uses_shade || plan1_uses_shade;
+        let need_combined = plan1_uses_combined;
         let need_st = need_tex0 || need_tex1;
-        let need_z = z_test || z_write;
+        let need_z = depth_test || depth_write;
         // Constant-colour triangles (every channel folds to a
         // per-triangle constant: primitive, environment, 0/1/128,
         // or the cycle-0 COMBINED zero) evaluate the colour once
@@ -1384,26 +1374,26 @@ impl Rasterizer {
         // only; the pixel loop does not branch on it).
         let tri_class: u8 = if comb1.is_some() {
             4
-        } else if plan0.fold_d.iter().all(|f| f.is_some())
+        } else if all_some(&plan0.fold_d)
             && !plan0.uses_tex0
             && !plan0.uses_tex1
             && !plan0.uses_shade
             && !plan0.uses_combined
         {
             0
-        } else if plan0.fold_d.iter().all(|f| f.is_some())
+        } else if all_some(&plan0.fold_d)
             && plan0.uses_shade
             && !plan0.uses_tex0
             && !plan0.uses_tex1
         {
             1
-        } else if plan0.fold_d.iter().all(|f| f.is_some())
+        } else if all_some(&plan0.fold_d)
             && plan0.uses_tex0
             && !plan0.uses_shade
             && !plan0.uses_tex1
         {
             2
-        } else if plan0.fold_d.iter().all(|f| f.is_none())
+        } else if all_none(&plan0.fold_d)
             && plan0.uses_tex0
             && plan0.uses_shade
         {
@@ -1487,7 +1477,7 @@ impl Rasterizer {
                             0.0
                         };
                         let zi = row_local + (x as usize);
-                        let pass = !z_test || z < self.zbuf[zi];
+                        let pass = !depth_test || z < self.zbuf[zi];
                         if pass {
                             let (s, t) = if need_st {
                                 (
@@ -1565,7 +1555,7 @@ impl Rasterizer {
                                     colour.3,
                                 );
                             }
-                            if z_write {
+                            if depth_write {
                                 self.zbuf[zi] = z;
                             }
                             let packed: u32 = ((colour.0 as u32) << 24) | ((colour.1 as u32) << 16) | ((colour.2 as u32) << 8) | colour.3 as u32;
@@ -1620,5 +1610,63 @@ impl Rasterizer {
     }
 }
 
+fn lerp_u8(a: u8, b: u8, f: f32) -> u8 {
+    (a as f32 + (b as f32 - a as f32) * f) as u8
+}
 
+fn pick_channel(chan: usize, v: (u8, u8, u8, u8)) -> u8 {
+    if chan == 0 {
+        v.0
+    } else if chan == 1 {
+        v.1
+    } else if chan == 2 {
+        v.2
+    } else {
+        v.3
+    }
+}
 
+fn mark_source(src: u8, uses_tex0: &mut bool, uses_tex1: &mut bool, uses_shade: &mut bool, uses_combined: &mut bool) {
+    match src {
+        SRC_TEX0 => *uses_tex0 = true,
+        SRC_TEX1 => *uses_tex1 = true,
+        SRC_SHADE => *uses_shade = true,
+        SRC_COMBINED => *uses_combined = true,
+        _ => {}
+    }
+}
+
+fn is_zero_mux(is_cycle0: bool, chan: usize, mux: u8) -> bool {
+    if is_cycle0 && mux == MUX_COMBINED {
+        return true;
+    }
+    if chan == 3 {
+        mux_a_is_zero(mux)
+    } else {
+        mux_rgb_is_zero(mux)
+    }
+}
+
+fn all_some<T>(values: &[Option<T>]) -> bool {
+    let mut index = 0;
+    while index < values.len() {
+        match values[index] {
+            Some(_) => {}
+            None => return false,
+        }
+        index += 1;
+    }
+    true
+}
+
+fn all_none<T>(values: &[Option<T>]) -> bool {
+    let mut index = 0;
+    while index < values.len() {
+        match values[index] {
+            Some(_) => return false,
+            None => {}
+        }
+        index += 1;
+    }
+    true
+}
