@@ -1,6 +1,6 @@
 # GamePKG Ports
 
-Source recipes for games adapted to [GamePKG](https://github.com/centrexity/GamePKG), maintained by Centrexity.
+Shared catalog and repository index for games adapted to [GamePKG](https://github.com/centrexity/GamePKG), maintained by Centrexity. Each port’s active source lives in its dedicated repository linked below.
 
 ## Individual port repositories
 
@@ -52,23 +52,23 @@ Review the [published creator fingerprint](creator-identity.json) before approvi
 
 ## Available ports
 
-| Port | Recipe | Requirements |
+| Port | Source repository | Requirements |
 | --- | --- | --- |
-| PC - Cube 2: Sauerbraten | [cube2](cube2) | GamePKG 0.1.15 on Linux and an original Sauerbraten installation; see [setup](CUBE2.md) |
-| PC - DOOM | [doom](doom) | Current GamePKG main with the pinned DOOM engine and your own DOOM.WAD/DOOM2.WAD |
-| SNES - Zelda3 | [zelda3](zelda3) | GamePKG 0.1.6 or newer and your own Zelda: A Link to the Past (USA) ROM |
-| GamePKG - Arkanoo | [arkanoo](arkanoo) | GamePKG |
-| GamePKG - 2048 | [2048](2048) | GamePKG |
-| XBOX - Halo: Combat Evolved | [halo](halo) | GamePKG 0.1.17 or newer. On 64-bit Linux the default is linux-x86_64. 32-bit Linux and both Windows cross builds are ready. You supply the Xbox disc or extracted maps. The package has no Halo assets and no OpenCE source. See [HALO.md](HALO.md). |
-| Pokemon Yellow | [pokemon-yellow](pokemon-yellow) | GamePKG 0.2.3 native services and your own clean Pokemon Yellow (UE) ROM. No ROM or extracted assets are included. |
-| N64 - Blast Corps | [blast-corps](blast-corps) | GamePKG 0.1.38 or newer and your own Blast Corps (USA) (Rev 1) ROM. No ROM or extracted assets are included. |
-| PS1 - Twisted Metal 2 | [twisted-metal-2](twisted-metal-2) | GamePKG 0.1.38 or newer and your own Twisted Metal 2 (USA) PS1 disc. No ROM or extracted assets are included. |
-
-| GC - Super Mario Sunshine | [super-mario-sunshine](super-mario-sunshine) | GamePKG native services and your own supported GMSE01 disc image (including RVZ). No Nintendo code or assets are included. See [SMS.md](SMS.md). |
+| PC - Cube 2: Sauerbraten | [cube2](https://github.com/centrexity/GamePKG_Port_PC_Cube2) | GamePKG 0.1.15 on Linux and an original Sauerbraten installation; see [setup](https://github.com/centrexity/GamePKG_Port_PC_Cube2/blob/main/CUBE2.md) |
+| PC - DOOM | [doom](https://github.com/centrexity/GamePKG_Port_PC_DOOM) | Current GamePKG main with the pinned DOOM engine and your own DOOM.WAD/DOOM2.WAD |
+| SNES - Zelda3 | [zelda3](https://github.com/centrexity/GamePKG_Port_SNES_Zelda3) | GamePKG 0.1.6 or newer and your own Zelda: A Link to the Past (USA) ROM |
+| PC - Arkanoo | [arkanoo](https://github.com/centrexity/GamePKG_Port_PC_Arkanoo) | GamePKG |
+| PC - 2048 | [2048](https://github.com/centrexity/GamePKG_Port_PC_2048) | GamePKG |
+| XBOX - Halo: Combat Evolved | [halo](https://github.com/centrexity/GamePKG_Port_XBOX_HaloCombatEvolved) | GamePKG 0.1.17 or newer. On 64-bit Linux the default is linux-x86_64. 32-bit Linux and both Windows cross builds are ready. You supply the Xbox disc or extracted maps. The package has no Halo assets and no OpenCE source. See [HALO.md](https://github.com/centrexity/GamePKG_Port_XBOX_HaloCombatEvolved/blob/main/HALO.md). |
+| GB - Pokemon Yellow | [pokemon-yellow](https://github.com/centrexity/GamePKG_Port_GB_PokemonYellow) | GamePKG 0.2.3 native services and your own clean Pokemon Yellow (UE) ROM. No ROM or extracted assets are included. |
+| N64 - Blast Corps | [blast-corps](https://github.com/centrexity/GamePKG_Port_N64_BlastCorps) | GamePKG 0.1.38 or newer and your own Blast Corps (USA) (Rev 1) ROM. No ROM or extracted assets are included. |
+| PS1 - Twisted Metal 2 | [twisted-metal-2](https://github.com/centrexity/GamePKG_Port_PS1_TwistedMetal2) | GamePKG 0.1.38 or newer and your own Twisted Metal 2 (USA) PS1 disc. No ROM or extracted assets are included. |
+| GC - Super Mario Sunshine | [super-mario-sunshine](https://github.com/centrexity/GamePKG_Port_GC_SuperMarioSunshine) | GamePKG native services and your own supported GMSE01 disc image (including RVZ). No Nintendo code or assets are included. See [SMS.md](https://github.com/centrexity/GamePKG_Port_GC_SuperMarioSunshine/blob/main/SMS.md). |
+| XBOX - Burnout 3: Takedown | [takedawn](https://github.com/centrexity/GamePKG_Port_XBOX_Burnout3Takedown) | Current GamePKG and your supported Xbox USA ISO; see the dedicated repository for native build requirements. |
 
 ## Native gameplay preview
 
-The [Takedawn recipe](takedawn) version 0.1.16 targets GamePKG 0.1.24 on Linux x86-64 and Windows x64. It contains 24,003 prepared Rust game functions and the pinned original native runtime, with 24,035 retained exports. Linux uses a native ELF executable and Vulkan; Wine and Proton are not player dependencies. Windows uses native standalone tools without WSL. Python and C2Rust remain maintainer tools.
+The [Takedawn recipe](https://github.com/centrexity/GamePKG_Port_XBOX_Burnout3Takedown) version 0.1.16 targets GamePKG 0.1.24 on Linux x86-64 and Windows x64. It contains 24,003 prepared Rust game functions and the pinned original native runtime, with 24,035 retained exports. Linux uses a native ELF executable and Vulkan; Wine and Proton are not player dependencies. Windows uses native standalone tools without WSL. Python and C2Rust remain maintainer tools.
 
 The signed manifest declares launch defaults: windowed, 16:9, 2× internal resolution, SMAA antialiasing, automatic texture LOD, 10% sharpening, widescreen HUD correction and 2× menu/HUD upscaling. GamePKG's game page saves player overrides or restores package defaults without rebuilding. The updated game runtime adds Alt+Enter, including keypad Enter, to toggle borderless fullscreen without activating game menus. The shortcut also works when the in-game overlay is disabled, and failed window changes leave the saved setting unchanged. Older game builds need an updated package and rebuild for the shortcut.
 
@@ -100,7 +100,7 @@ Players do not need signing keys or Python. Zelda uses a registered ROM in place
 
 GamePKG pins this repository as its `ports` Git submodule. Host integration tests exercise these recipes, including gameplay rules, source validation, isolated builds, GUI play, and compiler exchanges. Clone the host with `git clone --recurse-submodules https://github.com/centrexity/GamePKG.git`; update an existing checkout with `git submodule update --init --recursive`.
 
-See [DOOM setup and controls](DOOM.md) for the new source recipe.
+See [DOOM setup and controls](https://github.com/centrexity/GamePKG_Port_PC_DOOM/blob/main/DOOM.md) for the new source recipe.
 
 The trusted DOOM and Zelda engines and runtime security controls remain in GamePKG. Existing official signed package download and update endpoints remain available in the host repository.
 
