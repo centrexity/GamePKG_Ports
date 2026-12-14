@@ -1,5 +1,7 @@
 """Maintainer-only release packaging. Players use the catalog in GamePKG."""
 from pathlib import Path
+from port_sources import recipe_path, repositories
+from urllib.parse import urlsplit
 import argparse,hashlib,json,os,subprocess,tomllib,zipfile
 ROOT=Path(__file__).resolve().parents[1]
 p=argparse.ArgumentParser();p.add_argument('--cli',type=Path,required=True);p.add_argument('--key',type=Path,required=True);p.add_argument('--output',type=Path,required=True);args=p.parse_args()
@@ -14,8 +16,9 @@ def run(*a):
  assert r.returncode==0,r.stderr
  return r.stdout
 assets=[]
+port_names={row["id"]:row["package_directory"] for row in repositories()}
 for game in catalog['games']:
- name=game['id'].removeprefix('com.gamepkg.');source=ROOT/name;manifest=tomllib.loads((source/'manifest.toml').read_text())
+ name=Path(urlsplit(game['download_url']).path).name.removesuffix('.gamepkg');source=recipe_path(port_names[game['id']]);manifest=tomllib.loads((source/'manifest.toml').read_text())
  assert manifest['id']==game['id'] and manifest['version']==game['version']
  assert bool(manifest.get('requires_rom') or manifest.get('roms'))==game['requires_rom']
  assert game['download_url'].endswith('/'+name+'.gamepkg')

@@ -7,6 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import opence_checkout as oc
+from port_sources import recipe_path
 
 
 class OpenCECheckoutTests(unittest.TestCase):
@@ -15,7 +16,7 @@ class OpenCECheckoutTests(unittest.TestCase):
         self.assertEqual(pin["commit"], "ce95f7deed5bbf726e50a9d5fe5227437194cf3b")
         self.assertFalse(pin["vendored"])
         self.assertEqual(pin["profile"], "opence-ce95f7de")
-        names = [p.name for p in (oc.PORTS / "halo").iterdir()]
+        names = [p.name for p in recipe_path("halo").iterdir()]
         self.assertIn("manifest.toml", names)
         self.assertNotIn("UPSTREAM.json", names)
         self.assertNotIn("README.md", names)
@@ -28,8 +29,8 @@ class OpenCECheckoutTests(unittest.TestCase):
         self.assertIn("i686", halo["description"])
         self.assertIn("No Halo assets", halo["description"])
         self.assertTrue(halo["download_url"].endswith("/halo.gamepkg"))
-        self.assertTrue((oc.PORTS / "halo" / "manifest.toml").is_file())
-        self.assertFalse((oc.PORTS / "halo" / "manifest.draft.toml").exists())
+        self.assertTrue((recipe_path("halo") / "manifest.toml").is_file())
+        self.assertFalse((recipe_path("halo") / "manifest.draft.toml").exists())
 
     def test_forbidden_names_are_game_data(self):
         with tempfile.TemporaryDirectory() as raw:

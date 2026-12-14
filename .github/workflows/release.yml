@@ -11,12 +11,15 @@ jobs:
     steps:
       - name: Checkout this ports tag
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - name: Checkout GamePKG main for the pack CLI
         uses: actions/checkout@v4
         with:
           repository: centrexity/GamePKG
           ref: main
           path: host
+          submodules: recursive
       - name: Install pack CLI libraries
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev
       - uses: dtolnay/rust-toolchain@stable

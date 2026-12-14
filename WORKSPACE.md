@@ -14,9 +14,14 @@ import commits. New game-specific work belongs in its dedicated repository,
 including that port's `host-integration/engines/<port>` migration inputs.
 
 This repository continues to own the shared catalog and maintainer tooling.
-Existing package/integration folders remain compatibility snapshots for app pins,
-history and old release reproduction. There is no automatic synchronization;
-updating a compatibility snapshot is separate, explicit integration work.
+The eleven top-level port folders are pinned Git submodules, not copied package
+directories. Each recipe lives in the same-named child directory inside its
+submodule, for example `2048/2048/`. Run
+`git submodule update --init --recursive` after cloning. Shared maintainer tools
+resolve these paths through `tools/port_sources.py`. Port changes are committed
+and pushed in their dedicated repository before its gitlink is updated here.
+Historical commits retain the original trees; remaining parent-level integration
+files are compatibility snapshots and are not automatically synchronized.
 Existing release downloads and signed update URLs remain unchanged until a
 separately authorized package release migration. The app's pinned `ports/`
 submodule and shared service SDK remain unchanged by this repository split.
@@ -27,7 +32,7 @@ Preserve upstream attribution and existing published commit history.
 
 ## Ownership
 
-The top-level game folders contain package manifests, launcher/source recipes, thumbnails and notices. `host-integration/engines/<port>` contains tracked, asset-free integration source copied from the active app so each port task has its current patches, bridges and tests. `host-integration/snapshot.json` records provenance and file hashes. This is a migration starting point, not a second automatically synchronized build source. Existing app builds still consume their pinned `engines/<port>` copies. Coordinate any change that needs new shared interfaces with the app task before updating its pinned integration.
+The top-level game folders link to the dedicated repositories; their same-named package folders contain manifests, launcher/source recipes, thumbnails and notices. `host-integration/engines/<port>` contains tracked, asset-free integration source copied from the active app so each port task has its current patches, bridges and tests. `host-integration/snapshot.json` records provenance and file hashes. This is a migration starting point, not a second automatically synchronized build source. Existing app builds still consume their pinned `engines/<port>` copies. Coordinate any change that needs new shared interfaces with the app task before updating its pinned integration.
 
 GamePKG owns generic input/controller, window/graphics, audio, filesystem, networking, permission enforcement, preparation/toolchain and process-launch services. Shared interfaces remain in the app under `include/`, `wit/`, `engines/native-input/` and `src/`. Game-specific translation, compatibility, generated game source, patches and package metadata belong here. Keep the generic host implementation in GamePKG.
 
@@ -46,7 +51,7 @@ Ordinary game sources must have no Cargo dependencies. All game code, including 
 
 Private verification evidence is kept outside this repository in the GamePKG workspace's `.verification` tree and is not published. Do not publish private evidence, credentials, keys, ROMs, extracted assets, saves or local tool bundles. User ROMs and remote test installations were not moved or modified.
 
-Local catalog validation: `python3 tools/check_catalog.py`. Python is maintainer tooling here; it must not become an end-user requirement. Use the app's checks when changing host interfaces. Build and test locally; publish only when requested.
+Initialize the pinned submodules before local catalog validation: `git submodule update --init --recursive`, then `python3 tools/check_catalog.py`. Python is maintainer tooling here; it must not become an end-user requirement. Use the app's checks when changing host interfaces. Build and test locally; publish only when requested.
 
 ## Shared SDK for port migrations
 

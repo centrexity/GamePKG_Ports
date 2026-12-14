@@ -1,0 +1,44 @@
+[submodule "2048"]
+	path = 2048
+	url = https://github.com/centrexity/GamePKG_Port_PC_2048.git
+	branch = main
+[submodule "arkanoo"]
+	path = arkanoo
+	url = https://github.com/centrexity/GamePKG_Port_PC_Arkanoo.git
+	branch = main
+[submodule "zelda3"]
+	path = zelda3
+	url = https://github.com/centrexity/GamePKG_Port_SNES_Zelda3.git
+	branch = main
+[submodule "doom"]
+	path = doom
+	url = https://github.com/centrexity/GamePKG_Port_PC_DOOM.git
+	branch = main
+[submodule "cube2"]
+	path = cube2
+	url = https://github.com/centrexity/GamePKG_Port_PC_Cube2.git
+	branch = main
+[submodule "takedawn"]
+	path = takedawn
+	url = https://github.com/centrexity/GamePKG_Port_XBOX_Burnout3Takedown.git
+	branch = main
+[submodule "halo"]
+	path = halo
+	url = https://github.com/centrexity/GamePKG_Port_XBOX_HaloCombatEvolved.git
+	branch = main
+[submodule "pokemon-yellow"]
+	path = pokemon-yellow
+	url = https://github.com/centrexity/GamePKG_Port_GB_PokemonYellow.git
+	branch = main
+[submodule "super-mario-sunshine"]
+	path = super-mario-sunshine
+	url = https://github.com/centrexity/GamePKG_Port_GC_SuperMarioSunshine.git
+	branch = main
+[submodule "blast-corps"]
+	path = blast-corps
+	url = https://github.com/centrexity/GamePKG_Port_N64_BlastCorps.git
+	branch = main
+[submodule "twisted-metal-2"]
+	path = twisted-metal-2
+	url = https://github.com/centrexity/GamePKG_Port_PS1_TwistedMetal2.git
+	branch = main

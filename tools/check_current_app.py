@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+from port_sources import recipe_path
 
 
 def main():
@@ -39,7 +40,7 @@ def main():
         run("keygen", "-o", key)
         for port in args.port or ["2048", "arkanoo"]:
             archive = scratch / f"{port}.gamepkg"
-            run("pack", root / port, "--key", key, "-o", archive)
+            run("pack", recipe_path(port), "--key", key, "-o", archive)
             run("verify", archive)
             run("install", archive, "--trust-creator")
             game = "com.gamepkg." + port

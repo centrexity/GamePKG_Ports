@@ -6,8 +6,9 @@ Shared catalog and repository index for games adapted to [GamePKG](https://githu
 
 Each port now has a dedicated repository using `GamePKG_Port_<Platform>_<Game>`.
 New port development belongs in those repositories. This repository retains the
-shared catalog, tooling, historical commits, releases and compatibility source
-snapshots so existing app pins and package downloads keep their original inputs.
+shared catalog, tooling, historical commits and releases. The eleven top-level
+port folders are Git submodules linking directly to the dedicated repositories.
+Older app pins and package releases retain their original historical trees.
 The split preserves package IDs, publisher identity and existing update URLs.
 Release URLs will move only when replacement signed assets are published.
 
@@ -25,7 +26,21 @@ Release URLs will move only when replacement signed assets are published.
 | `blast-corps` | [GamePKG_Port_N64_BlastCorps](https://github.com/centrexity/GamePKG_Port_N64_BlastCorps) |
 | `twisted-metal-2` | [GamePKG_Port_PS1_TwistedMetal2](https://github.com/centrexity/GamePKG_Port_PS1_TwistedMetal2) |
 
-[port-repositories.json](port-repositories.json) records the package IDs, repository URLs and exact import commits.
+[port-repositories.json](port-repositories.json) records the package IDs, repository URLs and exact import commits. The gitlinks pin the checkout commits.
+
+Clone the port folders with their contents:
+
+```sh
+git clone --recurse-submodules https://github.com/centrexity/GamePKG_Ports.git
+# In an existing checkout:
+git submodule update --init --recursive
+```
+
+Each submodule is a complete port repository; its package recipe is inside the
+same-named child folder (for example `arkanoo/arkanoo/manifest.toml`).
+`python3 tools/port_sources.py arkanoo` prints the recipe path for maintainer tools.
+Commit and push game changes in the dedicated repository, then commit the updated
+submodule pointer here. GitHub displays each top-level folder as a repository link.
 
 ## Import into GamePKG
 
@@ -79,7 +94,7 @@ Local native game builds pass on Linux and physical Windows. The shared shortcut
 The source catalog targets the next v0.1.8 ports release. Its new downloads are not yet published; importing the stable catalog does not install this source preview. Maintainers can pack a local preview using a source-built GamePKG 0.1.24:
 
 ```sh
-gamepkg pack takedawn --output takedawn.gamepkg --key /private/existing-creator.key
+gamepkg pack takedawn/takedawn --output takedawn.gamepkg --key /private/existing-creator.key
 ```
 
 Players import that signed package and select their ISO; they never enter a
@@ -90,7 +105,7 @@ Use the GamePKG CLI to create a package with your creator key:
 
 ```sh
 gamepkg keygen --output creator.key
-gamepkg pack arkanoo --output arkanoo.gamepkg --key creator.key
+gamepkg pack arkanoo/arkanoo --output arkanoo.gamepkg --key creator.key
 gamepkg install arkanoo.gamepkg --trust-creator
 gamepkg build com.gamepkg.arkanoo
 gamepkg-gui --play com.gamepkg.arkanoo

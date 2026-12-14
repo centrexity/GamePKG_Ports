@@ -12,9 +12,11 @@ jobs:
           # Pin the 0.2.3 host that validates native-service package manifests.
           ref: e6398d99f2b6ac2e21ff5284b2de58e4e59eb5dd
           path: host
+          submodules: recursive
       - uses: actions/checkout@v4
         with:
-          path: host/ports
+          path: catalog
+          submodules: recursive
       - uses: dtolnay/rust-toolchain@stable
       - name: Install host build dependencies
         working-directory: host
@@ -30,12 +32,12 @@ jobs:
           trap 'rm -rf "$fixture"' EXIT
           cargo run --locked --bin gamepkg -- keygen -o "$fixture/creator.key"
           for port in 2048 arkanoo; do
-            cargo run --locked --bin gamepkg -- pack "ports/$port" -o "$fixture/$port.gamepkg" --key "$fixture/creator.key"
+            cargo run --locked --bin gamepkg -- pack "../catalog/$port/$port" -o "$fixture/$port.gamepkg" --key "$fixture/creator.key"
             cargo run --locked --bin gamepkg -- verify "$fixture/$port.gamepkg"
           done
       - name: Check import catalog and release metadata
-        working-directory: host/ports
+        working-directory: catalog
         run: python3 tools/check_catalog.py
       - name: Check the OpenCE selector
-        working-directory: host/ports
+        working-directory: catalog
         run: python3 tools/test_opence_checkout.py

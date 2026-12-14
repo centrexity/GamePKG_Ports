@@ -1,11 +1,12 @@
 """Check the published catalog recipe metadata without downloading any game."""
 from pathlib import Path
+from port_sources import recipe_path, repositories
 import hashlib,json,tomllib,re
 from urllib.parse import urlsplit
 ROOT=Path(__file__).resolve().parents[1]
 identity=json.loads((ROOT/'creator-identity.json').read_text());public=bytes.fromhex(identity['creator_public_key'])
 assert len(public)==32 and hashlib.sha256(public).hexdigest()==identity['creator_fingerprint']
-halo=ROOT/'halo'
+halo=recipe_path('halo')
 assert (halo/'manifest.toml').is_file() and not (halo/'manifest.draft.toml').exists()
 pin=json.loads((ROOT/'tools'/'opence-pin.json').read_text())
 assert pin['vendored'] is False and pin['license']=='AGPL-3.0-or-later'
@@ -25,9 +26,13 @@ assert not forbidden,forbidden
 print('OpenCE recipe is unvendored and contains no game data.')
 catalog=tomllib.loads((ROOT/'ports.gamepkglist').read_text());assert catalog['format_version']==1
 recipes={}
-for manifest_path in ROOT.glob('*/manifest.toml'):
+for row in repositories():
+    manifest_path=recipe_path(row['package_directory'])/'manifest.toml'
     recipe=tomllib.loads(manifest_path.read_text())
-    recipes[recipe['id']]=manifest_path.parent.name
+    assert recipe['id']==row['id']
+    recipes[recipe['id']]=row['package_directory']
+registered_manifests={recipe_path(name)/'manifest.toml' for name in recipes.values()}
+assert not (set(ROOT.glob('*/manifest.toml'))-registered_manifests), 'unregistered top-level recipe'
 catalog_ids=[game['id'] for game in catalog['games']]
 assert len(catalog_ids)==len(set(catalog_ids))
 assert set(catalog_ids)==set(recipes), (set(catalog_ids)^set(recipes))
@@ -36,7 +41,7 @@ assert halo_entry['version']=='0.1.0' and halo_entry['requires_rom'] is False
 assert 'i686' in halo_entry['description'] and 'No Halo assets' in halo_entry['description'] and 'no OpenCE source' in halo_entry['description']
 assert halo_entry['download_url'].endswith('/v0.1.6/halo.gamepkg')
 for game in catalog['games']:
- name=recipes[game['id']];source=ROOT/name;m=tomllib.loads((source/'manifest.toml').read_text())
+ name=recipes[game['id']];source=recipe_path(name);m=tomllib.loads((source/'manifest.toml').read_text())
  assert game['version']==m['version'] and game['id']==m['id']
  # Catalog previews may explain host/data requirements beyond signed descriptions.
  assert m.get('description')
@@ -63,14 +68,14 @@ provenance=json.loads((ROOT/'artwork/thumbnails/provenance.json').read_text())
 assert len({item['game'] for item in provenance})==len(provenance)
 assert {item['game'] for item in provenance} <= set(recipes.values())
 for item in provenance:
- data=(ROOT/item['game']/'thumbnail.png').read_bytes()
+ data=(recipe_path(item['game'])/'thumbnail.png').read_bytes()
  assert data[:8]==b'\x89PNG\r\n\x1a\n'
  width,height=struct.unpack('>II',data[16:24]);assert 1<=width<=512 and 1<=height<=512
  assert hashlib.sha256(data).hexdigest()==item['thumbnail_sha256']
- notice=(ROOT/item['game']/'NOTICE').read_text()
+ notice=(recipe_path(item['game'])/'NOTICE').read_text()
  assert item['author'] in notice and item['license'].split('-')[0] in notice
 for game in catalog['games']:
- data=(ROOT/recipes[game['id']]/'thumbnail.png').read_bytes()
+ data=(recipe_path(recipes[game['id']])/'thumbnail.png').read_bytes()
  assert data[:8]==b'\x89PNG\r\n\x1a\n'
  width,height=struct.unpack('>II',data[16:24]);assert 1<=width<=512 and 1<=height<=512
 print(f'All {len(catalog["games"])} catalog thumbnails have bounded PNG dimensions; {len(provenance)} carry recorded provenance and notices.')
