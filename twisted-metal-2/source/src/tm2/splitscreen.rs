@@ -53,10 +53,10 @@ impl fmt::Debug for Layout {
 }
 
 
-pub fn layout_for_players(players: usize) -> Layout {
-    if players <= 1 {
+pub fn layout_for_players(players_local: usize) -> Layout {
+    if players_local <= 1 {
         Layout::FULL
-    } else if players == 2 {
+    } else if players_local == 2 {
         Layout::HORIZONTAL2
     } else {
         Layout::QUAD4
@@ -88,13 +88,13 @@ pub fn viewport(layout: Layout, player: usize, width: u32, height: u32) -> [u32;
     }
 }
 
-pub fn player_count(players: usize) -> usize {
-    if players == 0 {
+pub fn player_count(players_local: usize) -> usize {
+    if players_local == 0 {
         1
-    } else if players > MAX_PLAYERS {
+    } else if players_local > MAX_PLAYERS {
         MAX_PLAYERS
     } else {
-        players
+        players_local
     }
 }
 

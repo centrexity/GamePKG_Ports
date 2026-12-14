@@ -98,7 +98,7 @@ pub struct Glyph {
     pub u: u8,
     pub v: u8,
     pub w: u8,
-    pub h: u8,
+    pub h_local: u8,
     pub yoff: i16,
 }
 
@@ -106,7 +106,7 @@ pub struct Glyph {
 // derive attributes, so these are written out by hand.
 impl Clone for Glyph {
     fn clone(&self) -> Self {
-        Self { u: self.u.clone(), v: self.v.clone(), w: self.w.clone(), h: self.h.clone(), yoff: self.yoff.clone() }
+        Self { u: self.u.clone(), v: self.v.clone(), w: self.w.clone(), h_local: self.h.clone(), yoff: self.yoff.clone() }
     }
 }
 
@@ -193,7 +193,7 @@ const FONT_TABLE_DEFS: [(usize, u32, i32, bool); 5] = [
 ];
 
 fn empty_glyph() -> Glyph {
-    Glyph { u: 0, v: 0, w: 0, h: 0, yoff: 0 }
+    Glyph { u: 0, v: 0, w: 0, h_local: 0, yoff: 0 }
 }
 
 pub fn load_font_tables(exe: &[u8]) -> Option<FontTables> {
@@ -210,7 +210,7 @@ pub fn load_font_tables(exe: &[u8]) -> Option<FontTables> {
         while g < FONT_GLYPHS {
             let e = off + g * 6;
             let yoff = (exe[e + 4] as i16) | ((exe[e + 5] as i16) << 8);
-            glyphs[g] = Glyph { u: exe[e], v: exe[e + 1], w: exe[e + 2], h: exe[e + 3], yoff: yoff };
+            glyphs[g] = Glyph { u: exe[e], v: exe[e + 1], w: exe[e + 2], h_local: exe[e + 3], yoff: yoff };
             g = g + 1;
         }
         fonts[idx] = Some(FontTable { spacing: spacing, shell: shell, glyphs: glyphs });
@@ -424,14 +424,14 @@ pub struct Rect {
     pub x: i32,
     pub y: i32,
     pub w: i32,
-    pub h: i32,
+    pub h_local: i32,
 }
 
 // Manual Clone / Copy / PartialEq / Debug impls: the GamePKG source scanner rejects
 // derive attributes, so these are written out by hand.
 impl Clone for Rect {
     fn clone(&self) -> Self {
-        Self { x: self.x.clone(), y: self.y.clone(), w: self.w.clone(), h: self.h.clone() }
+        Self { x: self.x.clone(), y: self.y.clone(), w: self.w.clone(), h_local: self.h.clone() }
     }
 }
 
@@ -493,19 +493,19 @@ impl fmt::Debug for HudLayout {
 }
 
 
-pub fn hud_layout(viewport: [u32; 4]) -> HudLayout {
-    let x = viewport[0] as i32;
-    let y = viewport[1] as i32;
-    let w = viewport[2] as i32;
-    let h = viewport[3] as i32;
+pub fn hud_layout(viewport_local: [u32; 4]) -> HudLayout {
+    let x = viewport_local[0] as i32;
+    let y = viewport_local[1] as i32;
+    let w = viewport_local[2] as i32;
+    let h_local = viewport_local[3] as i32;
     HudLayout {
-        health_bar: Rect { x: x + 8, y: y + h - 20, w: 96, h: 8 },
-        turbo_bar: Rect { x: x + 8, y: y + h - 10, w: 96, h: 4 },
-        weapon: Rect { x: x + w - 40, y: y + h - 20, w: 32, h: 16 },
-        lives: Rect { x: x + w - 40, y: y + 8, w: 32, h: 10 },
-        timer: Rect { x: x + w / 2 - 20, y: y + 8, w: 40, h: 10 },
-        radar: Rect { x: x + w - 56, y: y + 24, w: 48, h: 48 },
-        speed: Rect { x: x + 8, y: y + 8, w: 48, h: 10 },
+        health_bar: Rect { x: x + 8, y: y + h_local - 20, w: 96, h_local: 8 },
+        turbo_bar: Rect { x: x + 8, y: y + h_local - 10, w: 96, h_local: 4 },
+        weapon: Rect { x: x + w - 40, y: y + h_local - 20, w: 32, h_local: 16 },
+        lives: Rect { x: x + w - 40, y: y + 8, w: 32, h_local: 10 },
+        timer: Rect { x: x + w / 2 - 20, y: y + 8, w: 40, h_local: 10 },
+        radar: Rect { x: x + w - 56, y: y + 24, w: 48, h_local: 48 },
+        speed: Rect { x: x + 8, y: y + 8, w: 48, h_local: 10 },
     }
 }
 

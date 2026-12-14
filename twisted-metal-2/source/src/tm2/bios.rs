@@ -20,7 +20,7 @@ pub struct BiosEvent {
 // derive attributes, so these are written out by hand.
 impl Clone for BiosEvent {
     fn clone(&self) -> Self {
-        Self { class: self.class.clone(), spec: self.spec.clone(), mode: self.mode.clone(), enabled: self.enabled.clone(), fired: self.fired.clone() }
+        Self { class: self.class.clone(), spec: self.spec.clone(), mode_local: self.mode.clone(), enabled: self.enabled.clone(), fired: self.fired.clone() }
     }
 }
 
@@ -34,7 +34,7 @@ impl PartialEq for BiosEvent {
 
 
 pub fn new_event() -> BiosEvent {
-    BiosEvent { class: 0, spec: 0, mode: 0, enabled: false, fired: false }
+    BiosEvent { class: 0, spec: 0, mode_local: 0, enabled: false, fired: false }
 }
 
 pub struct Bios {
@@ -80,11 +80,11 @@ impl Bios {
             self.critical_nesting = self.critical_nesting - 1;
         }
     }
-    pub fn open_event(&mut self, class: u32, spec: u32, mode: u32) -> i32 {
+    pub fn open_event(&mut self, class: u32, spec: u32, mode_local: u32) -> i32 {
         let mut i: usize = 0;
         while i < EVENT_COUNT {
             if !self.events[i].enabled && self.events[i].class == 0 && self.events[i].spec == 0 {
-                self.events[i] = BiosEvent { class: class, spec: spec, mode: mode, enabled: true, fired: false };
+                self.events[i] = BiosEvent { class: class, spec: spec, mode_local: mode_local, enabled: true, fired: false };
                 return i as i32;
             }
             i = i + 1;

@@ -717,9 +717,9 @@ pub fn height_at(t: &Terrain, x: i32, z: i32) -> Option<i32> {
     let mut best: Option<i32> = None;
     let mut i: usize = 0;
     while i < t.surface_count {
-        if let Some(h) = surface_height(&t.surfaces[i], x, z) {
-            if best.is_none() || h > crate::tm2::require(best) {
-                best = Some(h);
+        if let Some(h_local) = surface_height(&t.surfaces[i], x, z) {
+            if best.is_none() || h_local > crate::tm2::require(best) {
+                best = Some(h_local);
             }
         }
         i = i + 1;
@@ -735,9 +735,9 @@ pub fn height_at_masked(t: &Terrain, x: i32, z: i32, destroyed: &[bool; RMP_MAX_
     while i < t.surface_count {
         let s = t.surfaces[i];
         if !destroyed[s.index] {
-            if let Some(h) = surface_height(&s, x, z) {
-                if best.is_none() || h > crate::tm2::require(best) {
-                    best = Some(h);
+            if let Some(h_local) = surface_height(&s, x, z) {
+                if best.is_none() || h_local > crate::tm2::require(best) {
+                    best = Some(h_local);
                 }
             }
         }
@@ -751,10 +751,10 @@ pub fn surface_at(t: &Terrain, x: i32, z: i32) -> Option<Surface> {
     let mut best_h: i32 = 0;
     let mut i: usize = 0;
     while i < t.surface_count {
-        if let Some(h) = surface_height(&t.surfaces[i], x, z) {
-            if best.is_none() || h > best_h {
+        if let Some(h_local) = surface_height(&t.surfaces[i], x, z) {
+            if best.is_none() || h_local > best_h {
                 best = Some(t.surfaces[i]);
-                best_h = h;
+                best_h = h_local;
             }
         }
         i = i + 1;
@@ -783,11 +783,11 @@ pub fn route_coverage(t: &Terrain) -> [usize; 2] {
 // under the point means off-terrain: the caller decides whether
 // that is a fall (roofs, pits) or a respawn.
 pub fn collide_ground(t: &Terrain, x: i32, y: i32, z: i32) -> [i32; 2] {
-    if let Some(h) = height_at(t, x, z) {
-        if y <= h {
-            return [h, 1];
+    if let Some(h_local) = height_at(t, x, z) {
+        if y <= h_local {
+            return [h_local, 1];
         }
-        return [h, 0];
+        return [h_local, 0];
     }
     [y, 0]
 }

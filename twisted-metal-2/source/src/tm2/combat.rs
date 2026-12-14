@@ -76,7 +76,7 @@ impl fmt::Debug for WeaponKind {
 
 pub struct WEAPON {
     pub kind: WeaponKind,
-    pub damage: i32,
+    pub damage_local: i32,
     pub range: i32,
     pub ammo: i32,
 }
@@ -85,7 +85,7 @@ pub struct WEAPON {
 // derive attributes, so these are written out by hand.
 impl Clone for WEAPON {
     fn clone(&self) -> Self {
-        Self { kind: self.kind.clone(), damage: self.damage.clone(), range: self.range.clone(), ammo: self.ammo.clone() }
+        Self { kind: self.kind.clone(), damage_local: self.damage.clone(), range: self.range.clone(), ammo: self.ammo.clone() }
     }
 }
 
@@ -111,19 +111,19 @@ impl Copy for WEAPON {}
 // 0 here and fire_weapon refuses it - see fire_remote_bomb.
 pub fn weapon_stats(kind: WeaponKind) -> WEAPON {
     if kind == WeaponKind::MACHINE_GUN {
-        WEAPON { kind: kind, damage: 2, range: 4096, ammo: -1 }
+        WEAPON { kind: kind, damage_local: 2, range: 4096, ammo: -1 }
     } else if kind == WeaponKind::MISSILES {
-        WEAPON { kind: kind, damage: 7, range: 8192, ammo: 10 }
+        WEAPON { kind: kind, damage_local: 7, range: 8192, ammo: 10 }
     } else if kind == WeaponKind::HOMING {
-        WEAPON { kind: kind, damage: 10, range: 8192, ammo: 5 }
+        WEAPON { kind: kind, damage_local: 10, range: 8192, ammo: 5 }
     } else if kind == WeaponKind::NAPALM {
-        WEAPON { kind: kind, damage: 10, range: 4096, ammo: 5 }
+        WEAPON { kind: kind, damage_local: 10, range: 4096, ammo: 5 }
     } else if kind == WeaponKind::REMOTE_BOMB {
-        WEAPON { kind: kind, damage: 0, range: 0, ammo: 3 }
+        WEAPON { kind: kind, damage_local: 0, range: 0, ammo: 3 }
     } else if kind == WeaponKind::POWER_MISSILES {
-        WEAPON { kind: kind, damage: 15, range: 8192, ammo: 3 }
+        WEAPON { kind: kind, damage_local: 15, range: 8192, ammo: 3 }
     } else {
-        WEAPON { kind: kind, damage: 0, range: 0, ammo: 0 }
+        WEAPON { kind: kind, damage_local: 0, range: 0, ammo: 0 }
     }
 }
 
@@ -589,13 +589,13 @@ pub fn ammo_capacity() -> i32 {
 }
 
 pub fn ammo_held(v: &Vehicle) -> i32 {
-    let mut held: i32 = 0;
+    let mut held_local: i32 = 0;
     let mut i: usize = 1;
     while i < 6 {
-        held = held + v.ammo[i];
+        held_local = held_local + v.ammo[i];
         i = i + 1;
     }
-    held
+    held_local
 }
 
 // Give a weapon pickup's ammo to a car. Returns false

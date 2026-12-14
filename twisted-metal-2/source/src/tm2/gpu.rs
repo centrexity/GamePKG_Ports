@@ -82,9 +82,9 @@ impl Gpu {
         let index = (y as usize) * VRAM_WIDTH + (x as usize);
         self.vram[index] = colour;
     }
-    pub fn fill_rect(&mut self, x: i32, y: i32, w: i32, h: i32, colour: u16) {
+    pub fn fill_rect(&mut self, x: i32, y: i32, w: i32, h_local: i32, colour: u16) {
         let mut yy = y;
-        while yy < y + h {
+        while yy < y + h_local {
             let mut xx = x;
             while xx < x + w {
                 self.plot(xx, yy, colour);
@@ -479,9 +479,9 @@ impl Gpu {
         }
         self.vram[(self.clut_y as usize) * VRAM_WIDTH + (x as usize)]
     }
-    pub fn load_image(&mut self, x: i32, y: i32, w: i32, h: i32, pixels: &[u16]) {
+    pub fn load_image(&mut self, x: i32, y: i32, w: i32, h_local: i32, pixels: &[u16]) {
         let mut row: i32 = 0;
-        while row < h {
+        while row < h_local {
             let mut col: i32 = 0;
             while col < w {
                 let idx = (row as usize) * (w as usize) + (col as usize);
@@ -624,8 +624,8 @@ impl Gpu {
             let x = ((words[1] as i16) as i32) + self.offset_x;
             let y = (((words[1] >> 16) as i16) as i32) + self.offset_y;
             let w = (words[2] & 0xffff) as i32;
-            let h = ((words[2] >> 16) & 0xffff) as i32;
-            self.fill_rect(x, y, w, h, c);
+            let h_local = ((words[2] >> 16) & 0xffff) as i32;
+            self.fill_rect(x, y, w, h_local, c);
             return 3;
         }
         if cmd == 5 && sub == 0 {
@@ -634,8 +634,8 @@ impl Gpu {
             let x = (words[1] as i16) as i32;
             let y = ((words[1] >> 16) as i16) as i32;
             let w = (words[2] & 0xffff) as usize;
-            let h = ((words[2] >> 16) & 0xffff) as usize;
-            let count = (w * h + 1) / 2;
+            let h_local = ((words[2] >> 16) & 0xffff) as usize;
+            let count = (w * h_local + 1) / 2;
             let mut pix: Vec<u16> = Vec::new();
             let mut i: usize = 0;
             while i < count && 3 + i < words.len() {
@@ -645,11 +645,11 @@ impl Gpu {
             }
             let mut flat: Vec<u16> = Vec::new();
             let mut j: usize = 0;
-            while j < w * h && j < pix.len() {
+            while j < w * h_local && j < pix.len() {
                 flat.extend([pix[j]]);
                 j = j + 1;
             }
-            self.load_image(x, y, w as i32, h as i32, &flat);
+            self.load_image(x, y, w as i32, h_local as i32, &flat);
             return 3 + count;
         }
         if cmd == 6 && sub == 0 {
@@ -667,8 +667,8 @@ impl Gpu {
             let x = (words[1] as i16) as i32;
             let y = ((words[1] >> 16) as i16) as i32;
             let w = (words[2] & 0xffff) as i32;
-            let h = ((words[2] >> 16) & 0xffff) as i32;
-            self.fill_rect(x, y, w, h, c);
+            let h_local = ((words[2] >> 16) & 0xffff) as i32;
+            self.fill_rect(x, y, w, h_local, c);
             return 3;
         }
         1

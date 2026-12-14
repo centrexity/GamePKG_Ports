@@ -35,9 +35,9 @@ pub fn is_terminator(next: u32) -> bool {
 // Returns the packets in order, or an empty vec if the start is out
 // of range. Stops at the terminator, at a zero-length packet with a
 // terminator, or after DMA_MAX_PACKETS packets (guard against loops).
-pub fn walk_chain(memory: &[u32], start: usize) -> Vec<DmaPacket> {
+pub fn walk_chain(memory: &[u32], start_local: usize) -> Vec<DmaPacket> {
     let mut packets: Vec<DmaPacket> = Vec::new();
-    let mut index = start;
+    let mut index = start_local;
     let mut guard: usize = 0;
     while index < memory.len() && guard < DMA_MAX_PACKETS {
         guard = guard + 1;

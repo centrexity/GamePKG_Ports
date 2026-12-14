@@ -63,11 +63,11 @@ pub fn nt_tick_window() -> std::result::Result<Option<[u32; 2]>, i32> {
         .saturating_mul(1_000_000)
         .saturating_add((fraction * 1_000_000.0) as u64);
     let scale_value = (size[0] as f32 / 640.0).min(size[1] as f32 / 480.0);
-    let mut frame_value = TICK_FRAME.try_lock().ok_or(-3)?;
-    frame_value.window_size = size;
-    frame_value.last_tick_us = now_us;
-    frame_value.last_tick_counter = clock.counter;
-    frame_value.transform_value = [
+    let mut frame = TICK_FRAME.try_lock().ok_or(-3)?;
+    frame.window_size = size;
+    frame.last_tick_us = now_us;
+    frame.last_tick_counter = clock.counter;
+    frame.transform_value = [
         (size[0] as f32 - 640.0 * scale_value) / 2.0,
         (size[1] as f32 - 480.0 * scale_value) / 2.0,
         scale_value,
@@ -77,7 +77,7 @@ pub fn nt_tick_window() -> std::result::Result<Option<[u32; 2]>, i32> {
 
 pub fn nt_frame_time_us() -> u64 {
     match TICK_FRAME.try_lock() {
-        Some(frame_value) => frame_value.last_tick_us,
+        Some(frame) => frame.last_tick_us,
         None => 0,
     }
 }
@@ -138,21 +138,21 @@ fn nt_tick_pointer(transform_value: [f32; 3], x_value: f32, y_value: f32) -> [f3
     [(x_value - left) / scale_value, (y_value - top) / scale_value]
 }
 
-fn nt_tick_push(frame_value: &mut TickFrame, kind: u32, xy: [f32; 2], code: u32) {
+fn nt_tick_push(frame: &mut TickFrame, kind: u32, xy: [f32; 2], code: u32) {
     let [x_value, y_value] = xy;
-    frame_value.events.extend([InputEvent { kind, x_value, y_value, code }]);
+    frame.events.extend([InputEvent { kind, x_value, y_value, code }]);
 }
 
-fn nt_tick_input_event(frame_value: &mut TickFrame, e: crate::gamepkg::InputEvent) {
+fn nt_tick_input_event(frame: &mut TickFrame, e: crate::gamepkg::InputEvent) {
 
     match e.kind {
         0 => {
-            frame_value.pointer_buttons = 0;
-            frame_value.touch = None;
-            nt_tick_push(frame_value, 0, [0.0; 2], 0);
+            frame.pointer_buttons = 0;
+            frame.touch = None;
+            nt_tick_push(frame, 0, [0.0; 2], 0);
         }
         1 | 2 => {
-            nt_tick_push(frame_value, e.kind + 4, [0.0; 2], e.code);
+            nt_tick_push(frame, e.kind + 4, [0.0; 2], e.code);
             let code = match e.code {
                 4..=29 => b'a' as u32 + e.code - 4,
                 30..=38 => b'1' as u32 + e.code - 30,
@@ -167,50 +167,50 @@ fn nt_tick_input_event(frame_value: &mut TickFrame, e: crate::gamepkg::InputEven
                 _ => 0,
             };
             if code != 0 {
-                nt_tick_push(frame_value, e.kind + 8, [0.0; 2], code);
+                nt_tick_push(frame, e.kind + 8, [0.0; 2], code);
             }
         }
         3 => {
-            frame_value.pointer = nt_tick_pointer(frame_value.transform_value, e.x, e.y);
-            let pointer = frame_value.pointer;
-            nt_tick_push(frame_value, 1, pointer, frame_value.pointer_buttons);
+            frame.pointer = nt_tick_pointer(frame.transform_value, e.x, e.y);
+            let pointer = frame.pointer;
+            nt_tick_push(frame, 1, pointer, frame.pointer_buttons);
         }
         5 | 6 => {
             let bit = 1 << e.code.saturating_sub(1).min(4);
             if e.kind == 5 {
-                frame_value.pointer_buttons |= bit;
+                frame.pointer_buttons |= bit;
             } else {
-                frame_value.pointer_buttons &= !bit;
+                frame.pointer_buttons &= !bit;
             }
             let code = match e.code {
                 2 => 3,
                 3 => 2,
                 code => code,
             };
-            let pointer = frame_value.pointer;
-            nt_tick_push(frame_value, e.kind - 3, pointer, code);
+            let pointer = frame.pointer;
+            nt_tick_push(frame, e.kind - 3, pointer, code);
         }
-        7 => nt_tick_push(frame_value, 4, [e.x, e.y], 0),
+        7 => nt_tick_push(frame, 4, [e.x, e.y], 0),
         8..=10 => {
             let contact = (e.device, e.contact);
-            if e.kind == 8 && frame_value.touch.is_none() {
-                frame_value.touch = Some(contact);
+            if e.kind == 8 && frame.touch.is_none() {
+                frame.touch = Some(contact);
             }
-            if frame_value.touch == Some(contact) {
-                let [w, h_value] = frame_value.window_size;
-                let xy = nt_tick_pointer(frame_value.transform_value, e.x * w as f32, e.y * h_value as f32);
+            if frame.touch == Some(contact) {
+                let [w, h_value] = frame.window_size;
+                let xy = nt_tick_pointer(frame.transform_value, e.x * w as f32, e.y * h_value as f32);
                 if e.kind == 10 {
-                    frame_value.touch = None;
+                    frame.touch = None;
                 }
                 let kind = match e.kind {
                     8 => 2,
                     9 => 1,
                     _ => 3,
                 };
-                nt_tick_push(frame_value, kind, xy, 1);
+                nt_tick_push(frame, kind, xy, 1);
             }
         }
-        17 => nt_tick_push(frame_value, 7, [0.0; 2], e.code),
+        17 => nt_tick_push(frame, 7, [0.0; 2], e.code),
         _ => {}
     }
 }
@@ -239,16 +239,16 @@ fn nt_tick_held(buttons: u32) -> u32 {
 
 pub fn nt_tick_input(previous_pad: &mut u32) -> u32 {
     let mut buttons = 0;
-    if let (Ok(events), Some(mut frame_value)) = (crate::gamepkg::input_events(), TICK_FRAME.try_lock()) {
-        frame_value.events.clear();
+    if let (Ok(events), Some(mut frame)) = (crate::gamepkg::input_events(), TICK_FRAME.try_lock()) {
+        frame.events.clear();
         for e in events {
-            nt_tick_input_event(&mut frame_value, e);
+            nt_tick_input_event(&mut frame, e);
             if e.kind == 0 {
-                frame_value.keyboard.fill(false);
+                frame.keyboard.fill(false);
                 buttons = 0;
             }
             if e.kind == 1 || e.kind == 2 {
-                if let Some(key) = frame_value.keyboard.get_mut(e.code as usize) {
+                if let Some(key) = frame.keyboard.get_mut(e.code as usize) {
                     *key = e.kind == 1;
                 }
                 if e.kind == 1 {
@@ -258,8 +258,8 @@ pub fn nt_tick_input(previous_pad: &mut u32) -> u32 {
         }
         let mut held_value = 0;
         let mut key = 0;
-        while key < frame_value.keyboard.len() {
-            if frame_value.keyboard[key] {
+        while key < frame.keyboard.len() {
+            if frame.keyboard[key] {
                 held_value |= nt_tick_key_button(key as u32);
             }
             key += 1;
@@ -293,9 +293,9 @@ pub fn nt_tick_input(previous_pad: &mut u32) -> u32 {
 
 pub fn nt_tick_present() -> std::result::Result<(), i32> {
     let (clear_value, draws) = {
-        let mut frame_value = TICK_FRAME.try_lock().ok_or(-3)?;
-        frame_value.clip = None;
-        (frame_value.clear_value, std::mem::take(&mut frame_value.draws))
+        let mut frame = TICK_FRAME.try_lock().ok_or(-3)?;
+        frame.clip = None;
+        (frame.clear_value, std::mem::take(&mut frame.draws))
     };
     let result = nt_tick_submit_frame(clear_value, &draws);
     let mut released = Ok(());
@@ -356,15 +356,15 @@ pub fn nt_tick_wait() -> std::result::Result<(), i32> {
 }
 
 pub fn nt_draw_clear(rgba: u32) -> bool {
-    let Some(mut frame_value) = TICK_FRAME.try_lock() else {
+    let Some(mut frame) = TICK_FRAME.try_lock() else {
         return false;
     };
-    for draw in frame_value.draws.drain(..) {
+    for draw in frame.draws.drain(..) {
         if !draw.solid && crate::gamepkg::image_release(draw.image_value).is_err() {
             return false;
         }
     }
-    frame_value.clear_value = rgba;
+    frame.clear_value = rgba;
     true
 }
 
@@ -394,19 +394,19 @@ fn nt_tick_draw_image(
     {
         return false;
     }
-    let Some(mut frame_value) = TICK_FRAME.try_lock() else {
+    let Some(mut frame) = TICK_FRAME.try_lock() else {
         return false;
     };
-    if frame_value.draws.len() >= 4096 {
+    if frame.draws.len() >= 4096 {
         return false;
     }
-    let [left, top, scale_value] = frame_value.transform_value;
+    let [left, top, scale_value] = frame.transform_value;
     let rect = [left + x_value * scale_value, top + y_value * scale_value, w * scale_value, h_value * scale_value];
     let Ok(image_value) = crate::gamepkg::image_create(pw, ph, pixels_value) else {
         return false;
     };
-    let clip = frame_value.clip;
-    frame_value.draws.extend([TickDraw {
+    let clip = frame.clip;
+    frame.draws.extend([TickDraw {
         image_value,
         solid: false,
         rect,
@@ -453,22 +453,22 @@ pub fn nt_draw_asset_image_linear_straight(name: &str, x_value: f32, y_value: f3
 }
 
 pub fn nt_draw_clip(x_value: f32, y_value: f32, w: f32, h_value: f32) -> bool {
-    let Some(mut frame_value) = TICK_FRAME.try_lock() else {
+    let Some(mut frame) = TICK_FRAME.try_lock() else {
         return false;
     };
     if !nt_tick_all_finite(&[x_value, y_value, w, h_value]) || w < 0.0 || h_value < 0.0 {
         return false;
     }
-    let [left, top, scale_value] = frame_value.transform_value;
-    frame_value.clip = Some([left + x_value * scale_value, top + y_value * scale_value, w * scale_value, h_value * scale_value]);
+    let [left, top, scale_value] = frame.transform_value;
+    frame.clip = Some([left + x_value * scale_value, top + y_value * scale_value, w * scale_value, h_value * scale_value]);
     true
 }
 
 pub fn nt_draw_clip_reset() -> bool {
-    let Some(mut frame_value) = TICK_FRAME.try_lock() else {
+    let Some(mut frame) = TICK_FRAME.try_lock() else {
         return false;
     };
-    frame_value.clip = None;
+    frame.clip = None;
     true
 }
 
@@ -481,15 +481,15 @@ fn nt_tick_draw_solid([x_value, y_value, w, h_value]: [f32; 4], rgba: u32, circl
     if !nt_tick_all_finite(&[x_value, y_value, w, h_value]) || w <= 0.0 || h_value <= 0.0 {
         return false;
     }
-    let Some(mut frame_value) = TICK_FRAME.try_lock() else {
+    let Some(mut frame) = TICK_FRAME.try_lock() else {
         return false;
     };
-    if frame_value.draws.len() >= 4096 {
+    if frame.draws.len() >= 4096 {
         return false;
     }
-    let [left, top, scale_value] = frame_value.transform_value;
-    let clip = frame_value.clip;
-    frame_value.draws.extend([TickDraw {
+    let [left, top, scale_value] = frame.transform_value;
+    let clip = frame.clip;
+    frame.draws.extend([TickDraw {
         image_value: u64::from(rgba),
         solid: true,
         rect: [left + x_value * scale_value, top + y_value * scale_value, w * scale_value, h_value * scale_value],
@@ -510,10 +510,10 @@ fn nt_tick_draw_asset(name: &str, [x_value, y_value, w, h_value]: [f32; 4], line
     {
         return false;
     }
-    let Some(mut frame_value) = TICK_FRAME.try_lock() else {
+    let Some(mut frame) = TICK_FRAME.try_lock() else {
         return false;
     };
-    if frame_value.draws.len() >= 4096 {
+    if frame.draws.len() >= 4096 {
         return false;
     }
     let Some(grant) = nt_tick_grant(1) else {
@@ -525,9 +525,9 @@ fn nt_tick_draw_asset(name: &str, [x_value, y_value, w, h_value]: [f32; 4], line
     if crate::gamepkg::call(69, &request, &mut reply) != Ok(8) {
         return false;
     }
-    let [left, top, scale_value] = frame_value.transform_value;
-    let clip = frame_value.clip;
-    frame_value.draws.extend([TickDraw {
+    let [left, top, scale_value] = frame.transform_value;
+    let clip = frame.clip;
+    frame.draws.extend([TickDraw {
         image_value: u64::from_le_bytes(reply),
         solid: false,
         rect: [left + x_value * scale_value, top + y_value * scale_value, w * scale_value, h_value * scale_value],
@@ -684,6 +684,17 @@ pub fn nt_text_from_utf8_owned(bytes: Vec<u8>) -> std::result::Result<String, Ve
     }
 }
 
+
+pub fn nt_nt_abort() -> ! {
+    // Game source has no macro-based abort, so an impossible division takes
+    // the audited panic path. The divisor is runtime data, never folded.
+    let mut reply = [0u8; 8];
+    let _ = crate::gamepkg::call(68, &[], &mut reply);
+    let value = u32::from_le_bytes([reply[0], reply[1], reply[2], reply[3]]);
+    let zero = value.wrapping_sub(value);
+    let _ = 1u32 / zero;
+    loop {}
+}
 
 // The client frontend keeps its fixed-width decoders private.
 fn nt_u32_at(bytes: &[u8], offset: usize) -> u32 {

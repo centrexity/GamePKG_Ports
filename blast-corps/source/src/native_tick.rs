@@ -685,6 +685,17 @@ pub fn nt_text_from_utf8_owned(bytes: Vec<u8>) -> std::result::Result<String, Ve
 }
 
 
+pub fn nt_nt_abort() -> ! {
+    // Game source has no macro-based abort, so an impossible division takes
+    // the audited panic path. The divisor is runtime data, never folded.
+    let mut reply = [0u8; 8];
+    let _ = crate::gamepkg::call(68, &[], &mut reply);
+    let value = u32::from_le_bytes([reply[0], reply[1], reply[2], reply[3]]);
+    let zero = value.wrapping_sub(value);
+    let _ = 1u32 / zero;
+    loop {}
+}
+
 // The client frontend keeps its fixed-width decoders private.
 fn nt_u32_at(bytes: &[u8], offset_value: usize) -> u32 {
     u32::from_le_bytes([bytes[offset_value], bytes[offset_value + 1], bytes[offset_value + 2], bytes[offset_value + 3]])

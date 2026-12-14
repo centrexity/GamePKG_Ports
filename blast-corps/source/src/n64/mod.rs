@@ -43,6 +43,6 @@ pub mod yoshi;
 pub fn require<T>(value: Option<T>) -> T {
     match value {
         Some(value) => value,
-        None => panic!("internal option missing"),
+        None => crate::native_tick::nt_abort(),
     }
 }

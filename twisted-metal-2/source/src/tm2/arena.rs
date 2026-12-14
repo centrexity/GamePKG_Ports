@@ -141,7 +141,7 @@ pub fn terrain_file(prefix: &str, suffix: &str, out: &mut [u8]) -> usize {
     n
 }
 
-pub fn find_da_entry<'a>(names: &[&'a [u8]], entries: &'a [DirEntry], wanted: &[u8]) -> Option<&'a DirEntry> {
+pub fn find_da_entry_local<'a>(names: &[&'a [u8]], entries: &'a [DirEntry], wanted: &[u8]) -> Option<&'a DirEntry> {
     let mut i: usize = 0;
     while i < names.len() && i < entries.len() {
         if names[i].len() == wanted.len() {

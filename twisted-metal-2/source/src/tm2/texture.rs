@@ -45,20 +45,20 @@ fn read_u32_le(data: &[u8], off: usize) -> u32 {
     u32::from_le_bytes([data[off], data[off + 1], data[off + 2], data[off + 3]])
 }
 
-fn page_width_px(fmt: u32) -> u32 {
-    if fmt == 0 {
+fn page_width_px(fmt_local: u32) -> u32 {
+    if fmt_local == 0 {
         256
-    } else if fmt == 1 {
+    } else if fmt_local == 1 {
         128
     } else {
         64
     }
 }
 
-fn fmt_bpp(fmt: u32) -> u32 {
-    if fmt == 0 {
+fn fmt_bpp(fmt_local: u32) -> u32 {
+    if fmt_local == 0 {
         4
-    } else if fmt == 1 {
+    } else if fmt_local == 1 {
         8
     } else {
         16
@@ -80,7 +80,7 @@ pub struct TexImage {
     pub clut_y: i32,
     pub npal: usize,
     pub per: usize,
-    pub clut_count: usize,
+    pub clut_count_local: usize,
     pub clut: [u16; TIM_MAX_CLUT],
     pub indices: Vec<u16>,
 }
@@ -89,7 +89,7 @@ pub struct TexImage {
 // derive attributes, so these are written out by hand.
 impl Clone for TexImage {
     fn clone(&self) -> Self {
-        Self { x_px: self.x_px.clone(), y: self.y.clone(), width: self.width.clone(), height: self.height.clone(), bpp: self.bpp.clone(), clut_x: self.clut_x.clone(), clut_y: self.clut_y.clone(), npal: self.npal.clone(), per: self.per.clone(), clut_count: self.clut_count.clone(), clut: self.clut.clone(), indices: self.indices.clone() }
+        Self { x_px: self.x_px.clone(), y: self.y.clone(), width: self.width.clone(), height: self.height.clone(), bpp: self.bpp.clone(), clut_x: self.clut_x.clone(), clut_y: self.clut_y.clone(), npal: self.npal.clone(), per: self.per.clone(), clut_count_local: self.clut_count.clone(), clut: self.clut.clone(), indices: self.indices.clone() }
     }
 }
 
@@ -310,14 +310,14 @@ impl TextureSet {
     pub fn image_at_uv(&self, tpage: u32, u: u32, v: u32) -> Option<usize> {
         let page_x = tpage & 0xf;
         let page_y = (tpage >> 4) & 1;
-        let fmt = (tpage >> 7) & 3;
-        if fmt == 3 {
+        let fmt_local = (tpage >> 7) & 3;
+        if fmt_local == 3 {
             return None;
         }
-        let pw = page_width_px(fmt);
+        let pw = page_width_px(fmt_local);
         let ax = page_x * pw + (u & (pw - 1));
         let ay = page_y * 256 + v;
-        self.image_at(fmt_bpp(fmt), ax, ay)
+        self.image_at(fmt_bpp(fmt_local), ax, ay)
     }
 
     // Build the spatial index over images. Call after all
@@ -394,8 +394,8 @@ impl TextureSet {
             if o + 4 > tms.len() {
                 break;
             }
-            let sz = read_u32_le(tms, o) as usize;
-            if sz == 0 || o + 4 + sz > tms.len() {
+            let sz_local = read_u32_le(tms, o) as usize;
+            if sz_local == 0 || o + 4 + sz_local > tms.len() {
                 break;
             }
             let tim_off = o + 4;
@@ -407,7 +407,7 @@ impl TextureSet {
                     added = added + 1;
                 }
             }
-            o = o + 4 + sz;
+            o = o + 4 + sz_local;
             i = i + 1;
         }
         added
@@ -420,8 +420,8 @@ impl TextureSet {
     // caller has already registered the palette, or - for key
     // reuse - the earlier copy's palette is the one the prims
     // sample, so this image's palette must NOT be registered.
-    fn register_tim_image(&mut self, tim: &crate::tm2::assets::TimImage, data: &[u8], x_px: u32, y: u32, clut_x: i32, clut_y: i32, add_clut: bool) {
-        if add_clut {
+    fn register_tim_image(&mut self, tim: &crate::tm2::assets::TimImage, data: &[u8], x_px: u32, y: u32, clut_x: i32, clut_y: i32, add_clut_local: bool) {
+        if add_clut_local {
             self.add_clut_at(tim, clut_x, clut_y);
         }
         let mut indices: Vec<u16> = Vec::new();
@@ -442,7 +442,7 @@ impl TextureSet {
             clut_y: clut_y,
             npal: tim.npal,
             per: tim.per,
-            clut_count: tim.clut_count,
+            clut_count_local: tim.clut_count,
             clut: tim.clut,
             indices: indices,
         }]);
@@ -490,11 +490,11 @@ impl TextureSet {
             let b = boxes[bi];
             let page_x = b.tpage & 0xf;
             let page_y = (b.tpage >> 4) & 1;
-            let fmt = (b.tpage >> 7) & 3;
-            let pw = page_width_px(fmt);
+            let fmt_local = (b.tpage >> 7) & 3;
+            let pw = page_width_px(fmt_local);
             let umin = b.umin & (pw - 1);
             let umax = b.umax & (pw - 1);
-            if fmt == 3 || umin > umax {
+            if fmt_local == 3 || umin > umax {
                 ax0.extend([0]);
                 ay0.extend([0]);
                 ax1.extend([0]);
@@ -510,7 +510,7 @@ impl TextureSet {
                 ay0.extend([y0]);
                 ax1.extend([x1]);
                 ay1.extend([y1]);
-                bfmt.extend([fmt]);
+                bfmt.extend([fmt_local]);
                 barea.extend([(x1 - x0 + 1) * (y1 - y0 + 1)]);
             }
             bi = bi + 1;
@@ -669,11 +669,11 @@ impl TextureSet {
     pub fn lookup(&self, tpage: u32, clut: u32, u: u32, v: u32) -> Option<(usize, u32, u32, usize, usize)> {
         let page_x = tpage & 0xf;
         let page_y = (tpage >> 4) & 1;
-        let fmt = (tpage >> 7) & 3;
-        if fmt == 3 {
+        let fmt_local = (tpage >> 7) & 3;
+        if fmt_local == 3 {
             return None;
         }
-        let pw = page_width_px(fmt);
+        let pw = page_width_px(fmt_local);
         let ox = page_x * pw;
         let oy = page_y * 256;
         // The UV wraps within the page: an 8bpp page is 128
@@ -685,7 +685,7 @@ impl TextureSet {
         let u = u & (pw - 1);
         let ax = ox + u;
         let ay = oy + v;
-        let want_bpp = fmt_bpp(fmt);
+        let want_bpp = fmt_bpp(fmt_local);
         let (clut_idx, pal) = match self.palette_for(clut, want_bpp) {
             Some(p) => p,
             None => return None,
@@ -706,15 +706,15 @@ impl TextureSet {
     pub fn point_hits(&self, tpage: u32, u: u32, v: u32) -> bool {
         let page_x = tpage & 0xf;
         let page_y = (tpage >> 4) & 1;
-        let fmt = (tpage >> 7) & 3;
-        if fmt == 3 {
+        let fmt_local = (tpage >> 7) & 3;
+        if fmt_local == 3 {
             return false;
         }
-        let pw = page_width_px(fmt);
+        let pw = page_width_px(fmt_local);
         // UV wraps within the page (see lookup).
         let ax = page_x * pw + (u & (pw - 1));
         let ay = page_y * 256 + v;
-        let want_bpp = fmt_bpp(fmt);
+        let want_bpp = fmt_bpp(fmt_local);
         let mut i: usize = 0;
         while i < self.images.len() {
             let im = &self.images[i];
@@ -764,11 +764,11 @@ impl TextureSet {
     // prim's palette. Returns black when the point is in no
     // image or the palette is not loaded.
     pub fn sample_at(&self, tpage: u32, clut: u32, ax: u32, ay: u32) -> u16 {
-        let fmt = (tpage >> 7) & 3;
-        if fmt == 3 {
+        let fmt_local = (tpage >> 7) & 3;
+        if fmt_local == 3 {
             return 0;
         }
-        let bpp = fmt_bpp(fmt);
+        let bpp = fmt_bpp(fmt_local);
         let (clut_idx, pal) = match self.palette_for(clut, bpp) {
             Some(p) => p,
             None => return 0,
@@ -866,9 +866,9 @@ impl VramMap {
         let i = VramMap::bit_index(x, y);
         (self.bits[i >> 6] >> (i & 63)) & 1 == 0
     }
-    pub fn mark_rect(&mut self, x: u32, y: u32, w: u32, h: u32) {
+    pub fn mark_rect(&mut self, x: u32, y: u32, w: u32, h_local: u32) {
         let mut yy = y;
-        while yy < y + h && yy < VRAM_ROWS {
+        while yy < y + h_local && yy < VRAM_ROWS {
             let mut xx = x;
             while xx < x + w && xx < VRAM_COLS {
                 let i = VramMap::bit_index(xx, yy);
@@ -894,8 +894,8 @@ impl VramMap {
     // each column is tried top to bottom before the next
     // column. The spot test is the top-left texel only
     // (bitmapIsFreeXY); the whole rect is then marked used.
-    pub fn place_pixels(&mut self, w: u32, h: u32) -> Option<(u32, u32)> {
-        if w == 0 || h == 0 || w > VRAM_COLS || h > VRAM_ROWS { return None; }
+    pub fn place_pixels(&mut self, w: u32, h_local: u32) -> Option<(u32, u32)> {
+        if w == 0 || h_local == 0 || w > VRAM_COLS || h_local > VRAM_ROWS { return None; }
         let mut pass = 0u32;
         while pass < 2 {
             let px0 = if pass == 0 { 960 } else { 0 };
@@ -906,10 +906,10 @@ impl VramMap {
                     let mut y = 256;
                     while y < VRAM_ROWS {
                         if self.is_free(x, y) {
-                            self.mark_rect(x, y, w, h);
+                            self.mark_rect(x, y, w, h_local);
                             return Some((x, y));
                         }
-                        y = y + h;
+                        y = y + h_local;
                     }
                     x = x + w;
                 }
@@ -923,7 +923,7 @@ impl VramMap {
     // step h (1), x step w. Same top-left test.
     pub fn place_clut(&mut self, w: u32) -> Option<(u32, u32)> {
         if w == 0 || w > VRAM_COLS { return None; }
-        let h = 1u32;
+        let h_local = 1u32;
         let mut py = 0u32;
         while py < VRAM_ROWS {
             let mut px = 0u32;
@@ -933,12 +933,12 @@ impl VramMap {
                     let mut x = px;
                     while x < px + 256 && x < VRAM_COLS {
                         if self.is_free(x, y) {
-                            self.mark_rect(x, y, w, h);
+                            self.mark_rect(x, y, w, h_local);
                             return Some((x, y));
                         }
                         x = x + w;
                     }
-                    y = y + h;
+                    y = y + h_local;
                 }
                 px = px + 256;
             }
@@ -956,10 +956,10 @@ fn tms_fmt(tim: &crate::tm2::assets::TimImage) -> u32 {
     if tim.bpp == 4 { 0 } else if tim.bpp == 8 { 1 } else { 2 }
 }
 
-fn tms_page(x_cols: u32, y: u32, fmt: u32) -> u32 {
+fn tms_page(x_cols: u32, y: u32, fmt_local: u32) -> u32 {
     // GetTPage(mode, 0, x, y) & 0x1F: page bits 0..3 are x/64,
     // bit 4 is y/256, bits 7..8 are the format.
-    (x_cols / 64) | ((y / 256) << 4) | (fmt << 7)
+    (x_cols / 64) | ((y / 256) << 4) | (fmt_local << 7)
 }
 
 pub struct CarPlaceStats {
@@ -1017,8 +1017,8 @@ impl TextureSet {
         let mut i: usize = 0;
         while i < count {
             if o + 4 > tms.len() { break; }
-            let sz = read_u32_le(tms, o) as usize;
-            if sz == 0 || o + 4 + sz > tms.len() { break; }
+            let sz_local = read_u32_le(tms, o) as usize;
+            if sz_local == 0 || o + 4 + sz_local > tms.len() { break; }
             let key = read_u32_le(tms, 16 + 4 * i);
             let tim_off = o + 4;
             if let Some(tim) = parse_tim(tms, tim_off) {
@@ -1042,7 +1042,7 @@ impl TextureSet {
                     loaded = loaded + 1;
                 }
             }
-            o = o + 4 + sz;
+            o = o + 4 + sz_local;
             i = i + 1;
         }
         loaded
@@ -1066,8 +1066,8 @@ impl TextureSet {
         let mut i: usize = 0;
         while i < count {
             if o + 4 > tms.len() { break; }
-            let sz = read_u32_le(tms, o) as usize;
-            if sz == 0 || o + 4 + sz > tms.len() { break; }
+            let sz_local = read_u32_le(tms, o) as usize;
+            if sz_local == 0 || o + 4 + sz_local > tms.len() { break; }
             let key = read_u32_le(tms, 16 + 4 * i);
             let tim_off = o + 4;
             if let Some(tim) = parse_tim(tms, tim_off) {
@@ -1117,7 +1117,7 @@ impl TextureSet {
                     stats.slots.extend([None]);
                 }
             }
-            o = o + 4 + sz;
+            o = o + 4 + sz_local;
             i = i + 1;
         }
         stats

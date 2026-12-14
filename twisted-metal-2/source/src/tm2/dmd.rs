@@ -371,7 +371,7 @@ pub struct DmdMesh {
     pub normal_off: usize,
     pub prim_off: usize,
     pub prim_count: usize,
-    pub scale: u32,
+    pub scale_local: u32,
     pub fields: [i32; 5],
     pub trans: [i32; 3],
     pub rot: [i16; 9],
@@ -389,7 +389,7 @@ pub struct DmdMesh {
 // derive attributes, so these are written out by hand.
 impl Clone for DmdMesh {
     fn clone(&self) -> Self {
-        Self { offset: self.offset.clone(), group_offset: self.group_offset.clone(), center: self.center.clone(), vert_off: self.vert_off.clone(), normal_off: self.normal_off.clone(), prim_off: self.prim_off.clone(), prim_count: self.prim_count.clone(), scale: self.scale.clone(), fields: self.fields.clone(), trans: self.trans.clone(), rot: self.rot.clone(), selected: self.selected.clone(), bound_radius: self.bound_radius.clone() }
+        Self { offset: self.offset.clone(), group_offset: self.group_offset.clone(), center: self.center.clone(), vert_off: self.vert_off.clone(), normal_off: self.normal_off.clone(), prim_off: self.prim_off.clone(), prim_count: self.prim_count.clone(), scale_local: self.scale.clone(), fields: self.fields.clone(), trans: self.trans.clone(), rot: self.rot.clone(), selected: self.selected.clone(), bound_radius: self.bound_radius.clone() }
     }
 }
 
@@ -423,7 +423,7 @@ impl fmt::Debug for DmdMesh {
 
 impl Default for DmdMesh {
     fn default() -> Self {
-        Self { offset: Default::default(), group_offset: Default::default(), center: Default::default(), vert_off: Default::default(), normal_off: Default::default(), prim_off: Default::default(), prim_count: Default::default(), scale: Default::default(), fields: Default::default(), trans: Default::default(), rot: Default::default(), selected: Default::default(), bound_radius: Default::default() }
+        Self { offset: Default::default(), group_offset: Default::default(), center: Default::default(), vert_off: Default::default(), normal_off: Default::default(), prim_off: Default::default(), prim_count: Default::default(), scale_local: Default::default(), fields: Default::default(), trans: Default::default(), rot: Default::default(), selected: Default::default(), bound_radius: Default::default() }
     }
 }
 
@@ -1083,7 +1083,7 @@ fn collect_mesh(data: &[u8], scene: &mut DmdScene, mesh_off: usize, group_off: u
     let normal_ptr = read_u32_le(data, mesh_off + 8);
     let prim_ptr = read_u32_le(data, mesh_off + 12);
     let prim_count = read_u32_le(data, mesh_off + 16) as usize;
-    let scale = read_u32_le(data, mesh_off + 20);
+    let scale_local = read_u32_le(data, mesh_off + 20);
     let mut fields = [0i32; 5];
     let mut f: usize = 0;
     while f < 5 {
@@ -1095,7 +1095,7 @@ fn collect_mesh(data: &[u8], scene: &mut DmdScene, mesh_off: usize, group_off: u
     if vert_off.is_none() || prim_off.is_none() || prim_count > 4096 {
         if scene.bad_mesh_off == 0 {
             scene.bad_mesh_off = mesh_off;
-            scene.bad_mesh_fields = [vert_ptr, normal_ptr, prim_ptr, prim_count as u32, scale, fields[0] as u32];
+            scene.bad_mesh_fields = [vert_ptr, normal_ptr, prim_ptr, prim_count as u32, scale_local, fields[0] as u32];
         }
         note_bad(scene, BAD_MESH_PTR, mesh_off);
         return;
@@ -1128,7 +1128,7 @@ fn collect_mesh(data: &[u8], scene: &mut DmdScene, mesh_off: usize, group_off: u
             normal_off: no,
             prim_off: po,
             prim_count: prim_count,
-            scale: scale,
+            scale_local: scale_local,
             fields: fields,
             trans: trans,
             rot: rot,

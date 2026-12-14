@@ -53,7 +53,7 @@ pub struct Menu {
 }
 
 pub fn new_menu() -> Menu {
-    Menu { screen: Mode::TITLE, car: 0, arena: 0, players: 1, confirmed: false }
+    Menu { screen: Mode::TITLE, car: 0, arena: 0, players_local: 1, confirmed: false }
 }
 
 pub fn arena_da_file(arena: usize) -> &'static str {

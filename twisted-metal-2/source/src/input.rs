@@ -117,10 +117,10 @@ pub struct Pad {
     pub tight_turn: bool,
     pub turbo: bool,
     pub machine_gun: bool,
-    pub fire_weapon: bool,
+    pub fire_weapon_local: bool,
     pub prev_weapon: bool,
     pub next_weapon: bool,
-    pub start: bool,
+    pub start_local: bool,
     pub select: bool,
 }
 
@@ -128,7 +128,7 @@ pub struct Pad {
 // derive attributes, so these are written out by hand.
 impl Clone for Pad {
     fn clone(&self) -> Self {
-        Self { accelerate: self.accelerate.clone(), brake: self.brake.clone(), steer_left: self.steer_left.clone(), steer_right: self.steer_right.clone(), forward: self.forward.clone(), reverse: self.reverse.clone(), tight_turn: self.tight_turn.clone(), turbo: self.turbo.clone(), machine_gun: self.machine_gun.clone(), fire_weapon: self.fire_weapon.clone(), prev_weapon: self.prev_weapon.clone(), next_weapon: self.next_weapon.clone(), start: self.start.clone(), select: self.select.clone() }
+        Self { accelerate: self.accelerate.clone(), brake: self.brake.clone(), steer_left: self.steer_left.clone(), steer_right: self.steer_right.clone(), forward: self.forward.clone(), reverse: self.reverse.clone(), tight_turn: self.tight_turn.clone(), turbo: self.turbo.clone(), machine_gun: self.machine_gun.clone(), fire_weapon_local: self.fire_weapon.clone(), prev_weapon: self.prev_weapon.clone(), next_weapon: self.next_weapon.clone(), start_local: self.start.clone(), select: self.select.clone() }
     }
 }
 
@@ -146,10 +146,10 @@ pub fn pad_from_input(input: u32) -> Pad {
         tight_turn: held(input, X),
         turbo: held(input, L),
         machine_gun: held(input, A),
-        fire_weapon: pressed(input, B),
+        fire_weapon_local: pressed(input, B),
         prev_weapon: pressed(input, Y),
         next_weapon: pressed(input, X),
-        start: pressed(input, START),
+        start_local: pressed(input, START),
         select: pressed(input, SELECT),
     }
 }
@@ -268,10 +268,10 @@ pub fn demo_drive_pad(own: [i32; 3], heading: i32, target: [i32; 3]) -> Pad {
         tight_turn: false,
         turbo: false,
         machine_gun: d2 <= mg * mg,
-        fire_weapon: d2 <= ms * ms,
+        fire_weapon_local: d2 <= ms * ms,
         prev_weapon: false,
         next_weapon: false,
-        start: false,
+        start_local: false,
         select: false,
     }
 }

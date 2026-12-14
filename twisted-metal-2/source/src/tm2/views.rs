@@ -108,8 +108,8 @@ pub fn view_count(humans: usize, split_mode: u32) -> usize {
 
 // HUD kind for a split: side by side is vertical, one over
 // another (and the quarters) is horizontal.
-pub fn hud_kind(mode: SplitMode) -> HudKind {
-    if mode == SplitMode::SIDE_BY_SIDE {
+pub fn hud_kind(mode_local: SplitMode) -> HudKind {
+    if mode_local == SplitMode::SIDE_BY_SIDE {
         HudKind::VERTICAL
     } else {
         HudKind::HORIZONTAL
@@ -118,8 +118,8 @@ pub fn hud_kind(mode: SplitMode) -> HudKind {
 
 // Split mode for a player count: 2 players stack (top/bottom),
 // 3-4 players use quarters.
-pub fn split_mode_for_players(players: usize) -> SplitMode {
-    if players <= 2 {
+pub fn split_mode_for_players(players_local: usize) -> SplitMode {
+    if players_local <= 2 {
         SplitMode::STACKED
     } else {
         SplitMode::STACKED
@@ -128,7 +128,7 @@ pub fn split_mode_for_players(players: usize) -> SplitMode {
 
 pub struct ViewFrame {
     pub view: usize,
-    pub viewport: [u32; 4],
+    pub viewport_local: [u32; 4],
     pub buffer_parity: u32,
     pub hud: HudKind,
 }
@@ -137,7 +137,7 @@ pub struct ViewFrame {
 // derive attributes, so these are written out by hand.
 impl Clone for ViewFrame {
     fn clone(&self) -> Self {
-        Self { view: self.view.clone(), viewport: self.viewport.clone(), buffer_parity: self.buffer_parity.clone(), hud: self.hud.clone() }
+        Self { view: self.view.clone(), viewport_local: self.viewport.clone(), buffer_parity: self.buffer_parity.clone(), hud: self.hud.clone() }
     }
 }
 
@@ -158,15 +158,15 @@ impl fmt::Debug for ViewFrame {
 // The frame's views in draw order: view 0 is the main view,
 // then views 1..N, each with its viewport and HUD kind.
 // Buffer parity alternates each frame (A/B double buffering).
-pub fn views_for_frame(players: usize, frame: u64) -> [ViewFrame; MAX_VIEWS] {
-    let layout = layout_for_players(players);
-    let mode = split_mode_for_players(players);
-    let hud = hud_kind(mode);
+pub fn views_for_frame(players_local: usize, frame: u64) -> [ViewFrame; MAX_VIEWS] {
+    let layout = layout_for_players(players_local);
+    let mode_local = split_mode_for_players(players_local);
+    let hud = hud_kind(mode_local);
     let parity = (frame % 2) as u32;
-    let mut views = [ViewFrame { view: 0, viewport: [0, 0, 320, 240], buffer_parity: 0, hud: hud }; MAX_VIEWS];
+    let mut views = [ViewFrame { view: 0, viewport_local: [0, 0, 320, 240], buffer_parity: 0, hud: hud }; MAX_VIEWS];
     let mut v: usize = 0;
-    while v < players && v < MAX_VIEWS {
-        views[v] = ViewFrame { view: v, viewport: viewport(layout, v, 320, 240), buffer_parity: parity, hud: hud };
+    while v < players_local && v < MAX_VIEWS {
+        views[v] = ViewFrame { view: v, viewport_local: viewport(layout, v, 320, 240), buffer_parity: parity, hud: hud };
         v = v + 1;
     }
     views

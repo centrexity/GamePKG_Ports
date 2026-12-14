@@ -27,7 +27,7 @@ pub struct Voice {
 // derive attributes, so these are written out by hand.
 impl Clone for Voice {
     fn clone(&self) -> Self {
-        Self { active: self.active.clone(), volume_left: self.volume_left.clone(), volume_right: self.volume_right.clone(), pitch: self.pitch.clone(), sample_address: self.sample_address.clone(), adsr_attack: self.adsr_attack.clone(), adsr_decay: self.adsr_decay.clone(), adsr_sustain: self.adsr_sustain.clone(), adsr_release: self.adsr_release.clone(), envelope: self.envelope.clone(), envelope_stage: self.envelope_stage.clone(), phase: self.phase.clone() }
+        Self { active: self.active.clone(), volume_left: self.volume_left.clone(), volume_right: self.volume_right.clone(), pitch: self.pitch.clone(), sample_address: self.sample_address.clone(), adsr_attack: self.adsr_attack.clone(), adsr_decay: self.adsr_decay.clone(), adsr_sustain: self.adsr_sustain.clone(), adsr_release: self.adsr_release.clone(), envelope: self.envelope.clone(), envelope_stage: self.envelope_stage.clone(), phase_local: self.phase.clone() }
     }
 }
 
@@ -35,7 +35,7 @@ impl Copy for Voice {}
 
 
 pub fn new_voice() -> Voice {
-    Voice { active: false, volume_left: 0, volume_right: 0, pitch: 0x1000, sample_address: 0, adsr_attack: 0, adsr_decay: 0, adsr_sustain: 0, adsr_release: 0, envelope: 0, envelope_stage: 0, phase: 0 }
+    Voice { active: false, volume_left: 0, volume_right: 0, pitch: 0x1000, sample_address: 0, adsr_attack: 0, adsr_decay: 0, adsr_sustain: 0, adsr_release: 0, envelope: 0, envelope_stage: 0, phase_local: 0 }
 }
 
 pub struct Spu {
@@ -83,14 +83,14 @@ pub fn vag_decode_block(block: &[u8], s1: &mut i32, s2: &mut i32, out: &mut [i16
         let byte = block[2 + i / 2];
         let nibble: i32 = if i % 2 == 0 { ((byte >> 4) & 0x0f) as i32 } else { (byte & 0x0f) as i32 };
         let signed = if nibble >= 8 { nibble - 16 } else { nibble };
-        let mut sample = signed << 12;
-        sample = sample >> shift;
-        sample = sample + ((filter[0] * *s1) >> 6) + ((filter[1] * *s2) >> 6);
-        if sample > 32767 { sample = 32767; }
-        if sample < -32768 { sample = -32768; }
-        out[i] = sample as i16;
+        let mut sample_local = signed << 12;
+        sample_local = sample_local >> shift;
+        sample_local = sample_local + ((filter[0] * *s1) >> 6) + ((filter[1] * *s2) >> 6);
+        if sample_local > 32767 { sample_local = 32767; }
+        if sample_local < -32768 { sample_local = -32768; }
+        out[i] = sample_local as i16;
         *s2 = *s1;
-        *s1 = sample;
+        *s1 = sample_local;
         i = i + 1;
     }
 }
@@ -135,21 +135,21 @@ pub fn new_reverb() -> Reverb {
 // Delay lengths at 44.1 kHz, per mode. Room ~90 ms, studio ~150 ms,
 // hall ~300 ms, echo ~200 ms. These are the port's mode table;
 // the exact PS1 tap lengths are a Phase 4 fidelity check.
-pub fn reverb_delay_for_mode(mode: u32) -> usize {
-    if mode == 1 { 3969 } else if mode == 2 { 6615 } else if mode == 3 { 13230 } else if mode == 4 { 8820 } else { 0 }
+pub fn reverb_delay_for_mode(mode_local: u32) -> usize {
+    if mode_local == 1 { 3969 } else if mode_local == 2 { 6615 } else if mode_local == 3 { 13230 } else if mode_local == 4 { 8820 } else { 0 }
 }
 
-pub fn reverb_feedback_for_mode(mode: u32) -> i32 {
+pub fn reverb_feedback_for_mode(mode_local: u32) -> i32 {
     // Fixed point, 4096 = 1.0. All modes below 1.0 so tails decay.
-    if mode == 1 { 2048 } else if mode == 2 { 2458 } else if mode == 3 { 2867 } else if mode == 4 { 3277 } else { 0 }
+    if mode_local == 1 { 2048 } else if mode_local == 2 { 2458 } else if mode_local == 3 { 2867 } else if mode_local == 4 { 3277 } else { 0 }
 }
 
 impl Reverb {
-    pub fn set_mode(&mut self, mode: u32) {
-        self.delay_samples = reverb_delay_for_mode(mode);
-        self.feedback = reverb_feedback_for_mode(mode);
-        self.wet = if mode == 0 { 0 } else { 2048 };
-        self.enabled = mode != 0;
+    pub fn set_mode(&mut self, mode_local: u32) {
+        self.delay_samples = reverb_delay_for_mode(mode_local);
+        self.feedback = reverb_feedback_for_mode(mode_local);
+        self.wet = if mode_local == 0 { 0 } else { 2048 };
+        self.enabled = mode_local != 0;
         self.buffer = Vec::new();
         let mut i: usize = 0;
         while i < self.delay_samples {
@@ -204,8 +204,8 @@ impl Spu {
         let v = &mut self.voices[voice];
         if v.envelope_stage == 0 {
             // ATTACK: linear to 0x7fff, rate from adsr_attack (0 = instant).
-            let step: i32 = if v.adsr_attack == 0 { 0x7fff } else { (0x7fff / (v.adsr_attack as i32 + 1)) + 1 };
-            v.envelope = v.envelope + step;
+            let step_local: i32 = if v.adsr_attack == 0 { 0x7fff } else { (0x7fff / (v.adsr_attack as i32 + 1)) + 1 };
+            v.envelope = v.envelope + step_local;
             if v.envelope >= 0x7fff {
                 v.envelope = 0x7fff;
                 v.envelope_stage = 1;
@@ -213,16 +213,16 @@ impl Spu {
         } else if v.envelope_stage == 1 {
             // Decay to sustain level.
             let sustain = (v.adsr_sustain as i32) * 0x7fff / 15;
-            let step: i32 = if v.adsr_decay == 0 { 0x7fff } else { (0x7fff / (v.adsr_decay as i32 + 1)) + 1 };
-            v.envelope = v.envelope - step;
+            let step_local: i32 = if v.adsr_decay == 0 { 0x7fff } else { (0x7fff / (v.adsr_decay as i32 + 1)) + 1 };
+            v.envelope = v.envelope - step_local;
             if v.envelope <= sustain {
                 v.envelope = sustain;
                 v.envelope_stage = 2;
             }
         } else if v.envelope_stage == 4 {
             // Release to zero.
-            let step: i32 = if v.adsr_release == 0 { 0x7fff } else { (0x7fff / (v.adsr_release as i32 + 1)) + 1 };
-            v.envelope = v.envelope - step;
+            let step_local: i32 = if v.adsr_release == 0 { 0x7fff } else { (0x7fff / (v.adsr_release as i32 + 1)) + 1 };
+            v.envelope = v.envelope - step_local;
             if v.envelope <= 0 {
                 v.envelope = 0;
                 v.active = false;

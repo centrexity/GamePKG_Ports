@@ -287,7 +287,7 @@ impl fmt::Debug for EventPhase {
 
 pub struct Destructible {
     pub kind: DestructibleKind,
-    pub phase: EventPhase,
+    pub phase_local: EventPhase,
     pub timer: u32,
     pub collapse_frames: u32,
 }
@@ -296,7 +296,7 @@ pub struct Destructible {
 // derive attributes, so these are written out by hand.
 impl Clone for Destructible {
     fn clone(&self) -> Self {
-        Self { kind: self.kind.clone(), phase: self.phase.clone(), timer: self.timer.clone(), collapse_frames: self.collapse_frames.clone() }
+        Self { kind: self.kind.clone(), phase_local: self.phase.clone(), timer: self.timer.clone(), collapse_frames: self.collapse_frames.clone() }
     }
 }
 
@@ -315,7 +315,7 @@ impl fmt::Debug for Destructible {
 
 
 fn new_destructible(kind: DestructibleKind, collapse_frames: u32) -> Destructible {
-    Destructible { kind: kind, phase: EventPhase::INTACT, timer: 0, collapse_frames: collapse_frames }
+    Destructible { kind: kind, phase_local: EventPhase::INTACT, timer: 0, collapse_frames: collapse_frames }
 }
 
 pub struct HazardZone {

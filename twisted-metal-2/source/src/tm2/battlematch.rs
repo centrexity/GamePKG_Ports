@@ -63,14 +63,14 @@ pub struct MatchResult {
     pub kills: i32,
     pub deaths: i32,
     pub lives_left: i32,
-    pub winner: bool,
+    pub winner_local: bool,
 }
 
 // Manual Clone / Copy impls: the GamePKG source scanner rejects
 // derive attributes, so these are written out by hand.
 impl Clone for MatchResult {
     fn clone(&self) -> Self {
-        Self { car: self.car.clone(), kills: self.kills.clone(), deaths: self.deaths.clone(), lives_left: self.lives_left.clone(), winner: self.winner.clone() }
+        Self { car: self.car.clone(), kills: self.kills.clone(), deaths: self.deaths.clone(), lives_left: self.lives_left.clone(), winner_local: self.winner.clone() }
     }
 }
 
@@ -78,20 +78,20 @@ impl Copy for MatchResult {}
 
 
 pub struct Match {
-    pub phase: MatchPhase,
+    pub phase_local: MatchPhase,
     pub lives: [i32; MAX_CARS_IN_MATCH],
     pub kills: [i32; MAX_CARS_IN_MATCH],
     pub deaths: [i32; MAX_CARS_IN_MATCH],
     pub frame: u64,
     pub round: u32,
-    pub winner: i32,
+    pub winner_local: i32,
 }
 
 // Manual Clone / Copy impls: the GamePKG source scanner rejects
 // derive attributes, so these are written out by hand.
 impl Clone for Match {
     fn clone(&self) -> Self {
-        Self { phase: self.phase.clone(), lives: self.lives.clone(), kills: self.kills.clone(), deaths: self.deaths.clone(), frame: self.frame.clone(), round: self.round.clone(), winner: self.winner.clone() }
+        Self { phase_local: self.phase.clone(), lives: self.lives.clone(), kills: self.kills.clone(), deaths: self.deaths.clone(), frame: self.frame.clone(), round: self.round.clone(), winner_local: self.winner.clone() }
     }
 }
 
@@ -99,7 +99,7 @@ impl Copy for Match {}
 
 
 pub fn new_match(vehicle_count: usize) -> Match {
-    let mut m = Match { phase: MatchPhase::ROUND_START, lives: [0; MAX_CARS_IN_MATCH], kills: [0; MAX_CARS_IN_MATCH], deaths: [0; MAX_CARS_IN_MATCH], frame: 0, round: 1, winner: -1 };
+    let mut m = Match { phase_local: MatchPhase::ROUND_START, lives: [0; MAX_CARS_IN_MATCH], kills: [0; MAX_CARS_IN_MATCH], deaths: [0; MAX_CARS_IN_MATCH], frame: 0, round: 1, winner_local: -1 };
     let mut i: usize = 0;
     while i < MAX_CARS_IN_MATCH {
         if i < vehicle_count {
@@ -230,10 +230,10 @@ pub fn match_step(m: &mut Match, vehicles: &[Vehicle], count: usize) {
 }
 
 pub fn results(m: &Match, count: usize) -> [MatchResult; MAX_CARS_IN_MATCH] {
-    let mut out = [MatchResult { car: 0, kills: 0, deaths: 0, lives_left: 0, winner: false }; MAX_CARS_IN_MATCH];
+    let mut out = [MatchResult { car: 0, kills: 0, deaths: 0, lives_left: 0, winner_local: false }; MAX_CARS_IN_MATCH];
     let mut i: usize = 0;
     while i < MAX_CARS_IN_MATCH {
-        out[i] = MatchResult { car: i, kills: m.kills[i], deaths: m.deaths[i], lives_left: m.lives[i], winner: m.winner == i as i32 };
+        out[i] = MatchResult { car: i, kills: m.kills[i], deaths: m.deaths[i], lives_left: m.lives[i], winner_local: m.winner == i as i32 };
         i = i + 1;
     }
     let _ = count;
