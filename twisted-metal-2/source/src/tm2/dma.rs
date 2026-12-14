@@ -35,9 +35,9 @@ pub fn is_terminator(next: u32) -> bool {
 // Returns the packets in order, or an empty vec if the start is out
 // of range. Stops at the terminator, at a zero-length packet with a
 // terminator, or after DMA_MAX_PACKETS packets (guard against loops).
-pub fn walk_chain(memory: &[u32], start: usize) -> Vec<DmaPacket> {
+pub fn walk_chain(memory: &[u32], start_local: usize) -> Vec<DmaPacket> {
     let mut packets: Vec<DmaPacket> = Vec::new();
-    let mut index = start;
+    let mut index = start_local;
     let mut guard: usize = 0;
     while index < memory.len() && guard < DMA_MAX_PACKETS {
         guard = guard + 1;
@@ -67,13 +67,13 @@ pub fn walk_chain(memory: &[u32], start: usize) -> Vec<DmaPacket> {
 
 // Feed every packet in a chain to the GPU GP0 decoder. Returns the
 // total number of GP0 words consumed.
-pub fn execute_chain(gpu: &mut super::gpu::Gpu, packets: &[DmaPacket]) -> usize {
+pub fn execute_chain(graphics: &mut super::gpu::Gpu, packets: &[DmaPacket]) -> usize {
     let mut total: usize = 0;
     let mut p: usize = 0;
     while p < packets.len() {
         let mut offset: usize = 0;
         while offset < packets[p].words.len() {
-            let used = gpu.gp0(&packets[p].words[offset..]);
+            let used = graphics.gp0(&packets[p].words[offset..]);
             if used == 0 {
                 break;
             }

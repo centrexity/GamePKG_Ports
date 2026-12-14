@@ -91,8 +91,8 @@ pub fn default_options() -> LaunchOptions {
 // 2 players get none, 3-4 players get one car each. The
 // old port value (1 AI for 1 player) was a simplification,
 // not retail.
-pub fn vehicle_count_for(players: usize) -> usize {
-    if players <= 1 { 5 } else if players == 2 { 2 } else { players }
+pub fn vehicle_count_for(player_total: usize) -> usize {
+    if player_total <= 1 { 5 } else if player_total == 2 { 2 } else { player_total }
 }
 
 // The match's car count with the dev-run extras applied:
@@ -100,8 +100,8 @@ pub fn vehicle_count_for(players: usize) -> usize {
 // count is then 2 base AI cars plus the extras, so an
 // all-AI run has at least 2 cars to fight each other).
 // Capped at the match's 16-car array.
-pub fn match_vehicle_count(players: usize, ai_extra: usize, all_ai: bool) -> usize {
-    let base = if all_ai { 2 } else { vehicle_count_for(players) };
+pub fn match_vehicle_count(player_total: usize, ai_extra: usize, all_ai: bool) -> usize {
+    let base = if all_ai { 2 } else { vehicle_count_for(player_total) };
     let mut n = base + ai_extra;
     if n > tm2::game::MAX_CARS_IN_MATCH {
         n = tm2::game::MAX_CARS_IN_MATCH;
@@ -201,13 +201,13 @@ pub fn parse_launch_options(args: &[&str]) -> LaunchOptions {
                 options.frames = parse_u64(args[i + 1]);
                 i = i + 1;
             }
-        } else if arg == "--resolution-scale=2" {
+        } else if arg == "--resolution-scale_local=2" {
             options.resolution_scale = 2;
-        } else if arg == "--resolution-scale=1" {
+        } else if arg == "--resolution-scale_local=1" {
             options.resolution_scale = 1;
-        } else if arg == "--resolution-scale=4" {
+        } else if arg == "--resolution-scale_local=4" {
             options.resolution_scale = 4;
-        } else if arg == "--resolution-scale=8" {
+        } else if arg == "--resolution-scale_local=8" {
             options.resolution_scale = 8;
         }
         i = i + 1;
@@ -337,11 +337,11 @@ pub fn handle_key_events(state: &mut GameState) {
 // a mismatch.
 fn apply_launch_settings(state: &mut GameState, options: &mut LaunchOptions) {
     if let Ok(settings) = gamepkg::launch_settings() {
-        if let Some(scale) = settings.render_scale {
-            let scale = scale as u32;
-            if scale != state.resolution_scale {
-                state.resolution_scale = scale;
-                options.resolution_scale = scale;
+        if let Some(render_scale) = settings.render_scale {
+            let render_scale = render_scale as u32;
+            if render_scale != state.resolution_scale {
+                state.resolution_scale = render_scale;
+                options.resolution_scale = render_scale;
             }
         }
         if let Some(full) = settings.fullscreen {
@@ -852,8 +852,8 @@ pub fn bundle_from_host(arena: usize, car: usize) -> Option<ArenaBundle> {
 fn heading_toward(from_x: i32, from_z: i32, to_x: i32, to_z: i32) -> i32 {
     let dx = (to_x - from_x) as f64;
     let dz = (to_z - from_z) as f64;
-    let h = dx.atan2(dz) * 4096.0 / (2.0 * std::f64::consts::PI);
-    let mut v = h as i32 % 4096;
+    let angle_h = dx.atan2(dz) * 4096.0 / (2.0 * std::f64::consts::PI);
+    let mut v = angle_h as i32 % 4096;
     if v < 0 {
         v = v + 4096;
     }
@@ -902,8 +902,8 @@ fn place_vehicles_on_routes(vehicles: &mut [tm2::game::Vehicle], count: usize, t
         let next = terrain.routes[(w + 1) % terrain.route_count];
         vehicles[w].position[0] = rp.x;
         vehicles[w].position[2] = rp.z;
-        if let Some(h) = tm2::terrain::height_at(terrain, rp.x, rp.z) {
-            vehicles[w].position[1] = h;
+        if let Some(route_h) = tm2::terrain::height_at(terrain, rp.x, rp.z) {
+            vehicles[w].position[1] = route_h;
         }
         vehicles[w].heading = heading_toward(rp.x, rp.z, next.x, next.z);
         w = w + 1;
@@ -918,8 +918,8 @@ fn place_vehicles_on_routes(vehicles: &mut [tm2::game::Vehicle], count: usize, t
 // launcher in --render); with an empty terrain only the cars
 // draw, over the cleared background. shake is the arena-event
 // camera shake for this frame.
-pub fn draw_viewport(gpu: &mut tm2::gpu::Gpu, viewport: [u32; 4], vehicles: &[tm2::game::Vehicle], count: usize, owner: usize, terrain: &tm2::terrain::Terrain, shake: [i32; 3]) -> tm2::camera::SceneStats {
-    tm2::camera::render_scene(gpu, terrain, vehicles, count, owner, viewport, shake)
+pub fn draw_viewport(graphics: &mut tm2::gpu::Gpu, view: [u32; 4], vehicles: &[tm2::game::Vehicle], count: usize, owner: usize, terrain: &tm2::terrain::Terrain, shake: [i32; 3]) -> tm2::camera::SceneStats {
+    tm2::camera::render_scene(graphics, terrain, vehicles, count, owner, view, shake)
 }
 
 // As draw_viewport, plus real DMD geometry. arena_meshes and
@@ -927,8 +927,8 @@ pub fn draw_viewport(gpu: &mut tm2::gpu::Gpu, viewport: [u32; 4], vehicles: &[tm
 // (dev launcher: from the disc; package: from the GamePKG ROM
 // grant via bundle_from_host). With no bundle, game_main
 // passes None and the placeholder boxes are drawn.
-pub fn draw_viewport_ex(gpu: &mut tm2::gpu::Gpu, viewport: [u32; 4], vehicles: &[tm2::game::Vehicle], count: usize, owner: usize, terrain: &tm2::terrain::Terrain, shake: [i32; 3], arena_meshes: Option<tm2::camera::MeshSet>, car_mesh: Option<tm2::camera::MeshSet>, textures: Option<&tm2::texture::TextureSet>) -> tm2::camera::SceneStats {
-    tm2::camera::render_scene_ex(gpu, terrain, vehicles, count, owner, viewport, shake, arena_meshes, car_mesh, textures)
+pub fn draw_viewport_ex(graphics: &mut tm2::gpu::Gpu, view: [u32; 4], vehicles: &[tm2::game::Vehicle], count: usize, owner: usize, terrain: &tm2::terrain::Terrain, shake: [i32; 3], arena_meshes: Option<tm2::camera::MeshSet>, car_mesh: Option<tm2::camera::MeshSet>, textures: Option<&tm2::texture::TextureSet>) -> tm2::camera::SceneStats {
+    tm2::camera::render_scene_ex(graphics, terrain, vehicles, count, owner, view, shake, arena_meshes, car_mesh, textures)
 }
 
 // Ground-follow and AI terrain collision: every vehicle rests
@@ -995,9 +995,9 @@ pub fn ground_follow(vehicles: &mut [tm2::game::Vehicle], count: usize, terrain:
                     // roof edge): fall toward it, land on it.
                     vehicles[v].fall_speed = tm2::fall::fall_speed_next(vehicles[v].fall_speed);
                     let mut y = pos[1] - vehicles[v].fall_speed;
-                    let h = tm2::require(tm2::terrain::height_at(terrain, pos[0], pos[2]));
-                    if y <= h {
-                        y = h;
+                    let ground_h = tm2::require(tm2::terrain::height_at(terrain, pos[0], pos[2]));
+                    if y <= ground_h {
+                        y = ground_h;
                         vehicles[v].fall_speed = 0;
                     }
                     vehicles[v].position[1] = y;
@@ -1027,7 +1027,7 @@ pub fn ground_follow(vehicles: &mut [tm2::game::Vehicle], count: usize, terrain:
     }
 }
 
-// HUD for one viewport: health and turbo bars plus the radar
+// HUD for one view: health and turbo bars plus the radar
 // dots, in the port's 320x240 layout (ui.rs). Radar dots come
 // from radar.rs: the owner's radar shows the other players and,
 // on radars 3+ (or player 2 in co-op), the computer cars. The
@@ -1037,13 +1037,13 @@ pub fn ground_follow(vehicles: &mut [tm2::game::Vehicle], count: usize, terrain:
 // (font 0) at the layout's timer and speed rects; without it
 // the HUD is bars and radar only. Returns the number of text
 // pixels plotted (0 without the font).
-pub fn draw_hud(gpu: &mut tm2::gpu::Gpu, viewport: [u32; 4], owner: usize, vehicles: &[tm2::game::Vehicle], humans_count: usize, ai_count: usize, frame: u64, ui: Option<&tm2::ui::UiAssets>) -> usize {
-    let layout = tm2::ui::hud_layout(viewport);
+pub fn draw_hud(graphics: &mut tm2::gpu::Gpu, view: [u32; 4], owner: usize, vehicles: &[tm2::game::Vehicle], humans_count: usize, ai_count: usize, frame: u64, ui: Option<&tm2::ui::UiAssets>) -> usize {
+    let layout = tm2::ui::hud_layout(view);
     let v = &vehicles[owner];
     let hf = tm2::ui::bar_fill(v.health, tm2::game::max_health(v.car), layout.health_bar.w);
-    gpu.fill_rect(layout.health_bar.x, layout.health_bar.y, hf, layout.health_bar.h, 0x03e0);
+    graphics.fill_rect(layout.health_bar.x, layout.health_bar.y, hf, layout.health_bar.h, 0x03e0);
     let tf = tm2::ui::bar_fill(v.turbo, 3, layout.turbo_bar.w);
-    gpu.fill_rect(layout.turbo_bar.x, layout.turbo_bar.y, tf, layout.turbo_bar.h, 0x7c00);
+    graphics.fill_rect(layout.turbo_bar.x, layout.turbo_bar.y, tf, layout.turbo_bar.h, 0x7c00);
     let mut humans = [[0i32; 3]; 4];
     let mut hcars = [0usize; 4];
     let mut halive = [false; 4];
@@ -1080,7 +1080,7 @@ pub fn draw_hud(gpu: &mut tm2::gpu::Gpu, viewport: [u32; 4], owner: usize, vehic
         if py < radar.y { py = radar.y; }
         if py > radar.y + radar.h - 1 { py = radar.y + radar.h - 1; }
         let colour: u16 = if dots[d].faint { 0x18c6 } else if dots[d].is_ai { 0x001f } else { 0x7fff };
-        gpu.plot(px, py, colour);
+        graphics.plot(px, py, colour);
         d = d + 1;
     }
     let mut plotted: usize = 0;
@@ -1089,11 +1089,11 @@ pub fn draw_hud(gpu: &mut tm2::gpu::Gpu, viewport: [u32; 4], owner: usize, vehic
         // at 60 fps); speed, top left, in the layout rects.
         let mut tbuf = [0u8; 8];
         let tn = tm2::ui::format_time((frame / 60) as u32, &mut tbuf);
-        plotted = plotted + tm2::ui::draw_text(gpu, &assets.tables, &assets.sheet, assets.sheet_w, 0, &tbuf[..tn], layout.timer.x, layout.timer.y + layout.timer.h, [128, 128, 128]);
+        plotted = plotted + tm2::ui::draw_text(graphics, &assets.tables, &assets.sheet, assets.sheet_w, 0, &tbuf[..tn], layout.timer.x, layout.timer.y + layout.timer.h, [128, 128, 128]);
         let mut sbuf = [0u8; 12];
         let speed = if v.speed < 0 { 0 } else { v.speed as u32 };
         let sn = tm2::ui::format_u32(speed, &mut sbuf);
-        plotted = plotted + tm2::ui::draw_text(gpu, &assets.tables, &assets.sheet, assets.sheet_w, 0, &sbuf[..sn], layout.speed.x, layout.speed.y + layout.speed.h, [128, 128, 128]);
+        plotted = plotted + tm2::ui::draw_text(graphics, &assets.tables, &assets.sheet, assets.sheet_w, 0, &sbuf[..sn], layout.speed.x, layout.speed.y + layout.speed.h, [128, 128, 128]);
     }
     plotted
 }
@@ -1235,10 +1235,10 @@ impl GameLoop {
     let mut state = new_state(&options);
     apply_launch_settings(&mut state, &mut options);
     let internal = render::internal_size(options.resolution_scale);
-    let gpu = tm2::gpu::new_gpu();
+    let gpu_state = tm2::gpu::new_gpu();
     let clock = tm2::cpu::new_clock();
     let bios = tm2::bios::new_bios();
-    let spu = tm2::spu::new_spu();
+    let spu_state = tm2::spu::new_spu();
     let mut game = tm2::game::new_game();
     // The arena for this match. The menu path overwrites it at
     // battle entry (menu.arena); the skip_menu path (dev --bundle
@@ -1366,11 +1366,11 @@ impl GameLoop {
     // hammerhead_mount_spend on his next collision).
     let special_fx: [Option<tm2::combat::SpecialFx>; 16] = [None; 16];
     let hh_armed = [false; 16];
-    let mut pickups = [tm2::combat::new_pickup(tm2::combat::PickupKind::HEALTH, tm2::combat::WeaponKind::None, 0, 0); 8];
+    let mut pickups = [tm2::combat::new_pickup(tm2::combat::PickupKind::HEALTH, tm2::combat::WeaponKind::NONE, 0, 0); 8];
     let mut pk: usize = 0;
     while pk < 8 {
         let kind = if pk % 3 == 0 { tm2::combat::PickupKind::HEALTH } else if pk % 3 == 1 { tm2::combat::PickupKind::TURBO } else { tm2::combat::PickupKind::WEAPON };
-        let weapon = if kind == tm2::combat::PickupKind::WEAPON { tm2::combat::WeaponKind::MISSILES } else { tm2::combat::WeaponKind::None };
+        let weapon = if kind == tm2::combat::PickupKind::WEAPON { tm2::combat::WeaponKind::MISSILES } else { tm2::combat::WeaponKind::NONE };
         pickups[pk] = tm2::combat::new_pickup(kind, weapon, (pk as i32 - 4) * 2048, (pk as i32 % 2) * 2048 - 1024);
         pk = pk + 1;
     }
@@ -1390,7 +1390,7 @@ impl GameLoop {
     let frame: u64 = 0;
         let last_mode = game.mode;
         GameLoop {
-            options, state, gpu, clock, bios, spu, game, menu, music, cdda,
+            options, state, gpu: gpu_state, clock, bios, spu: spu_state, game, menu, music, cdda,
             profile, save, saved_profile, turbo_armed, battle, empty_terrain,
             events, ai_cars, weapon_damage, weapon_hits, level_deaths,
             ai_frames, ai_route_chase_frames, ai_falls_by_state,
@@ -1540,10 +1540,10 @@ impl GameLoop {
             let _ = tm2::music::at_song_end(&mut self.music);
             start_cdda_for_music(&mut self.cdda, &self.music);
         }
-        let is_game_frame_local = self.clock.vblank();
-        self.last_game_frame = is_game_frame_local;
+        let game_frame = self.clock.vblank();
+        self.last_game_frame = game_frame;
         self.bios.vblank();
-        if is_game_frame_local {
+        if game_frame {
             // Player 0's word is the host tick input in a
             // package (game_tick), or gamepad(0) converted
             // here in the dev launcher; players 1-3 are the
@@ -1746,9 +1746,9 @@ impl GameLoop {
                                                     let mut o: usize = 0;
                                                     while o < self.game.vehicle_count {
                                                         if o != v2 && o != t && self.game.vehicles[o].alive {
-                                                            let sx = self.game.vehicles[o].position[0] - self.game.vehicles[v2].position[0];
-                                                            let sz = self.game.vehicles[o].position[2] - self.game.vehicles[v2].position[2];
-                                                            let sdist = tm2::combat::isqrt((sx as i64 * sx as i64 + sz as i64 * sz as i64) as u32);
+                                                            let side_x = self.game.vehicles[o].position[0] - self.game.vehicles[v2].position[0];
+                                                            let side_z = self.game.vehicles[o].position[2] - self.game.vehicles[v2].position[2];
+                                                            let sdist = tm2::combat::isqrt((side_x as i64 * side_x as i64 + side_z as i64 * side_z as i64) as u32);
                                                             let splash = tm2::combat::shadow_splash_damage(sdist as i32);
                                                             if splash > 0 {
                                                                 let sdealt = if ai_victim_damageable(&self.ai_cars, o, &self.game.vehicles) { tm2::combat::apply_damage_modifiers(splash, &attacker, &self.game.vehicles[o]) } else { 0 };

@@ -17,7 +17,6 @@
 
 use crate::tm2::game::{sin_fixed, cos_fixed, FIXED_ONE};
 
-use core::fmt;
 pub const RADAR_HEIGHT_RANGE: i32 = 400;
 pub const RADAR_MAX_DOTS: usize = 16;
 pub const RADAR_MAX_AI: usize = 9;
@@ -46,17 +45,7 @@ impl PartialEq for RadarDot {
     }
 }
 
-impl fmt::Debug for RadarDot {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("RadarDot")
-            .field("car", &self.car)
-            .field("is_ai", &self.is_ai)
-            .field("dx", &self.dx)
-            .field("dz", &self.dz)
-            .field("faint", &self.faint)
-            .finish()
-    }
-}
+
 
 
 // One other car, as the radar sees it. Returns None when the

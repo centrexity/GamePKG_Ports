@@ -1,4 +1,3 @@
-use core::fmt;
 
 // Split-screen, in pure Rust. Up to 4 players, up to 16 cars in a
 // match. Each player gets a pad (keyboard or controller, via the
@@ -42,21 +41,13 @@ impl PartialEq for Layout {
     }
 }
 
-impl fmt::Debug for Layout {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::FULL => f.write_str("FULL"),
-            Self::HORIZONTAL2 => f.write_str("HORIZONTAL2"),
-            Self::QUAD4 => f.write_str("QUAD4"),
-        }
-    }
-}
 
 
-pub fn layout_for_players(players: usize) -> Layout {
-    if players <= 1 {
+
+pub fn layout_for_players(players_local: usize) -> Layout {
+    if players_local <= 1 {
         Layout::FULL
-    } else if players == 2 {
+    } else if players_local == 2 {
         Layout::HORIZONTAL2
     } else {
         Layout::QUAD4
@@ -88,13 +79,13 @@ pub fn viewport(layout: Layout, player: usize, width: u32, height: u32) -> [u32;
     }
 }
 
-pub fn player_count(players: usize) -> usize {
-    if players == 0 {
+pub fn player_count(players_local: usize) -> usize {
+    if players_local == 0 {
         1
-    } else if players > MAX_PLAYERS {
+    } else if players_local > MAX_PLAYERS {
         MAX_PLAYERS
     } else {
-        players
+        players_local
     }
 }
 

@@ -80,11 +80,11 @@ impl Bios {
             self.critical_nesting = self.critical_nesting - 1;
         }
     }
-    pub fn open_event(&mut self, class: u32, spec: u32, mode: u32) -> i32 {
+    pub fn open_event(&mut self, class: u32, spec: u32, mode_local: u32) -> i32 {
         let mut i: usize = 0;
         while i < EVENT_COUNT {
             if !self.events[i].enabled && self.events[i].class == 0 && self.events[i].spec == 0 {
-                self.events[i] = BiosEvent { class: class, spec: spec, mode: mode, enabled: true, fired: false };
+                self.events[i] = BiosEvent { class: class, spec: spec, mode: mode_local, enabled: true, fired: false };
                 return i as i32;
             }
             i = i + 1;

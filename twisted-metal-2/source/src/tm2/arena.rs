@@ -24,7 +24,6 @@ use crate::tm2::cd::DirEntry;
 use crate::tm2::game::ARENA_COUNT;
 use crate::tm2::menu::arena_music_da;
 
-use core::fmt;
 pub const TERRAIN_PREFIXES: [&str; 8] = [
     "FWY", "DISH", "PARIS", "LAVA", "ROOF", "ICE", "SWAMP", "HKONG",
 ];
@@ -84,16 +83,7 @@ impl PartialEq for LoadState {
     }
 }
 
-impl fmt::Debug for LoadState {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::UNLOADED => f.write_str("UNLOADED"),
-            Self::LOADING => f.write_str("LOADING"),
-            Self::LOADED => f.write_str("LOADED"),
-            Self::FAILED => f.write_str("FAILED"),
-        }
-    }
-}
+
 
 
 pub struct Arena {
@@ -141,7 +131,7 @@ pub fn terrain_file(prefix: &str, suffix: &str, out: &mut [u8]) -> usize {
     n
 }
 
-pub fn find_da_entry_local_local<'a>(names: &[&'a [u8]], entries: &'a [DirEntry], wanted: &[u8]) -> Option<&'a DirEntry> {
+pub fn find_da_entry_local_local_local_local_local_local_local<'a>(names: &[&'a [u8]], entries: &'a [DirEntry], wanted: &[u8]) -> Option<&'a DirEntry> {
     let mut i: usize = 0;
     while i < names.len() && i < entries.len() {
         if names[i].len() == wanted.len() {

@@ -27,7 +27,6 @@ use crate::tm2::terrain::{Terrain, surface_height};
 use crate::tm2::dmd::{mat3_vec, prim_colour, read_prim, read_u32_le, read_vertex, DmdMesh, DmdPrim};
 use crate::tm2::texture::TextureSet;
 
-use core::fmt;
 pub const CAM_H: i32 = 320;
 pub const CAM_OFX: i32 = 160;
 pub const CAM_OFY: i32 = 120;
@@ -56,16 +55,7 @@ impl Clone for Camera {
 
 impl Copy for Camera {}
 
-impl fmt::Debug for Camera {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Camera")
-            .field("pos", &self.pos)
-            .field("x_axis", &self.x_axis)
-            .field("y_axis", &self.y_axis)
-            .field("z_axis", &self.z_axis)
-            .finish()
-    }
-}
+
 
 
 fn normalize(v: [i32; 3]) -> [i32; 3] {
@@ -134,16 +124,16 @@ pub fn project(cam: &Camera, p: [i32; 3]) -> Option<[i32; 2]> {
     if cz <= CAM_NEAR as i64 {
         return None;
     }
-    let sx = CAM_OFX as i64 + cx * (CAM_H as i64) / cz;
-    let sy = CAM_OFY as i64 - cy * (CAM_H as i64) / cz;
-    Some([sx as i32, sy as i32])
+    let sx_local = CAM_OFX as i64 + cx * (CAM_H as i64) / cz;
+    let sy_local = CAM_OFY as i64 - cy * (CAM_H as i64) / cz;
+    Some([sx_local as i32, sy_local as i32])
 }
 
 // Load the camera into the GTE rotation matrix and translation
 // so RTPS/RTPT agree with project(). Row 0 is the right axis,
 // row 1 is the negated up axis (GTE sy grows downwards), row 2
 // is the forward axis. Translation is -R * cam.pos.
-pub fn set_gte(gte: &mut Gte, cam: &Camera) {
+pub fn set_gte(gte_state: &mut Gte, cam: &Camera) {
     let rows = [cam.x_axis, [ -cam.y_axis[0], -cam.y_axis[1], -cam.y_axis[2] ], cam.z_axis];
     let mut i: usize = 0;
     while i < 3 {
@@ -152,19 +142,19 @@ pub fn set_gte(gte: &mut Gte, cam: &Camera) {
             let k = i * 3 + j;
             let word = (rows[i][j] as u16) as u32;
             if k % 2 == 0 {
-                gte.ctrl[k / 2] = (gte.ctrl[k / 2] & 0xffff0000) | word;
+                gte_state.ctrl[k / 2] = (gte_state.ctrl[k / 2] & 0xffff0000) | word;
             } else {
-                gte.ctrl[k / 2] = (gte.ctrl[k / 2] & 0x0000ffff) | (word << 16);
+                gte_state.ctrl[k / 2] = (gte_state.ctrl[k / 2] & 0x0000ffff) | (word << 16);
             }
             j = j + 1;
         }
-        let tr = -((rows[i][0] as i64 * cam.pos[0] as i64 + rows[i][1] as i64 * cam.pos[1] as i64 + rows[i][2] as i64 * cam.pos[2] as i64) / (FIXED_ONE as i64)) as i32;
-        gte.ctrl[5 + i] = tr as u32;
+        let tr_local = -((rows[i][0] as i64 * cam.pos[0] as i64 + rows[i][1] as i64 * cam.pos[1] as i64 + rows[i][2] as i64 * cam.pos[2] as i64) / (FIXED_ONE as i64)) as i32;
+        gte_state.ctrl[5 + i] = tr_local as u32;
         i = i + 1;
     }
-    gte.ctrl[24] = CAM_OFX as u32;
-    gte.ctrl[25] = CAM_OFY as u32;
-    gte.ctrl[26] = CAM_H as u32;
+    gte_state.ctrl[24] = CAM_OFX as u32;
+    gte_state.ctrl[25] = CAM_OFY as u32;
+    gte_state.ctrl[26] = CAM_H as u32;
 }
 
 // A resolved texture for one triangle: the image index into the
@@ -192,15 +182,7 @@ impl Clone for TexRef {
 
 impl Copy for TexRef {}
 
-impl fmt::Debug for TexRef {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("TexRef")
-            .field("tpage", &self.tpage)
-            .field("clut", &self.clut)
-            .field("uv", &self.uv)
-            .finish()
-    }
-}
+
 
 
 // Page origin in VRAM pixels for a TPAGE word, plus the
@@ -209,8 +191,8 @@ impl fmt::Debug for TexRef {
 fn page_origin(tpage: u32) -> (u32, u32, u32) {
     let page_x = tpage & 0xf;
     let page_y = (tpage >> 4) & 1;
-    let fmt_local = (tpage >> 7) & 3;
-    let pw = if fmt_local == 0 { 256 } else if fmt_local == 1 { 128 } else { 64 };
+    let fmt = (tpage >> 7) & 3;
+    let pw = if fmt == 0 { 256 } else if fmt == 1 { 128 } else { 64 };
     (page_x * pw, page_y * 256, pw)
 }
 
@@ -236,17 +218,7 @@ impl Clone for SceneTri {
 
 impl Copy for SceneTri {}
 
-impl fmt::Debug for SceneTri {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("SceneTri")
-            .field("p", &self.p)
-            .field("depth", &self.depth)
-            .field("colour", &self.colour)
-            .field("tex", &self.tex)
-            .field("skip", &self.skip)
-            .finish()
-    }
-}
+
 
 
 pub struct SceneStats {
@@ -270,20 +242,7 @@ impl Clone for SceneStats {
 
 impl Copy for SceneStats {}
 
-impl fmt::Debug for SceneStats {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("SceneStats")
-            .field("collected", &self.collected)
-            .field("drawn", &self.drawn)
-            .field("culled_far", &self.culled_far)
-            .field("culled_back", &self.culled_back)
-            .field("culled_screen", &self.culled_screen)
-            .field("dropped_cap", &self.dropped_cap)
-            .field("textured", &self.textured)
-            .field("tex_fallback", &self.tex_fallback)
-            .finish()
-    }
-}
+
 
 
 fn terrain_shade(height: i32, kind: u16) -> u16 {
@@ -345,11 +304,11 @@ impl<'a> Copy for MeshSet<'a> {}
 // draws flat.
 fn prim_tex_for(textures: Option<&TextureSet>, prim: &DmdPrim, a: usize, b: usize, c: usize) -> Option<TexRef> {
     let tex = textures?;
-    let fmt_local = (prim.tpage >> 7) & 3;
-    if fmt_local == 3 {
+    let fmt = (prim.tpage >> 7) & 3;
+    if fmt == 3 {
         return None;
     }
-    let bpp = if fmt_local == 0 { 4 } else if fmt_local == 1 { 8 } else { 16 };
+    let bpp = if fmt == 0 { 4 } else if fmt == 1 { 8 } else { 16 };
     // The palette is the same for all three vertices, so
     // resolve it once instead of once per lookup (as lookup()
     // does); the image lookup per vertex is image_at_uv, the
@@ -369,7 +328,7 @@ fn edge(ax: i32, ay: i32, bx: i32, by: i32, px: i32, py: i32) -> i64 {
     ((bx - ax) as i64) * ((py - ay) as i64) - ((by - ay) as i64) * ((px - ax) as i64)
 }
 
-fn draw_textured_triangle(gpu: &mut crate::tm2::gpu::Gpu, p0: [i32; 2], p1: [i32; 2], p2: [i32; 2], uv: [[u16; 2]; 3], tex: &TextureSet, tpage: u32, clut: u32) {
+fn draw_textured_triangle(gpu_state: &mut crate::tm2::gpu::Gpu, p0: [i32; 2], p1: [i32; 2], p2: [i32; 2], uv: [[u16; 2]; 3], tex: &TextureSet, tpage: u32, clut: u32) {
     let area = edge(p0[0], p0[1], p1[0], p1[1], p2[0], p2[1]);
     if area == 0 {
         return;
@@ -391,10 +350,10 @@ fn draw_textured_triangle(gpu: &mut crate::tm2::gpu::Gpu, p0: [i32; 2], p1: [i32
     // This also bounds the loop for triangles with vertices
     // far off-screen (near-plane geometry can project to
     // coordinates in the tens of thousands).
-    if min_x < gpu.draw_x0 { min_x = gpu.draw_x0; }
-    if max_x > gpu.draw_x1 { max_x = gpu.draw_x1; }
-    if min_y < gpu.draw_y0 { min_y = gpu.draw_y0; }
-    if max_y > gpu.draw_y1 { max_y = gpu.draw_y1; }
+    if min_x < gpu_state.draw_x0 { min_x = gpu_state.draw_x0; }
+    if max_x > gpu_state.draw_x1 { max_x = gpu_state.draw_x1; }
+    if min_y < gpu_state.draw_y0 { min_y = gpu_state.draw_y0; }
+    if max_y > gpu_state.draw_y1 { max_y = gpu_state.draw_y1; }
     // The camera's output is only ever read by
     // present_to_rgba, which reads VRAM [0,320)x[0,240):
     // pixels outside the display can never be seen, so they
@@ -412,9 +371,9 @@ fn draw_textured_triangle(gpu: &mut crate::tm2::gpu::Gpu, p0: [i32; 2], p1: [i32
     // pixel (page_origin, palette_for's CLUT scan, and
     // sample_at's linear scan over every image in the set).
     let (ox, oy, pw) = page_origin(tpage);
-    let fmt_local = (tpage >> 7) & 3;
-    let bpp = if fmt_local == 0 { 4 } else if fmt_local == 1 { 8 } else { 16 };
-    let pal = if fmt_local == 3 { None } else { tex.palette_for(clut, bpp) };
+    let fmt = (tpage >> 7) & 3;
+    let bpp = if fmt == 0 { 4 } else if fmt == 1 { 8 } else { 16 };
+    let pal = if fmt == 3 { None } else { tex.palette_for(clut, bpp) };
     // Per-pixel sampling goes through tex.image_at, which uses
     // the spatial index built by build_index() (one 64x64 cell
     // lookup plus a scan of the few images in that cell, in set
@@ -481,7 +440,7 @@ fn draw_textured_triangle(gpu: &mut crate::tm2::gpu::Gpu, p0: [i32; 2], p1: [i32
                             }
                         }
                     };
-                    gpu.plot(x, y, c);
+                    gpu_state.plot(x, y, c);
                     un = un + du_dx;
                     vn = vn + dv_dx;
                     x = x + 1;
@@ -519,7 +478,7 @@ fn draw_textured_triangle(gpu: &mut crate::tm2::gpu::Gpu, p0: [i32; 2], p1: [i32
                             }
                         }
                     };
-                    gpu.plot(x, y, c);
+                    gpu_state.plot(x, y, c);
                 }
                 w0 = w0 + dw0dx;
                 w1 = w1 + dw1dx;
@@ -564,7 +523,7 @@ fn draw_textured_triangle(gpu: &mut crate::tm2::gpu::Gpu, p0: [i32; 2], p1: [i32
 // point prims are NOT covered by this test (their quads extend
 // past their vertex), so the caller must exclude meshes that
 // contain one (mesh_only_tri_quad) before culling.
-pub fn mesh_screen_culled(cam: &Camera, centre: [i32; 3], radius: i32, viewport: [u32; 4]) -> bool {
+pub fn mesh_screen_culled(cam: &Camera, centre: [i32; 3], radius: i32, viewport_local: [u32; 4]) -> bool {
     if radius <= 0 { return false; }
     // Camera-space centre coords, exactly as project()
     // computes them (same integer expressions).
@@ -574,29 +533,25 @@ pub fn mesh_screen_culled(cam: &Camera, centre: [i32; 3], radius: i32, viewport:
     let cz = (d[0] as i64 * cam.z_axis[0] as i64 + d[1] as i64 * cam.z_axis[1] as i64 + d[2] as i64 * cam.z_axis[2] as i64) / (FIXED_ONE as i64);
     let r = radius as i64;
     if cz <= r + CAM_NEAR as i64 { return false; }
-    let h = CAM_H as i64;
+    let h_local = CAM_H as i64;
     // Viewport rect widened by 1px, in ray-slope units:
     // sx in [vx0-1, vx0+vw+1), sy in [vy0-1, vy0+vh+1).
     // x: Ax0 = vx0-1-OFX, Ax1 = vx0+vw+1-OFX.
     // y: sy = OFY - cy*H/cz, so the top edge (sy = vy0-1)
     // is Ay_hi = OFY-vy0+1 and the bottom edge (sy = vy0+vh+1)
     // is Ay_lo = OFY-vy0-vh-1.
-    let ax0 = viewport[0] as i64 - 1 - CAM_OFX as i64;
-    let ax1 = viewport[0] as i64 + viewport[2] as i64 + 1 - CAM_OFX as i64;
-    let ay_hi = CAM_OFY as i64 - viewport[1] as i64 + 1;
-    let ay_lo = CAM_OFY as i64 - viewport[1] as i64 - viewport[3] as i64 - 1;
+    let ax0 = viewport_local[0] as i64 - 1 - CAM_OFX as i64;
+    let ax1 = viewport_local[0] as i64 + viewport_local[2] as i64 + 1 - CAM_OFX as i64;
+    let ay_hi = CAM_OFY as i64 - viewport_local[1] as i64 + 1;
+    let ay_lo = CAM_OFY as i64 - viewport_local[1] as i64 - viewport_local[3] as i64 - 1;
     // outside(v, a): h*v - a*cz > R*sqrt(h^2+a^2), i.e. the
     // sphere is entirely past the plane h*v = a*cz.
-    let outside = |v: i64, a: i64| -> bool {
-        let lhs = h * v - a * cz;
-        if lhs <= 0 { return false; }
-        lhs * lhs > r * r * (h * h + a * a)
-    };
+
     // Right / left / above / below.
-    if outside(cx, ax1) { return true; }
-    if outside(-cx, -ax0) { return true; }
-    if outside(cy, ay_hi) { return true; }
-    if outside(-cy, -ay_lo) { return true; }
+    if fully_outside(h_local, cz, r, cx, ax1) { return true; }
+    if fully_outside(h_local, cz, r, -cx, -ax0) { return true; }
+    if fully_outside(h_local, cz, r, cy, ay_hi) { return true; }
+    if fully_outside(h_local, cz, r, -cy, -ay_lo) { return true; }
     false
 }
 
@@ -661,7 +616,7 @@ pub fn rot_car_vertex(lx: i32, ly: i32, lz: i32, heading: i32, pitch: i32, roll:
     [(fz * x1 + fx * z2) / FIXED_ONE, y2, (-fx * x1 + fz * z2) / FIXED_ONE]
 }
 
-fn add_mesh_tris(cam: &Camera, tris: &mut [SceneTri; MAX_SCENE_TRIS], n: &mut usize, stats: &mut SceneStats, meshes: &[DmdMesh], data: &[u8], pos: [i32; 3], heading: i32, use_heading: bool, pitch: i32, roll: i32, textures: Option<&TextureSet>, viewport: [u32; 4]) {
+fn add_mesh_tris(cam: &Camera, tris: &mut [SceneTri; MAX_SCENE_TRIS], n: &mut usize, stats: &mut SceneStats, meshes: &[DmdMesh], data: &[u8], pos: [i32; 3], heading: i32, use_heading: bool, pitch: i32, roll: i32, textures: Option<&TextureSet>, viewport_local: [u32; 4]) {
     let mut m: usize = 0;
     while m < meshes.len() {
         let mesh = meshes[m];
@@ -703,7 +658,7 @@ fn add_mesh_tris(cam: &Camera, tris: &mut [SceneTri; MAX_SCENE_TRIS], n: &mut us
         // project(), prim_tex_for() and rasterization are
         // skipped for the culled mesh. tex_fallback is not
         // counted for placeholders (stats only, not pixels).
-        let skipped = mesh.bound_radius > 0 && mesh_screen_culled(cam, centre, mesh.bound_radius, viewport) && mesh_only_tri_quad(data, &mesh);
+        let skipped = mesh.bound_radius > 0 && mesh_screen_culled(cam, centre, mesh.bound_radius, viewport_local) && mesh_only_tri_quad(data, &mesh);
         if skipped {
             stats.culled_screen = stats.culled_screen + 1;
         }
@@ -866,8 +821,8 @@ fn add_mesh_tris(cam: &Camera, tris: &mut [SceneTri; MAX_SCENE_TRIS], n: &mut us
 // Render one viewport from the chase camera: terrain surfaces as
 // flat-shaded quads, each alive car as a 3D box. Painter's order
 // (far to near). Returns scene statistics.
-pub fn render_scene(gpu: &mut Gpu, terrain: &Terrain, vehicles: &[crate::tm2::game::Vehicle], count: usize, owner: usize, viewport: [u32; 4], shake: [i32; 3]) -> SceneStats {
-    render_scene_ex(gpu, terrain, vehicles, count, owner, viewport, shake, None, None, None)
+pub fn render_scene(gpu_state: &mut Gpu, terrain: &Terrain, vehicles: &[crate::tm2::game::Vehicle], count: usize, owner: usize, viewport_local: [u32; 4], shake: [i32; 3]) -> SceneStats {
+    render_scene_ex(gpu_state, terrain, vehicles, count, owner, viewport_local, shake, None, None, None)
 }
 
 // As render_scene, plus real DMD geometry: arena_meshes draws
@@ -876,7 +831,7 @@ pub fn render_scene(gpu: &mut Gpu, terrain: &Terrain, vehicles: &[crate::tm2::ga
 // demo loads the owner's car; per-car sets come with the
 // ROM-grant loader in game_main). When car_mesh is None the old
 // placeholder boxes are drawn instead.
-pub fn render_scene_ex(gpu: &mut Gpu, terrain: &Terrain, vehicles: &[crate::tm2::game::Vehicle], count: usize, owner: usize, viewport: [u32; 4], shake: [i32; 3], arena_meshes: Option<MeshSet>, car_mesh: Option<MeshSet>, textures: Option<&TextureSet>) -> SceneStats {
+pub fn render_scene_ex(gpu_state: &mut Gpu, terrain: &Terrain, vehicles: &[crate::tm2::game::Vehicle], count: usize, owner: usize, viewport_local: [u32; 4], shake: [i32; 3], arena_meshes: Option<MeshSet>, car_mesh: Option<MeshSet>, textures: Option<&TextureSet>) -> SceneStats {
     let mut stats = SceneStats { collected: 0, drawn: 0, culled_far: 0, culled_back: 0, culled_screen: 0, dropped_cap: 0, textured: 0, tex_fallback: 0 };
     let owner_pos = if owner < count { vehicles[owner].position } else { [0, 0, 0] };
     let owner_heading = if owner < count { vehicles[owner].heading } else { 0 };
@@ -944,7 +899,7 @@ pub fn render_scene_ex(gpu: &mut Gpu, terrain: &Terrain, vehicles: &[crate::tm2:
     }
     // Arena DMD meshes, when the caller supplies them.
     if let Some(set) = arena_meshes {
-        add_mesh_tris(&cam, &mut tris, &mut n, &mut stats, set.meshes, set.data, [0, 0, 0], 0, false, 0, 0, textures, viewport);
+        add_mesh_tris(&cam, &mut tris, &mut n, &mut stats, set.meshes, set.data, [0, 0, 0], 0, false, 0, 0, textures, viewport_local);
     }
     // Cars as 3D boxes, oriented by heading.
     let mut v: usize = 0;
@@ -957,12 +912,12 @@ pub fn render_scene_ex(gpu: &mut Gpu, terrain: &Terrain, vehicles: &[crate::tm2:
             let mut box_corners = [[0i32; 3]; 8];
             let mut ci: usize = 0;
             while ci < 8 {
-                let sx = if ci & 1 == 0 { -hl } else { hl };
-                let sy = if ci & 2 == 0 { 0 } else { hh };
+                let sx_local = if ci & 1 == 0 { -hl } else { hl };
+                let sy_local = if ci & 2 == 0 { 0 } else { hh };
                 let sz2 = if ci & 4 == 0 { -hw } else { hw };
                 // Local (right, up, forward) = (sz2, sy, sx),
                 // tilted by the body pitch/roll (body.rs).
-                let r = rot_car_vertex(sz2, sy, sx, vehicles[v].heading, vehicles[v].body_pitch, vehicles[v].body_roll);
+                let r = rot_car_vertex(sz2, sy_local, sx_local, vehicles[v].heading, vehicles[v].body_pitch, vehicles[v].body_roll);
                 box_corners[ci] = [
                     pos[0] + r[0],
                     vehicles[v].body_y + r[1],
@@ -1009,7 +964,7 @@ pub fn render_scene_ex(gpu: &mut Gpu, terrain: &Terrain, vehicles: &[crate::tm2:
             if vehicles[v].alive {
                 let pos = vehicles[v].position;
                 let body_pos = [pos[0], vehicles[v].body_y, pos[2]];
-                add_mesh_tris(&cam, &mut tris, &mut n, &mut stats, set.meshes, set.data, body_pos, vehicles[v].heading, true, vehicles[v].body_pitch, vehicles[v].body_roll, textures, viewport);
+                add_mesh_tris(&cam, &mut tris, &mut n, &mut stats, set.meshes, set.data, body_pos, vehicles[v].heading, true, vehicles[v].body_pitch, vehicles[v].body_roll, textures, viewport_local);
             }
             v = v + 1;
         }
@@ -1033,10 +988,10 @@ pub fn render_scene_ex(gpu: &mut Gpu, terrain: &Terrain, vehicles: &[crate::tm2:
         i = i + 1;
     }
     // Draw, offset into the viewport.
-    let ox = viewport[0] as i32;
-    let oy = viewport[1] as i32;
-    let vw = viewport[2] as i32;
-    let vh = viewport[3] as i32;
+    let ox = viewport_local[0] as i32;
+    let oy = viewport_local[1] as i32;
+    let vw = viewport_local[2] as i32;
+    let vh = viewport_local[3] as i32;
     let mut d: usize = 0;
     while d < n {
         let t = tris[d];
@@ -1058,12 +1013,12 @@ pub fn render_scene_ex(gpu: &mut Gpu, terrain: &Terrain, vehicles: &[crate::tm2:
             let mut textured = false;
             if let Some(tref) = t.tex {
                 if let Some(tex) = textures {
-                    draw_textured_triangle(gpu, [t.p[0][0] + ox, t.p[0][1] + oy], [t.p[1][0] + ox, t.p[1][1] + oy], [t.p[2][0] + ox, t.p[2][1] + oy], tref.uv, tex, tref.tpage, tref.clut);
+                    draw_textured_triangle(gpu_state, [t.p[0][0] + ox, t.p[0][1] + oy], [t.p[1][0] + ox, t.p[1][1] + oy], [t.p[2][0] + ox, t.p[2][1] + oy], tref.uv, tex, tref.tpage, tref.clut);
                     textured = true;
                 }
             }
             if !textured {
-                gpu.draw_triangle_display([t.p[0][0] + ox, t.p[0][1] + oy], [t.p[1][0] + ox, t.p[1][1] + oy], [t.p[2][0] + ox, t.p[2][1] + oy], t.colour);
+                gpu_state.draw_triangle_display([t.p[0][0] + ox, t.p[0][1] + oy], [t.p[1][0] + ox, t.p[1][1] + oy], [t.p[2][0] + ox, t.p[2][1] + oy], t.colour);
             }
             stats.drawn = stats.drawn + 1;
             if textured {
@@ -1075,4 +1030,10 @@ pub fn render_scene_ex(gpu: &mut Gpu, terrain: &Terrain, vehicles: &[crate::tm2:
     stats
 }
 
-
+fn fully_outside(h_coeff: i64, cz: i64, r: i64, v: i64, a: i64) -> bool {
+    let lhs = h_coeff * v - a * cz;
+    if lhs <= 0 {
+        return false;
+    }
+    lhs * lhs > r * r * (h_coeff * h_coeff + a * a)
+}

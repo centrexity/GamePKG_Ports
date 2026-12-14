@@ -1,4 +1,3 @@
-use core::fmt;
 
 // Music, in pure Rust. From reference/OpenTM2 src/music/music.c
 // and music.h (read as reference, not copied): each of TM2's
@@ -68,17 +67,7 @@ impl PartialEq for TrackSetting {
     }
 }
 
-impl fmt::Debug for TrackSetting {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::DISC => f.write_str("DISC"),
-            Self::FILE => f.write_str("FILE"),
-            Self::RANDOM => f.write_str("RANDOM"),
-            Self::ORDER => f.write_str("ORDER"),
-            Self::OFF => f.write_str("OFF"),
-        }
-    }
-}
+
 
 
 pub struct MusicTrack {
@@ -97,15 +86,7 @@ impl Clone for MusicTrack {
 
 impl Copy for MusicTrack {}
 
-impl fmt::Debug for MusicTrack {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("MusicTrack")
-            .field("da_stem", &self.da_stem)
-            .field("name", &self.name)
-            .field("setting", &self.setting)
-            .finish()
-    }
-}
+
 
 
 pub const MUSIC_TRACKS: [MusicTrack; MUSIC_TRACK_COUNT] = [
@@ -210,14 +191,7 @@ impl PartialEq for AtEnd {
     }
 }
 
-impl fmt::Debug for AtEnd {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::REPEAT => f.write_str("REPEAT"),
-            Self::NEXT => f.write_str("NEXT"),
-        }
-    }
-}
+
 
 
 pub struct MusicState {
@@ -240,19 +214,7 @@ impl Clone for MusicState {
 
 impl Copy for MusicState {}
 
-impl fmt::Debug for MusicState {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("MusicState")
-            .field("current", &self.current)
-            .field("setting", &self.setting)
-            .field("showdown_on", &self.showdown_on)
-            .field("showdown_setting", &self.showdown_setting)
-            .field("minion_on", &self.minion_on)
-            .field("at_end", &self.at_end)
-            .field("order_position", &self.order_position)
-            .finish()
-    }
-}
+
 
 
 pub fn new_music() -> MusicState {
@@ -297,11 +259,11 @@ pub fn minion_play(music: &mut MusicState, on: bool) {
 
 // NEXT / previous song on a track set to random or order.
 // Returns the new order position for order tracks.
-pub fn skip_song(music: &mut MusicState, step: i32) -> usize {
+pub fn skip_song(music: &mut MusicState, step_local: i32) -> usize {
     if music.setting == TrackSetting::ORDER || music.setting == TrackSetting::RANDOM {
-        if step > 0 {
+        if step_local > 0 {
             music.order_position = music.order_position + 1;
-        } else if step < 0 && music.order_position > 0 {
+        } else if step_local < 0 && music.order_position > 0 {
             music.order_position = music.order_position - 1;
         }
     }

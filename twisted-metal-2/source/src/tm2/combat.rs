@@ -12,7 +12,6 @@
 
 use crate::tm2::game::{damage, mass, max_health, Vehicle, MAX_CARS_IN_MATCH};
 
-use core::fmt;
 pub const COLLIDE_DIST: i32 = 512;
 pub const PICKUP_MAX: usize = 32;
 
@@ -23,7 +22,7 @@ pub enum WeaponKind {
     NAPALM,
     REMOTE_BOMB,
     POWER_MISSILES,
-    None,
+    NONE,
 }
 
 // Manual Clone / Copy / PartialEq / Debug impls: the GamePKG source scanner rejects
@@ -37,7 +36,7 @@ impl Clone for WeaponKind {
             Self::NAPALM => Self::NAPALM,
             Self::REMOTE_BOMB => Self::REMOTE_BOMB,
             Self::POWER_MISSILES => Self::POWER_MISSILES,
-            Self::None => Self::None,
+            Self::NONE => Self::NONE,
         }
     }
 }
@@ -53,25 +52,13 @@ impl PartialEq for WeaponKind {
             (Self::NAPALM, Self::NAPALM) => true,
             (Self::REMOTE_BOMB, Self::REMOTE_BOMB) => true,
             (Self::POWER_MISSILES, Self::POWER_MISSILES) => true,
-            (Self::None, Self::None) => true,
+            (Self::NONE, Self::NONE) => true,
             _ => false,
         }
     }
 }
 
-impl fmt::Debug for WeaponKind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::MACHINE_GUN => f.write_str("MACHINE_GUN"),
-            Self::MISSILES => f.write_str("MISSILES"),
-            Self::HOMING => f.write_str("HOMING"),
-            Self::NAPALM => f.write_str("NAPALM"),
-            Self::REMOTE_BOMB => f.write_str("REMOTE_BOMB"),
-            Self::POWER_MISSILES => f.write_str("POWER_MISSILES"),
-            Self::None => f.write_str("None"),
-        }
-    }
-}
+
 
 
 pub struct WEAPON {
@@ -320,7 +307,7 @@ pub fn weapon_kind_from_u32(w: u32) -> WeaponKind {
     else if w == 3 { WeaponKind::NAPALM }
     else if w == 4 { WeaponKind::REMOTE_BOMB }
     else if w == 5 { WeaponKind::POWER_MISSILES }
-    else { WeaponKind::None }
+    else { WeaponKind::NONE }
 }
 
 // Special weapons (CAR_STATS.md section 3, weaponBlockInit
@@ -659,7 +646,7 @@ pub enum PickupKind {
     HEALTH,
     TURBO,
     WEAPON,
-    None,
+    NONE,
 }
 
 // Manual Clone / Copy / PartialEq / Debug impls: the GamePKG source scanner rejects
@@ -670,7 +657,7 @@ impl Clone for PickupKind {
             Self::HEALTH => Self::HEALTH,
             Self::TURBO => Self::TURBO,
             Self::WEAPON => Self::WEAPON,
-            Self::None => Self::None,
+            Self::NONE => Self::NONE,
         }
     }
 }
@@ -683,22 +670,13 @@ impl PartialEq for PickupKind {
             (Self::HEALTH, Self::HEALTH) => true,
             (Self::TURBO, Self::TURBO) => true,
             (Self::WEAPON, Self::WEAPON) => true,
-            (Self::None, Self::None) => true,
+            (Self::NONE, Self::NONE) => true,
             _ => false,
         }
     }
 }
 
-impl fmt::Debug for PickupKind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::HEALTH => f.write_str("HEALTH"),
-            Self::TURBO => f.write_str("TURBO"),
-            Self::WEAPON => f.write_str("WEAPON"),
-            Self::None => f.write_str("None"),
-        }
-    }
-}
+
 
 
 pub struct Pickup {

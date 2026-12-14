@@ -9,7 +9,6 @@
 
 use crate::tm2::game::{max_health, Vehicle, MAX_CARS_IN_MATCH};
 
-use core::fmt;
 pub const START_LIVES: i32 = 3;
 
 pub enum MatchPhase {
@@ -46,16 +45,7 @@ impl PartialEq for MatchPhase {
     }
 }
 
-impl fmt::Debug for MatchPhase {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::ROUND_START => f.write_str("ROUND_START"),
-            Self::BATTLE => f.write_str("BATTLE"),
-            Self::ROUND_END => f.write_str("ROUND_END"),
-            Self::MATCH_END => f.write_str("MATCH_END"),
-        }
-    }
-}
+
 
 
 pub struct MatchResult {

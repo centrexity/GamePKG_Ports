@@ -170,7 +170,6 @@
 use crate::tm2::assets::parse_tim;
 use crate::tm2::gpu::rgb_to_15;
 
-use core::fmt;
 pub const DMD_MAGIC: [u8; 4] = [b'D', b'X', b'S', b'P'];
 pub const TMS_MAGIC: [u8; 4] = [b'T', b'X', b'S', b'P'];
 pub const DMD_VERSION: u32 = 67;
@@ -258,17 +257,7 @@ impl PartialEq for DmdRoot {
     }
 }
 
-impl fmt::Debug for DmdRoot {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("DmdRoot")
-            .field("opcode", &self.opcode)
-            .field("center", &self.center)
-            .field("field4", &self.field4)
-            .field("field5", &self.field5)
-            .field("child", &self.child)
-            .finish()
-    }
-}
+
 
 impl Default for DmdRoot {
     fn default() -> Self {
@@ -294,16 +283,7 @@ impl Clone for DmdModel {
 
 impl Copy for DmdModel {}
 
-impl fmt::Debug for DmdModel {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("DmdModel")
-            .field("hash", &self.hash)
-            .field("root_count", &self.root_count)
-            .field("roots", &self.roots)
-            .field("root_off", &self.root_off)
-            .finish()
-    }
-}
+
 
 
 // One group (0x01) node found by the walk.
@@ -331,17 +311,7 @@ impl PartialEq for DmdGroup {
     }
 }
 
-impl fmt::Debug for DmdGroup {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("DmdGroup")
-            .field("offset", &self.offset)
-            .field("center", &self.center)
-            .field("radius", &self.radius)
-            .field("child_count", &self.child_count)
-            .field("flags", &self.flags)
-            .finish()
-    }
-}
+
 
 impl Default for DmdGroup {
     fn default() -> Self {
@@ -401,25 +371,7 @@ impl PartialEq for DmdMesh {
     }
 }
 
-impl fmt::Debug for DmdMesh {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("DmdMesh")
-            .field("offset", &self.offset)
-            .field("group_offset", &self.group_offset)
-            .field("center", &self.center)
-            .field("vert_off", &self.vert_off)
-            .field("normal_off", &self.normal_off)
-            .field("prim_off", &self.prim_off)
-            .field("prim_count", &self.prim_count)
-            .field("scale", &self.scale)
-            .field("fields", &self.fields)
-            .field("trans", &self.trans)
-            .field("rot", &self.rot)
-            .field("selected", &self.selected)
-            .field("bound_radius", &self.bound_radius)
-            .finish()
-    }
-}
+
 
 impl Default for DmdMesh {
     fn default() -> Self {
@@ -468,30 +420,7 @@ impl PartialEq for DmdPrim {
     }
 }
 
-impl fmt::Debug for DmdPrim {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("DmdPrim")
-            .field("off", &self.off)
-            .field("size_words", &self.size_words)
-            .field("colour_words", &self.colour_words)
-            .field("trailing_words", &self.trailing_words)
-            .field("packet_words", &self.packet_words)
-            .field("typ", &self.typ)
-            .field("verts", &self.verts)
-            .field("half_w", &self.half_w)
-            .field("half_l", &self.half_l)
-            .field("colour", &self.colour)
-            .field("image", &self.image)
-            .field("tpage", &self.tpage)
-            .field("clut", &self.clut)
-            .field("uvs", &self.uvs)
-            .field("words", &self.words)
-            .field("word_count", &self.word_count)
-            .field("normals", &self.normals)
-            .field("normal_count", &self.normal_count)
-            .finish()
-    }
-}
+
 
 impl Default for DmdPrim {
     fn default() -> Self {
@@ -538,29 +467,7 @@ impl Clone for DmdScene {
 
 impl Copy for DmdScene {}
 
-impl fmt::Debug for DmdScene {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("DmdScene")
-            .field("groups", &self.groups)
-            .field("group_count", &self.group_count)
-            .field("selects", &self.selects)
-            .field("transforms", &self.transforms)
-            .field("unknowns", &self.unknowns)
-            .field("unknown_first", &self.unknown_first)
-            .field("meshes", &self.meshes)
-            .field("mesh_count", &self.mesh_count)
-            .field("prims", &self.prims)
-            .field("tris", &self.tris)
-            .field("prim_types", &self.prim_types)
-            .field("max_vertex_index", &self.max_vertex_index)
-            .field("bad_pointers", &self.bad_pointers)
-            .field("bad_by_cause", &self.bad_by_cause)
-            .field("bad_first", &self.bad_first)
-            .field("bad_mesh_off", &self.bad_mesh_off)
-            .field("bad_mesh_fields", &self.bad_mesh_fields)
-            .finish()
-    }
-}
+
 
 
 impl Default for DmdScene {
@@ -611,16 +518,7 @@ impl PartialEq for TmsCheck {
     }
 }
 
-impl fmt::Debug for TmsCheck {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("TmsCheck")
-            .field("count", &self.count)
-            .field("parsed", &self.parsed)
-            .field("bad", &self.bad)
-            .field("total_bytes", &self.total_bytes)
-            .finish()
-    }
-}
+
 
 impl Default for TmsCheck {
     fn default() -> Self {
@@ -1025,17 +923,7 @@ impl Clone for WalkEntry {
 
 impl Copy for WalkEntry {}
 
-impl fmt::Debug for WalkEntry {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("WalkEntry")
-            .field("off", &self.off)
-            .field("trans", &self.trans)
-            .field("rot", &self.rot)
-            .field("selected", &self.selected)
-            .field("depth", &self.depth)
-            .finish()
-    }
-}
+
 
 impl Default for WalkEntry {
     fn default() -> Self {
@@ -1083,7 +971,7 @@ fn collect_mesh(data: &[u8], scene: &mut DmdScene, mesh_off: usize, group_off: u
     let normal_ptr = read_u32_le(data, mesh_off + 8);
     let prim_ptr = read_u32_le(data, mesh_off + 12);
     let prim_count = read_u32_le(data, mesh_off + 16) as usize;
-    let scale = read_u32_le(data, mesh_off + 20);
+    let scale_local = read_u32_le(data, mesh_off + 20);
     let mut fields = [0i32; 5];
     let mut f: usize = 0;
     while f < 5 {
@@ -1095,7 +983,7 @@ fn collect_mesh(data: &[u8], scene: &mut DmdScene, mesh_off: usize, group_off: u
     if vert_off.is_none() || prim_off.is_none() || prim_count > 4096 {
         if scene.bad_mesh_off == 0 {
             scene.bad_mesh_off = mesh_off;
-            scene.bad_mesh_fields = [vert_ptr, normal_ptr, prim_ptr, prim_count as u32, scale, fields[0] as u32];
+            scene.bad_mesh_fields = [vert_ptr, normal_ptr, prim_ptr, prim_count as u32, scale_local, fields[0] as u32];
         }
         note_bad(scene, BAD_MESH_PTR, mesh_off);
         return;
@@ -1128,7 +1016,7 @@ fn collect_mesh(data: &[u8], scene: &mut DmdScene, mesh_off: usize, group_off: u
             normal_off: no,
             prim_off: po,
             prim_count: prim_count,
-            scale: scale,
+            scale: scale_local,
             fields: fields,
             trans: trans,
             rot: rot,

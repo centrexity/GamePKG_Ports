@@ -110,16 +110,16 @@ pub fn wheel_heights(t: &Terrain, v: &Vehicle) -> [i32; 4] {
         [v.position[0] + (fx * rear - rx * half) / FIXED_ONE, v.position[2] + (fz * rear - rz * half) / FIXED_ONE],
         [v.position[0] + (fx * rear + rx * half) / FIXED_ONE, v.position[2] + (fz * rear + rz * half) / FIXED_ONE],
     ];
-    let mut h = [0i32; 4];
+    let mut h_local = [0i32; 4];
     let mut i = 0;
     while i < 4 {
-        h[i] = match height_at(t, pts[i][0], pts[i][1]) {
+        h_local[i] = match height_at(t, pts[i][0], pts[i][1]) {
             Some(y) => y,
             None => v.position[1],
         };
         i += 1;
     }
-    h
+    h_local
 }
 
 // Update one vehicle's body pose from the terrain and its
@@ -129,18 +129,18 @@ pub fn update_body_pose(t: &Terrain, v: &mut Vehicle) {
     let car = if v.car < 15 { v.car } else { 0 };
     let track = scale(TRACK_WIDTH[car]);
     let wheelbase = scale(FRONT_AXLE[car] - REAR_AXLE[car]);
-    let h = wheel_heights(t, v);
+    let h_local = wheel_heights(t, v);
     // Terrain pitch: front axle higher than rear lifts the nose.
-    let front_avg = (h[0] + h[1]) / 2;
-    let rear_avg = (h[2] + h[3]) / 2;
+    let front_avg = (h_local[0] + h_local[1]) / 2;
+    let rear_avg = (h_local[2] + h_local[3]) / 2;
     let pitch = atan_ratio(front_avg - rear_avg, wheelbase.max(1));
     // Terrain roll: right side higher than left rolls right.
-    let right_avg = (h[1] + h[3]) / 2;
-    let left_avg = (h[0] + h[2]) / 2;
+    let right_avg = (h_local[1] + h_local[3]) / 2;
+    let left_avg = (h_local[0] + h_local[2]) / 2;
     let terrain_roll = atan_ratio(right_avg - left_avg, track.max(1));
     // Body height: average wheel height, +3 for five types
     // (car_body_pose.c: h = (((w0+w2)>>1)+((w1+w3)>>1))>>1).
-    let mut y = (((h[0] + h[2]) >> 1) + ((h[1] + h[3]) >> 1)) >> 1;
+    let mut y = (((h_local[0] + h_local[2]) >> 1) + ((h_local[1] + h_local[3]) >> 1)) >> 1;
     if BODY_HEIGHT_PLUS3[car] {
         y += scale(3);
     }

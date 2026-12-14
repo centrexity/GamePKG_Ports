@@ -189,15 +189,15 @@ pub fn chunk_count(total: usize) -> usize {
 }
 
 pub fn chunk_range(total: usize, index: usize) -> [usize; 2] {
-    let start = index * SAVE_CHUNK_SIZE;
-    if start >= total {
+    let start_local = index * SAVE_CHUNK_SIZE;
+    if start_local >= total {
         return [total, total];
     }
-    let mut end = start + SAVE_CHUNK_SIZE;
+    let mut end = start_local + SAVE_CHUNK_SIZE;
     if end > total {
         end = total;
     }
-    [start, end]
+    [start_local, end]
 }
 
 pub struct SaveSession {

@@ -1,4 +1,3 @@
-use core::fmt;
 
 // UI text, fonts and HUD, in pure Rust. From reference/OpenTM2
 // src/ui/gamefont.h, draw.h and docs (read as reference, not
@@ -50,14 +49,7 @@ impl Clone for Font {
 
 impl Copy for Font {}
 
-impl fmt::Debug for Font {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Font")
-            .field("advance", &self.advance)
-            .field("height", &self.height)
-            .finish()
-    }
-}
+
 
 
 pub fn new_font() -> Font {
@@ -118,17 +110,7 @@ impl PartialEq for Glyph {
     }
 }
 
-impl fmt::Debug for Glyph {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Glyph")
-            .field("u", &self.u)
-            .field("v", &self.v)
-            .field("w", &self.w)
-            .field("h", &self.h)
-            .field("yoff", &self.yoff)
-            .finish()
-    }
-}
+
 
 
 pub struct FontTable {
@@ -147,15 +129,7 @@ impl Clone for FontTable {
 
 impl Copy for FontTable {}
 
-impl fmt::Debug for FontTable {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("FontTable")
-            .field("spacing", &self.spacing)
-            .field("shell", &self.shell)
-            .field("glyphs", &self.glyphs)
-            .finish()
-    }
-}
+
 
 
 pub struct FontTables {
@@ -173,14 +147,7 @@ impl Clone for FontTables {
     }
 }
 
-impl fmt::Debug for FontTables {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("FontTables")
-            .field("fonts", &self.fonts)
-            .field("shell_v", &self.shell_v)
-            .finish()
-    }
-}
+
 
 
 // (font index, EXE table address, spacing, shell font)
@@ -286,15 +253,7 @@ impl Clone for UiAssets {
     }
 }
 
-impl fmt::Debug for UiAssets {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("UiAssets")
-            .field("tables", &self.tables)
-            .field("sheet", &self.sheet)
-            .field("sheet_w", &self.sheet_w)
-            .finish()
-    }
-}
+
 
 
 pub fn load_ui_assets(exe: &[u8], tim_bytes: &[u8]) -> Option<UiAssets> {
@@ -364,7 +323,7 @@ pub fn format_time(seconds: u32, out: &mut [u8; 8]) -> usize {
 // placed with its bottom at the cursor's y plus its y offset
 // (gamefont.c), tinted texel * colour / 128. Returns the
 // number of pixels plotted.
-pub fn draw_text(gpu: &mut crate::tm2::gpu::Gpu, tables: &FontTables, sheet: &[u32], sheet_w: u32, font: usize, text: &[u8], x: i32, y: i32, colour: [u8; 3]) -> usize {
+pub fn draw_text(graphics: &mut crate::tm2::gpu::Gpu, tables: &FontTables, sheet: &[u32], sheet_w: u32, font: usize, text: &[u8], x: i32, y: i32, colour: [u8; 3]) -> usize {
     if font >= tables.fonts.len() {
         return 0;
     }
@@ -395,7 +354,7 @@ pub fn draw_text(gpu: &mut crate::tm2::gpu::Gpu, tables: &FontTables, sheet: &[u
                             let gg = (((px >> 16) & 0xff) as u32 * colour[1] as u32 / 128) as u8;
                             let b = (((px >> 8) & 0xff) as u32 * colour[2] as u32 / 128) as u8;
                             let c15: u16 = (((b >> 3) as u16) << 10) | (((gg >> 3) as u16) << 5) | ((r >> 3) as u16);
-                            gpu.plot(cx + dx, top + dy, c15);
+                            graphics.plot(cx + dx, top + dy, c15);
                             plotted = plotted + 1;
                         }
                     }
@@ -443,16 +402,7 @@ impl PartialEq for Rect {
     }
 }
 
-impl fmt::Debug for Rect {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Rect")
-            .field("x", &self.x)
-            .field("y", &self.y)
-            .field("w", &self.w)
-            .field("h", &self.h)
-            .finish()
-    }
-}
+
 
 
 // HUD element rectangles inside one viewport, in internal
@@ -478,30 +428,18 @@ impl Clone for HudLayout {
 
 impl Copy for HudLayout {}
 
-impl fmt::Debug for HudLayout {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("HudLayout")
-            .field("health_bar", &self.health_bar)
-            .field("turbo_bar", &self.turbo_bar)
-            .field("weapon", &self.weapon)
-            .field("lives", &self.lives)
-            .field("timer", &self.timer)
-            .field("radar", &self.radar)
-            .field("speed", &self.speed)
-            .finish()
-    }
-}
 
 
-pub fn hud_layout(viewport: [u32; 4]) -> HudLayout {
-    let x = viewport[0] as i32;
-    let y = viewport[1] as i32;
-    let w = viewport[2] as i32;
-    let h = viewport[3] as i32;
+
+pub fn hud_layout(viewport_local: [u32; 4]) -> HudLayout {
+    let x = viewport_local[0] as i32;
+    let y = viewport_local[1] as i32;
+    let w = viewport_local[2] as i32;
+    let h_local = viewport_local[3] as i32;
     HudLayout {
-        health_bar: Rect { x: x + 8, y: y + h - 20, w: 96, h: 8 },
-        turbo_bar: Rect { x: x + 8, y: y + h - 10, w: 96, h: 4 },
-        weapon: Rect { x: x + w - 40, y: y + h - 20, w: 32, h: 16 },
+        health_bar: Rect { x: x + 8, y: y + h_local - 20, w: 96, h: 8 },
+        turbo_bar: Rect { x: x + 8, y: y + h_local - 10, w: 96, h: 4 },
+        weapon: Rect { x: x + w - 40, y: y + h_local - 20, w: 32, h: 16 },
         lives: Rect { x: x + w - 40, y: y + 8, w: 32, h: 10 },
         timer: Rect { x: x + w / 2 - 20, y: y + 8, w: 40, h: 10 },
         radar: Rect { x: x + w - 56, y: y + 24, w: 48, h: 48 },
@@ -529,18 +467,7 @@ impl Clone for HudState {
 
 impl Copy for HudState {}
 
-impl fmt::Debug for HudState {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("HudState")
-            .field("health", &self.health)
-            .field("turbo", &self.turbo)
-            .field("weapon", &self.weapon)
-            .field("lives", &self.lives)
-            .field("time_seconds", &self.time_seconds)
-            .field("speed", &self.speed)
-            .finish()
-    }
-}
+
 
 
 // Bar fill width for a value 0..max inside a bar of width w.
@@ -597,18 +524,7 @@ impl PartialEq for OptionKind {
     }
 }
 
-impl fmt::Debug for OptionKind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::RESOLUTION_SCALE => f.write_str("RESOLUTION_SCALE"),
-            Self::FULLSCREEN => f.write_str("FULLSCREEN"),
-            Self::STATS_OVERLAY => f.write_str("STATS_OVERLAY"),
-            Self::PLAYERS => f.write_str("PLAYERS"),
-            Self::MUSIC_ON => f.write_str("MUSIC_ON"),
-            Self::SOUND_ON => f.write_str("SOUND_ON"),
-        }
-    }
-}
+
 
 
 pub const OPTION_KINDS: [OptionKind; 6] = [

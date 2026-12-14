@@ -57,11 +57,11 @@ pub fn level_id(arena: usize) -> usize {
 // (port position[2], the retail y).
 pub fn fall_limit_z(level: usize, human: bool, height: i32, horiz: i32) -> i32 {
     if level == 8 {
-        let mut h: i32 = -8000;
+        let mut h_local: i32 = -8000;
         if human && height < 0 && horiz < -13920 {
-            h = 0;
+            h_local = 0;
         }
-        return h;
+        return h_local;
     }
     if level == 5 || level == 12 {
         return 6000;

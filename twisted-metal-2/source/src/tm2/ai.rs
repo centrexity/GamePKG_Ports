@@ -21,7 +21,6 @@
 use crate::tm2::game::{Vehicle, max_health, new_vehicle, top_speed};
 use crate::tm2::terrain::{Grp, RoutePoint, grp_next_node, section_lookup};
 
-use core::fmt;
 pub const AI_MAX: usize = 16;
 
 // Mood states (ai_steps.c 800E8A84): 0 idle, 1 hunt, 2 attack,
@@ -61,16 +60,7 @@ impl PartialEq for AiMood {
     }
 }
 
-impl fmt::Debug for AiMood {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::IDLE => f.write_str("IDLE"),
-            Self::HUNT => f.write_str("HUNT"),
-            Self::ATTACK => f.write_str("ATTACK"),
-            Self::FLEE => f.write_str("FLEE"),
-        }
-    }
-}
+
 
 
 pub enum AiState {
@@ -107,16 +97,7 @@ impl PartialEq for AiState {
     }
 }
 
-impl fmt::Debug for AiState {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::ROUTE => f.write_str("ROUTE"),
-            Self::CHASE => f.write_str("CHASE"),
-            Self::WAIT => f.write_str("WAIT"),
-            Self::DEAD => f.write_str("DEAD"),
-        }
-    }
-}
+
 
 
 pub struct AiCar {

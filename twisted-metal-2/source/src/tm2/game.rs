@@ -1,4 +1,3 @@
-use core::fmt;
 
 // Twisted Metal 2 game logic, in Rust. Modes, cars, arenas, weapons,
 // vehicle physics, damage and split-screen. Car and arena names come
@@ -89,18 +88,7 @@ impl PartialEq for Mode {
     }
 }
 
-impl fmt::Debug for Mode {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::TITLE => f.write_str("TITLE"),
-            Self::CAR_SELECT => f.write_str("CAR_SELECT"),
-            Self::ARENA_SELECT => f.write_str("ARENA_SELECT"),
-            Self::BATTLE => f.write_str("BATTLE"),
-            Self::RESULTS => f.write_str("RESULTS"),
-            Self::OPTIONS => f.write_str("OPTIONS"),
-        }
-    }
-}
+
 
 
 pub struct Vehicle {

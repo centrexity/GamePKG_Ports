@@ -1,4 +1,3 @@
-use core::fmt;
 
 // PS1 CD and disc filesystem, in pure Rust. No filesystem, network or
 // unsafe code. All reads are over byte slices supplied by the caller;
@@ -76,16 +75,7 @@ impl PartialEq for DirEntry {
     }
 }
 
-impl fmt::Debug for DirEntry {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("DirEntry")
-            .field("extent", &self.extent)
-            .field("size", &self.size)
-            .field("is_dir", &self.is_dir)
-            .field("name_len", &self.name_len)
-            .finish()
-    }
-}
+
 
 
 pub fn parse_dir_record(record: &[u8]) -> Option<DirEntry> {
@@ -232,18 +222,7 @@ impl PartialEq for PsxExe {
     }
 }
 
-impl fmt::Debug for PsxExe {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("PsxExe")
-            .field("pc", &self.pc)
-            .field("gp", &self.gp)
-            .field("load_address", &self.load_address)
-            .field("load_size", &self.load_size)
-            .field("stack_top", &self.stack_top)
-            .field("stack_size", &self.stack_size)
-            .finish()
-    }
-}
+
 
 
 pub fn parse_psx_exe(header: &[u8]) -> Option<PsxExe> {
@@ -295,22 +274,7 @@ impl PartialEq for TimHeader {
     }
 }
 
-impl fmt::Debug for TimHeader {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("TimHeader")
-            .field("bpp", &self.bpp)
-            .field("has_clut", &self.has_clut)
-            .field("clut_x", &self.clut_x)
-            .field("clut_y", &self.clut_y)
-            .field("clut_w", &self.clut_w)
-            .field("clut_h", &self.clut_h)
-            .field("image_x", &self.image_x)
-            .field("image_y", &self.image_y)
-            .field("image_w", &self.image_w)
-            .field("image_h", &self.image_h)
-            .finish()
-    }
-}
+
 
 
 pub fn parse_tim(data: &[u8]) -> Option<TimHeader> {

@@ -14,7 +14,6 @@
 
 use crate::tm2::splitscreen::{layout_for_players, viewport, Layout};
 
-use core::fmt;
 pub const MAX_VIEWS: usize = 4;
 
 pub enum HudKind {
@@ -45,14 +44,7 @@ impl PartialEq for HudKind {
     }
 }
 
-impl fmt::Debug for HudKind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::VERTICAL => f.write_str("VERTICAL"),
-            Self::HORIZONTAL => f.write_str("HORIZONTAL"),
-        }
-    }
-}
+
 
 
 pub enum SplitMode {
@@ -83,14 +75,7 @@ impl PartialEq for SplitMode {
     }
 }
 
-impl fmt::Debug for SplitMode {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::SIDE_BY_SIDE => f.write_str("SIDE_BY_SIDE"),
-            Self::STACKED => f.write_str("STACKED"),
-        }
-    }
-}
+
 
 
 // View count: with more than 2 humans and split mode 2
@@ -108,8 +93,8 @@ pub fn view_count(humans: usize, split_mode: u32) -> usize {
 
 // HUD kind for a split: side by side is vertical, one over
 // another (and the quarters) is horizontal.
-pub fn hud_kind(mode: SplitMode) -> HudKind {
-    if mode == SplitMode::SIDE_BY_SIDE {
+pub fn hud_kind(mode_local: SplitMode) -> HudKind {
+    if mode_local == SplitMode::SIDE_BY_SIDE {
         HudKind::VERTICAL
     } else {
         HudKind::HORIZONTAL
@@ -118,8 +103,8 @@ pub fn hud_kind(mode: SplitMode) -> HudKind {
 
 // Split mode for a player count: 2 players stack (top/bottom),
 // 3-4 players use quarters.
-pub fn split_mode_for_players(players: usize) -> SplitMode {
-    if players <= 2 {
+pub fn split_mode_for_players(players_local: usize) -> SplitMode {
+    if players_local <= 2 {
         SplitMode::STACKED
     } else {
         SplitMode::STACKED
@@ -143,29 +128,20 @@ impl Clone for ViewFrame {
 
 impl Copy for ViewFrame {}
 
-impl fmt::Debug for ViewFrame {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("ViewFrame")
-            .field("view", &self.view)
-            .field("viewport", &self.viewport)
-            .field("buffer_parity", &self.buffer_parity)
-            .field("hud", &self.hud)
-            .finish()
-    }
-}
+
 
 
 // The frame's views in draw order: view 0 is the main view,
 // then views 1..N, each with its viewport and HUD kind.
 // Buffer parity alternates each frame (A/B double buffering).
-pub fn views_for_frame(players: usize, frame: u64) -> [ViewFrame; MAX_VIEWS] {
-    let layout = layout_for_players(players);
-    let mode = split_mode_for_players(players);
-    let hud = hud_kind(mode);
+pub fn views_for_frame(players_local: usize, frame: u64) -> [ViewFrame; MAX_VIEWS] {
+    let layout = layout_for_players(players_local);
+    let mode_local = split_mode_for_players(players_local);
+    let hud = hud_kind(mode_local);
     let parity = (frame % 2) as u32;
     let mut views = [ViewFrame { view: 0, viewport: [0, 0, 320, 240], buffer_parity: 0, hud: hud }; MAX_VIEWS];
     let mut v: usize = 0;
-    while v < players && v < MAX_VIEWS {
+    while v < players_local && v < MAX_VIEWS {
         views[v] = ViewFrame { view: v, viewport: viewport(layout, v, 320, 240), buffer_parity: parity, hud: hud };
         v = v + 1;
     }

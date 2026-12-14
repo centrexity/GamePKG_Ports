@@ -44,7 +44,6 @@
 
 use crate::tm2::terrain::RMP_MAX_SURFACES;
 
-use core::fmt;
 pub const QUAKE_RECORD: usize = 196;
 pub const QUAKE_TABLE_ADDR: u32 = 0x801AB438;
 pub const QUAKE_TABLE_COUNT: usize = 3;
@@ -82,15 +81,7 @@ impl PartialEq for HazardKind {
     }
 }
 
-impl fmt::Debug for HazardKind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::ICE => f.write_str("ICE"),
-            Self::LAVA => f.write_str("LAVA"),
-            Self::VEHICLES => f.write_str("VEHICLES"),
-        }
-    }
-}
+
 
 
 pub enum DestructibleKind {
@@ -130,17 +121,7 @@ impl PartialEq for DestructibleKind {
     }
 }
 
-impl fmt::Debug for DestructibleKind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::LA_QUAKE => f.write_str("LA_QUAKE"),
-            Self::EIFFEL => f.write_str("EIFFEL"),
-            Self::MOSCOW_DISH => f.write_str("MOSCOW_DISH"),
-            Self::NEW_YORK => f.write_str("NEW_YORK"),
-            Self::HOLLAND => f.write_str("HOLLAND"),
-        }
-    }
-}
+
 
 
 pub struct QuakeRecord {
@@ -173,23 +154,7 @@ impl PartialEq for QuakeRecord {
     }
 }
 
-impl fmt::Debug for QuakeRecord {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("QuakeRecord")
-            .field("on", &self.on)
-            .field("active", &self.active)
-            .field("end", &self.end)
-            .field("done", &self.done)
-            .field("lanes", &self.lanes)
-            .field("timer", &self.timer)
-            .field("section", &self.section)
-            .field("starts", &self.starts)
-            .field("lengths", &self.lengths)
-            .field("pos1", &self.pos1)
-            .field("pos2", &self.pos2)
-            .finish()
-    }
-}
+
 
 
 fn empty_quake() -> QuakeRecord {
@@ -273,16 +238,7 @@ impl PartialEq for EventPhase {
     }
 }
 
-impl fmt::Debug for EventPhase {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::INTACT => f.write_str("INTACT"),
-            Self::TRIGGERED => f.write_str("TRIGGERED"),
-            Self::COLLAPSING => f.write_str("COLLAPSING"),
-            Self::COLLAPSED => f.write_str("COLLAPSED"),
-        }
-    }
-}
+
 
 
 pub struct Destructible {
@@ -302,16 +258,7 @@ impl Clone for Destructible {
 
 impl Copy for Destructible {}
 
-impl fmt::Debug for Destructible {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Destructible")
-            .field("kind", &self.kind)
-            .field("phase", &self.phase)
-            .field("timer", &self.timer)
-            .field("collapse_frames", &self.collapse_frames)
-            .finish()
-    }
-}
+
 
 
 fn new_destructible(kind: DestructibleKind, collapse_frames: u32) -> Destructible {
@@ -338,19 +285,7 @@ impl Clone for HazardZone {
 
 impl Copy for HazardZone {}
 
-impl fmt::Debug for HazardZone {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("HazardZone")
-            .field("kind", &self.kind)
-            .field("x0", &self.x0)
-            .field("z0", &self.z0)
-            .field("x1", &self.x1)
-            .field("z1", &self.z1)
-            .field("damage_per_second", &self.damage_per_second)
-            .field("active", &self.active)
-            .finish()
-    }
-}
+
 
 
 // Per-arena event state. arena is the tournament index 0..7
