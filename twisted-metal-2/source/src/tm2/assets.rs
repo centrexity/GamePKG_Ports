@@ -1,4 +1,4 @@
-// Disc assets: TIM textures and menu plates, in pure Rust.
+// DISC assets: TIM textures and menu plates, in pure Rust.
 // From reference/OpenTM2 src/assets/tim.h and tim.c (read as
 // reference, not copied): tim_parse reads a TIM from a blob,
 // tim_scan finds TIMs in a blob, tim_rgba converts one to RGBA

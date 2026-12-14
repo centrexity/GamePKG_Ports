@@ -24,7 +24,7 @@ pub struct Game {
 fn below(bound: u64) -> u64 {
     let threshold = bound.wrapping_neg() % bound;
     loop {
-        let value = gamepkg::random_u64();
+        let value = crate::native_tick::nt_random_u64();
         if value >= threshold {
             return value % bound;
         }

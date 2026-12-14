@@ -1,19 +1,19 @@
-//! DEFLATE inflate + gzip wrapper, pure Rust, no dependencies.
-//!
-//! Grounded in the decomp's `init/src/init/inflate.c` (the classic
-//! `huft_build` / `inflate_block` / `inflate` code) and
-//! `init/src/init/rarezip.c` (`func_init_80220360` / `get_method`).
-//! What Rare calls "RZIP" here is a gzip member: magic `1F 8B`,
-//! method 8 (DEFLATE), an optional filename (`hd_code`,
-//! `hd_front_end`), the raw DEFLATE stream, then a CRC-32 + ISIZE
-//! trailer. `inflate.c`'s tables are RFC 1951 standard: the
-//! `border` order, `cplens` / `cplext`, `cpdist` / `cpdext` and
-//! `mask_bits` values below are the same numbers, in the same order.
-//!
-//! This module decompresses only. It never reads files and never
-//! touches the ROM directly; callers hand it byte slices.
+// DEFLATE inflate + gzip wrapper, pure Rust, no dependencies.
+//
+// Grounded in the decomp's `init/src/init/inflate.c` (the classic
+// `huft_build` / `inflate_block` / `inflate` code) and
+// `init/src/init/rarezip.c` (`func_init_80220360` / `get_method`).
+// What Rare calls "RZIP" here is a gzip member: magic `1F 8B`,
+// method 8 (DEFLATE), an optional filename (`hd_code`,
+// `hd_front_end`), the raw DEFLATE stream, then a CRC-32 + ISIZE
+// trailer. `inflate.c`'s tables are RFC 1951 standard: the
+// `border` order, `cplens` / `cplext`, `cpdist` / `cpdext` and
+// `mask_bits` values below are the same numbers, in the same order.
+//
+// This module decompresses only. It never reads files and never
+// touches the ROM directly; callers hand it byte slices.
 
-/// CRC-32 (IEEE, reflected), as used by the gzip trailer.
+// CRC-32 (IEEE, reflected), as used by the gzip trailer.
 pub fn crc32(data: &[u8]) -> u32 {
     let mut crc: u32 = 0xFFFF_FFFF;
     let mut i = 0usize;
@@ -48,29 +48,29 @@ const fn make_crc_table() -> [u32; 256] {
 
 const CRC_TABLE: [u32; 256] = make_crc_table();
 
-/// Length base values (`cplens` in inflate.c), symbols 257-285.
+// Length base values (`cplens` in inflate.c), symbols 257-285.
 const LENGTH_BASE: [u16; 29] = [
     3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131,
     163, 195, 227, 258,
 ];
-/// Length extra bits (`cplext` in inflate.c), symbols 257-285.
+// Length extra bits (`cplext` in inflate.c), symbols 257-285.
 const LENGTH_EXTRA: [u8; 29] = [
     0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0,
 ];
-/// Distance base values (`cpdist` in inflate.c), symbols 0-29.
+// Distance base values (`cpdist` in inflate.c), symbols 0-29.
 const DIST_BASE: [u16; 30] = [
     1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537,
     2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577,
 ];
-/// Distance extra bits (`cpdext` in inflate.c), symbols 0-29.
+// Distance extra bits (`cpdext` in inflate.c), symbols 0-29.
 const DIST_EXTRA: [u8; 30] = [
     0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13,
     13,
 ];
-/// Code-length code order (`border` in inflate.c).
+// Code-length code order (`border` in inflate.c).
 const BORDER: [usize; 19] = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
 
-/// LSB-first bit reader over a byte slice.
+// LSB-first bit reader over a byte slice.
 struct BitReader<'a> {
     data: &'a [u8],
     pos: usize,
@@ -100,7 +100,7 @@ impl<'a> BitReader<'a> {
         Ok(())
     }
 
-    fn bits(&mut self, count: u32) -> Result<u32, &'static str> {
+    fn read_bits(&mut self, count: u32) -> Result<u32, &'static str> {
         if count == 0 {
             return Ok(0);
         }
@@ -111,15 +111,15 @@ impl<'a> BitReader<'a> {
         Ok(value)
     }
 
-    /// Whole bytes consumed from the input, rounded up to the next
-    /// byte boundary (the DEFLATE stream ends mid-byte; the gzip
-    /// trailer starts at the next whole byte).
+    // Whole bytes consumed from the input, rounded up to the next
+    // byte boundary (the DEFLATE stream ends mid-byte; the gzip
+    // trailer starts at the next whole byte).
     fn bytes_consumed(&self) -> usize {
         self.pos - (self.bitcnt / 8) as usize
     }
 }
 
-/// A canonical Huffman code, built from code lengths.
+// A canonical Huffman code, built from code lengths.
 struct Huffman {
     counts: [u16; 16],
     symbols: [u16; 288],
@@ -171,7 +171,7 @@ impl Huffman {
         let mut index: i32 = 0;
         let mut len = 1usize;
         while len < 16 {
-            let bit = reader.bits(1)? as i32;
+            let bit = reader.read_bits(1)? as i32;
             code |= bit;
             let count = self.counts[len] as i32;
             if code - first < count {
@@ -186,16 +186,16 @@ impl Huffman {
     }
 }
 
-/// Inflate one raw DEFLATE stream. Returns the output and the number
-/// of input bytes consumed (up to the next byte boundary after the
-/// final block), mirroring `inflate()` in inflate.c, which rewinds
-/// the input pointer past the trailer bytes it skipped.
+// Inflate one raw DEFLATE stream. Returns the output and the number
+// of input bytes consumed (up to the next byte boundary after the
+// final block), mirroring `inflate()` in inflate.c, which rewinds
+// the input pointer past the trailer bytes it skipped.
 pub fn inflate(data: &[u8]) -> Result<(Vec<u8>, usize), &'static str> {
     let mut reader = BitReader::new(data);
     let mut out: Vec<u8> = Vec::new();
     loop {
-        let final_block = reader.bits(1)?;
-        let block_type = reader.bits(2)?;
+        let final_block = reader.read_bits(1)?;
+        let block_type = reader.read_bits(2)?;
         if block_type == 0 {
             inflate_stored(&mut reader, &mut out)?;
         } else if block_type == 1 {
@@ -221,11 +221,11 @@ fn inflate_stored(reader: &mut BitReader, out: &mut Vec<u8>) -> Result<(), &'sta
         reader.bitbuf >>= drop;
         reader.bitcnt -= drop;
     }
-    let len_lo = reader.bits(8)? as usize;
-    let len_hi = reader.bits(8)? as usize;
+    let len_lo = reader.read_bits(8)? as usize;
+    let len_hi = reader.read_bits(8)? as usize;
     let len = len_lo | (len_hi << 8);
-    let nlen_lo = reader.bits(8)? as usize;
-    let nlen_hi = reader.bits(8)? as usize;
+    let nlen_lo = reader.read_bits(8)? as usize;
+    let nlen_hi = reader.read_bits(8)? as usize;
     let nlen = nlen_lo | (nlen_hi << 8);
     if len != (!nlen & 0xFFFF) {
         return Err("stored block length check failed");
@@ -275,13 +275,13 @@ fn fixed_tables() -> Result<(Huffman, Huffman), &'static str> {
 }
 
 fn dynamic_tables(reader: &mut BitReader) -> Result<(Huffman, Huffman), &'static str> {
-    let hlit = reader.bits(5)? as usize + 257;
-    let hdist = reader.bits(5)? as usize + 1;
-    let hclen = reader.bits(4)? as usize + 4;
+    let hlit = reader.read_bits(5)? as usize + 257;
+    let hdist = reader.read_bits(5)? as usize + 1;
+    let hclen = reader.read_bits(4)? as usize + 4;
     let mut code_lengths = [0u8; 19];
     let mut i = 0usize;
     while i < hclen {
-        code_lengths[BORDER[i]] = reader.bits(3)? as u8;
+        code_lengths[BORDER[i]] = reader.read_bits(3)? as u8;
         i += 1;
     }
     let code_huffman = Huffman::build(&code_lengths)?;
@@ -298,7 +298,7 @@ fn dynamic_tables(reader: &mut BitReader) -> Result<(Huffman, Huffman), &'static
                 return Err("repeat with no previous length");
             }
             let previous = lengths[n - 1];
-            let repeat = reader.bits(2)? as usize + 3;
+            let repeat = reader.read_bits(2)? as usize + 3;
             let mut r = 0usize;
             while r < repeat {
                 if n >= total {
@@ -309,7 +309,7 @@ fn dynamic_tables(reader: &mut BitReader) -> Result<(Huffman, Huffman), &'static
                 r += 1;
             }
         } else if symbol == 17 {
-            let repeat = reader.bits(3)? as usize + 3;
+            let repeat = reader.read_bits(3)? as usize + 3;
             let mut r = 0usize;
             while r < repeat {
                 if n >= total {
@@ -320,7 +320,7 @@ fn dynamic_tables(reader: &mut BitReader) -> Result<(Huffman, Huffman), &'static
                 r += 1;
             }
         } else if symbol == 18 {
-            let repeat = reader.bits(7)? as usize + 11;
+            let repeat = reader.read_bits(7)? as usize + 11;
             let mut r = 0usize;
             while r < repeat {
                 if n >= total {
@@ -353,13 +353,13 @@ fn inflate_block(
             return Ok(());
         } else if symbol < 286 {
             let index = (symbol - 257) as usize;
-            let length = LENGTH_BASE[index] as usize + reader.bits(LENGTH_EXTRA[index] as u32)? as usize;
+            let length = LENGTH_BASE[index] as usize + reader.read_bits(LENGTH_EXTRA[index] as u32)? as usize;
             let dist_symbol = dist.decode(reader)?;
             if dist_symbol > 29 {
                 return Err("bad distance symbol");
             }
             let dindex = dist_symbol as usize;
-            let distance = DIST_BASE[dindex] as usize + reader.bits(DIST_EXTRA[dindex] as u32)? as usize;
+            let distance = DIST_BASE[dindex] as usize + reader.read_bits(DIST_EXTRA[dindex] as u32)? as usize;
             if distance == 0 || distance > out.len() {
                 return Err("bad match distance");
             }
@@ -375,11 +375,11 @@ fn inflate_block(
     }
 }
 
-/// Decompress one gzip member starting at `data[0]`. Returns the
-/// output and the total bytes consumed (header + DEFLATE + 8-byte
-/// CRC-32/ISIZE trailer). Verifies the trailer, like the retail
-/// `inflate()` + `get_method` pair implies: the CRC in
-/// `rarezip.c`'s flow is the gzip trailer's, checked here.
+// Decompress one gzip member starting at `data[0]`. Returns the
+// output and the total bytes consumed (header + DEFLATE + 8-byte
+// CRC-32/ISIZE trailer). Verifies the trailer, like the retail
+// `inflate()` + `get_method` pair implies: the CRC in
+// `rarezip.c`'s flow is the gzip trailer's, checked here.
 pub fn gzip_decompress(data: &[u8]) -> Result<(Vec<u8>, usize), &'static str> {
     if data.len() < 18 {
         return Err("gzip member too short");
@@ -427,7 +427,7 @@ pub fn gzip_decompress(data: &[u8]) -> Result<(Vec<u8>, usize), &'static str> {
         return Err("gzip trailer truncated");
     }
     let crc = u32::from_le_bytes([data[trailer], data[trailer + 1], data[trailer + 2], data[trailer + 3]]);
-    let isize = u32::from_le_bytes([
+    let inflated_size = u32::from_le_bytes([
         data[trailer + 4],
         data[trailer + 5],
         data[trailer + 6],
@@ -436,16 +436,16 @@ pub fn gzip_decompress(data: &[u8]) -> Result<(Vec<u8>, usize), &'static str> {
     if crc32(&out) != crc {
         return Err("gzip CRC-32 mismatch");
     }
-    if out.len() as u32 != isize {
+    if out.len() as u32 != inflated_size {
         return Err("gzip ISIZE mismatch");
     }
     Ok((out, trailer + 8))
 }
 
-/// Decompress concatenated gzip members (the retail boot path calls
-/// `func_init_80220360` once per member) until `expected_total`
-/// bytes have been produced, then stop. Trailing bytes after the
-/// last member (ROM padding) are ignored.
+// Decompress concatenated gzip members (the retail boot path calls
+// `func_init_80220360` once per member) until `expected_total`
+// bytes have been produced, then stop. Trailing bytes after the
+// last member (ROM padding) are ignored.
 pub fn gzip_decompress_concatenated(data: &[u8], expected_total: usize) -> Result<Vec<u8>, &'static str> {
     let mut out: Vec<u8> = Vec::new();
     let mut pos = 0usize;

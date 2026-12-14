@@ -114,7 +114,7 @@ pub fn yuv_to_rgba(y: i32, u: i32, v: i32) -> u32 {
 }
 
 
-// Full-frame MDEC decode. A 320x240 frame is 20x15 macroblocks.
+// FULL-frame MDEC decode. A 320x240 frame is 20x15 macroblocks.
 // Each macroblock is 16x16 pixels: four 8x8 Y blocks (2x2), one
 // 8x8 Cb block and one 8x8 Cr block (4:2:0, chroma upsampled 2x).
 // decode_block_2d applies the 1-D IDCT to rows then columns.

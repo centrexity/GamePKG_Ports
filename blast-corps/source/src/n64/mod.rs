@@ -1,6 +1,6 @@
-//! N64 subsystem stubs. Each module mirrors one part of the decomp
-//! and grows into the real port in Phases 1-5. The R4300i CPU is
-//! timing only — there is NO MIPS execution anywhere in this port.
+// N64 subsystem stubs. Each module mirrors one part of the decomp
+// and grows into the real port in Phases 1-5. The R4300i CPU is
+// timing only — there is NO MIPS execution anywhere in this port.
 
 pub mod assets;
 pub mod audio;

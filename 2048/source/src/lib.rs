@@ -1,5 +1,6 @@
 // 2048-rs adaptation. Upstream MIT notice: assets/LICENSE-2048.txt.
 mod model;
+mod native_tick;
 mod render;
 mod solver;
 struct Session {
@@ -13,12 +14,12 @@ static GAME: gamepkg::GameState<Option<Session>> = gamepkg::GameState::new(None)
 pub fn game_tick(input: u32, state: u64) -> u64 {
     if let Some(mut slot) = GAME.try_lock() {
         if slot.is_none() {
-            let size = gamepkg::save_size().unwrap_or(0);
+            let size = crate::native_tick::nt_save_size().unwrap_or(0);
             let mut loaded = None;
             if (52..=3636).contains(&size) {
                 let mut bytes = Vec::new();
                 bytes.resize(size as usize, 0u8);
-                if gamepkg::save_read(0, &mut bytes) == Some(size) {
+                if crate::native_tick::nt_save_read(0, &mut bytes) == Some(size) {
                     loaded = model::Game::decode(&bytes);
                 }
             }
@@ -88,7 +89,7 @@ pub fn game_tick(input: u32, state: u64) -> u64 {
                 }
             }
             if session.game.dirty && !session.damaged {
-                session.save_failed = !gamepkg::save_write(&session.game.encode());
+                session.save_failed = !crate::native_tick::nt_save_write(&session.game.encode());
                 if !session.save_failed {
                     session.game.dirty = false;
                 }
@@ -105,4 +106,22 @@ pub fn game_tick(input: u32, state: u64) -> u64 {
         }
     }
     state
+}
+
+pub fn game_main() {
+    let mut state = 0;
+    let mut previous_pad = 0;
+    loop {
+        match crate::native_tick::nt_tick_window() {
+            Ok(Some(_)) => {}
+            Ok(None) | Err(-4) => break,
+            Err(_) => break,
+        }
+        state = game_tick(crate::native_tick::nt_tick_input(&mut previous_pad), state);
+        match crate::native_tick::nt_tick_frame_end() {
+            Ok(()) => {}
+            Err(-4) => break,
+            Err(_) => break,
+        }
+    }
 }

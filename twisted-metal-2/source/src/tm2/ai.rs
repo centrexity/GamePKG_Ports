@@ -25,13 +25,13 @@ use core::fmt;
 pub const AI_MAX: usize = 16;
 
 // Mood states (ai_steps.c 800E8A84): 0 idle, 1 hunt, 2 attack,
-// 3 flee. This is a separate axis from AiState (Route/Chase/
-// Wait/Dead), which is what the car is doing on the route.
+// 3 flee. This is a separate axis from AiState (ROUTE/CHASE/
+// WAIT/DEAD), which is what the car is doing on the route.
 pub enum AiMood {
-    Idle,
-    Hunt,
-    Attack,
-    Flee,
+    IDLE,
+    HUNT,
+    ATTACK,
+    FLEE,
 }
 
 // Manual Clone / Copy / PartialEq / Debug impls: the GamePKG source scanner rejects
@@ -39,10 +39,10 @@ pub enum AiMood {
 impl Clone for AiMood {
     fn clone(&self) -> Self {
         match self {
-            Self::Idle => Self::Idle,
-            Self::Hunt => Self::Hunt,
-            Self::Attack => Self::Attack,
-            Self::Flee => Self::Flee,
+            Self::IDLE => Self::IDLE,
+            Self::HUNT => Self::HUNT,
+            Self::ATTACK => Self::ATTACK,
+            Self::FLEE => Self::FLEE,
         }
     }
 }
@@ -52,10 +52,10 @@ impl Copy for AiMood {}
 impl PartialEq for AiMood {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::Idle, Self::Idle) => true,
-            (Self::Hunt, Self::Hunt) => true,
-            (Self::Attack, Self::Attack) => true,
-            (Self::Flee, Self::Flee) => true,
+            (Self::IDLE, Self::IDLE) => true,
+            (Self::HUNT, Self::HUNT) => true,
+            (Self::ATTACK, Self::ATTACK) => true,
+            (Self::FLEE, Self::FLEE) => true,
             _ => false,
         }
     }
@@ -64,20 +64,20 @@ impl PartialEq for AiMood {
 impl fmt::Debug for AiMood {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Idle => f.write_str("Idle"),
-            Self::Hunt => f.write_str("Hunt"),
-            Self::Attack => f.write_str("Attack"),
-            Self::Flee => f.write_str("Flee"),
+            Self::IDLE => f.write_str("IDLE"),
+            Self::HUNT => f.write_str("HUNT"),
+            Self::ATTACK => f.write_str("ATTACK"),
+            Self::FLEE => f.write_str("FLEE"),
         }
     }
 }
 
 
 pub enum AiState {
-    Route,
-    Chase,
-    Wait,
-    Dead,
+    ROUTE,
+    CHASE,
+    WAIT,
+    DEAD,
 }
 
 // Manual Clone / Copy / PartialEq / Debug impls: the GamePKG source scanner rejects
@@ -85,10 +85,10 @@ pub enum AiState {
 impl Clone for AiState {
     fn clone(&self) -> Self {
         match self {
-            Self::Route => Self::Route,
-            Self::Chase => Self::Chase,
-            Self::Wait => Self::Wait,
-            Self::Dead => Self::Dead,
+            Self::ROUTE => Self::ROUTE,
+            Self::CHASE => Self::CHASE,
+            Self::WAIT => Self::WAIT,
+            Self::DEAD => Self::DEAD,
         }
     }
 }
@@ -98,10 +98,10 @@ impl Copy for AiState {}
 impl PartialEq for AiState {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::Route, Self::Route) => true,
-            (Self::Chase, Self::Chase) => true,
-            (Self::Wait, Self::Wait) => true,
-            (Self::Dead, Self::Dead) => true,
+            (Self::ROUTE, Self::ROUTE) => true,
+            (Self::CHASE, Self::CHASE) => true,
+            (Self::WAIT, Self::WAIT) => true,
+            (Self::DEAD, Self::DEAD) => true,
             _ => false,
         }
     }
@@ -110,10 +110,10 @@ impl PartialEq for AiState {
 impl fmt::Debug for AiState {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Route => f.write_str("Route"),
-            Self::Chase => f.write_str("Chase"),
-            Self::Wait => f.write_str("Wait"),
-            Self::Dead => f.write_str("Dead"),
+            Self::ROUTE => f.write_str("ROUTE"),
+            Self::CHASE => f.write_str("CHASE"),
+            Self::WAIT => f.write_str("WAIT"),
+            Self::DEAD => f.write_str("DEAD"),
         }
     }
 }
@@ -142,17 +142,17 @@ pub struct AiCar {
     // match loop): the chase target, the route node (via the +42
     // turn range), or away from the target while fleeing.
     pub goal: [i32; 2],
-    // Chase patience (+36): frames the current chase target has
+    // CHASE patience (+36): frames the current chase target has
     // kept pulling away, and its distance on the last frame.
     pub chase_clock: i32,
     pub chase_dist: u32,
-    // Route-based chase (aiTryRouteToTarget 800E97B0): f455 is
+    // ROUTE-based chase (aiTryRouteToTarget 800E97B0): f455 is
     // set while the AI is chasing via the route link toward
     // the target's section, and f468 is the exit route point
     // (grp.next_node[my_sect][tgt_sect]) it steers to.
     pub route_chase: bool,
     pub route_chase_node: usize,
-    // Diagnostic: why the last Chase frame did not route-chase
+    // Diagnostic: why the last CHASE frame did not route-chase
     // (0 = routed, 1 = my section None, 2 = target section None,
     // 3 = same section, 4 = no link, 5 = roll said no,
     // 6 = distance gate). Tallied by the match loop.
@@ -189,7 +189,7 @@ pub const CAR_PASS_CHANCE: [i32; 15] = [10, 70, 30, 80, 80, 70, 70, 50, 90, 10, 
 pub const CAR_AI_TURN_RANGE: [i32; 15] = [520, 600, 440, 640, 480, 560, 560, 600, 640, 480, 440, 560, 600, 600, 880];
 pub const CAR_CHASE_PATIENCE: [i32; 15] = [90, 40, 60, 75, 60, 110, 15, 25, 12, 25, 180, 40, 25, 40, 25];
 
-// Idle -> attack proximity distance, squared, in the
+// IDLE -> attack proximity distance, squared, in the
 // dist2 scale (each axis divided by 16). 1201 retail world
 // units at the port scale x1.4747 (as ai_turn_range) is
 // 1771 port units; (1771 / 16)^2 = 12255. The 1201 value
@@ -243,7 +243,7 @@ pub fn bound_s_angle(a: i32) -> i32 {
     x
 }
 
-// Full idle -> attack rule (aiUpdateMood 800E8A84,
+// FULL idle -> attack rule (aiUpdateMood 800E8A84,
 // aiUpdateTargetBearing 800EC3A4, TM2-Decomp clone).
 // Retail: lim = 0 unless dist < 1201, then 2048 at dist 0
 // else 136000/dist; attack iff |f024| < lim, where f024
@@ -309,7 +309,7 @@ fn roll_take_route(ai: &mut AiCar, level: usize, difficulty: u32, height: i32, d
 }
 
 pub fn new_ai_car(car: usize) -> AiCar {
-    AiCar { vehicle: new_vehicle(car), state: AiState::Route, route_node: 0, wait_frames: 0, fire_timer: 0, target: -1, mood: AiMood::Idle, mood_clock: 0, mood_time: 0, retaliate: retaliation_budget(car), roll_state: 12345 + (car as u32) * 97, goal: [0, 0], chase_clock: 0, chase_dist: 0, route_chase: false, route_chase_node: 0, route_miss: 0 }
+    AiCar { vehicle: new_vehicle(car), state: AiState::ROUTE, route_node: 0, wait_frames: 0, fire_timer: 0, target: -1, mood: AiMood::IDLE, mood_clock: 0, mood_time: 0, retaliate: retaliation_budget(car), roll_state: 12345 + (car as u32) * 97, goal: [0, 0], chase_clock: 0, chase_dist: 0, route_chase: false, route_chase_node: 0, route_miss: 0 }
 }
 
 pub fn hunt_full(car: usize) -> i32 {
@@ -363,9 +363,9 @@ pub fn retaliation_budget(car: usize) -> i32 {
     max_health(car) * retaliate_pct(car) / 100
 }
 
-// Hunt chance at a health percentage (ai_steps.c 800E8A84):
+// HUNT chance at a health percentage (ai_steps.c 800E8A84):
 // hunt = hp% * (+124) + (100 - hp%) * (+126).
-// Attack uses the same blend over +128/+130; the
+// ATTACK uses the same blend over +128/+130; the
 // remainder (100 - hunt - attack) flees.
 pub fn hunt_chance(car: usize, hp_pct: i32) -> i32 {
     let hp = if hp_pct < 0 { 0 } else if hp_pct > 100 { 100 } else { hp_pct };
@@ -385,11 +385,11 @@ pub fn choose_mood(car: usize, hp_pct: i32, roll: i32) -> (AiMood, i32) {
     let r = if roll < 0 { 0 } else if roll > 99 { 99 } else { roll };
     let hunt = hunt_chance(car, hp_pct);
     if r < hunt {
-        (AiMood::Hunt, hunt_time(car))
+        (AiMood::HUNT, hunt_time(car))
     } else if r < hunt + attack_chance(car, hp_pct) {
-        (AiMood::Attack, attack_time(car))
+        (AiMood::ATTACK, attack_time(car))
     } else {
-        (AiMood::Flee, flee_time(car))
+        (AiMood::FLEE, flee_time(car))
     }
 }
 
@@ -463,10 +463,10 @@ pub fn ai_take_damage(ai: &mut AiCar, amount: i32) {
 // (timerGetFrameTicks) and a new mood is rolled when it
 // passes the current state's time.
 pub fn ai_update_mood(ai: &mut AiCar, hp: i32, max_hp: i32) {
-    if (ai.mood == AiMood::Idle || ai.mood == AiMood::Hunt) && ai.retaliate < 0 {
+    if (ai.mood == AiMood::IDLE || ai.mood == AiMood::HUNT) && ai.retaliate < 0 {
         let roll = next_roll(ai);
         let t = attack_time(ai.vehicle.car);
-        ai.mood = AiMood::Attack;
+        ai.mood = AiMood::ATTACK;
         ai.mood_time = t + t * (roll & 3);
         ai.mood_clock = 0;
         return;
@@ -535,13 +535,13 @@ pub fn ai_step(ai: &mut AiCar, routes: &[RoutePoint], route_count: usize, grp: &
         ai.vehicle = targets[self_index];
     }
     if !ai.vehicle.alive {
-        ai.state = AiState::Dead;
+        ai.state = AiState::DEAD;
         ai.route_chase = false;
         return false;
     }
     if ai.wait_frames > 0 {
         ai.wait_frames = ai.wait_frames - 1;
-        ai.state = AiState::Wait;
+        ai.state = AiState::WAIT;
         ai.route_chase = false;
         return false;
     }
@@ -562,21 +562,21 @@ pub fn ai_step(ai: &mut AiCar, routes: &[RoutePoint], route_count: usize, grp: &
     ai_update_mood(ai, hp, max_hp);
     let t = nearest_target(&ai.vehicle.position, targets, target_count, self_index);
     ai.target = t;
-    // Idle -> attack proximity rule (aiUpdateMood 800E8A84):
+    // IDLE -> attack proximity rule (aiUpdateMood 800E8A84):
     // an idle AI whose nearest target is close AND facing
     // toward it goes straight to attack, and the hunt/attack
-    // branch below then chases it. Idle AIs with no target
+    // branch below then chases it. IDLE AIs with no target
     // in range, or a target facing away, keep following the
     // route. The distance is the live one (ai.vehicle is
     // synced to the live car at the top of ai_step).
-    if ai.mood == AiMood::Idle && t >= 0 {
+    if ai.mood == AiMood::IDLE && t >= 0 {
         let dx = targets[t as usize].position[0] - ai.vehicle.position[0];
         let dz = targets[t as usize].position[2] - ai.vehicle.position[2];
         let dist = crate::tm2::combat::isqrt((dx as i64 * dx as i64 + dz as i64 * dz as i64) as u32) as i32;
         let bearing = atan2_12(dx, dz);
         let f024 = bound_s_angle(bearing - targets[t as usize].heading - 2048);
         if idle_attack_gate(dist, f024) {
-            ai.mood = AiMood::Attack;
+            ai.mood = AiMood::ATTACK;
             ai.mood_time = attack_time(ai.vehicle.car);
             ai.mood_clock = 0;
         }
@@ -591,18 +591,18 @@ pub fn ai_step(ai: &mut AiCar, routes: &[RoutePoint], route_count: usize, grp: &
     let mut goal_x: i32 = 0;
     let mut goal_z: i32 = 0;
     let mut has_goal = false;
-    if ai.mood == AiMood::Flee && t >= 0 {
+    if ai.mood == AiMood::FLEE && t >= 0 {
         // Retail flee steers away from the target: mirror
         // the target through the car's own position.
-        ai.state = AiState::Route;
+        ai.state = AiState::ROUTE;
         ai.route_chase = false;
         goal_x = 2 * ai.vehicle.position[0] - targets[t as usize].position[0];
         goal_z = 2 * ai.vehicle.position[2] - targets[t as usize].position[2];
         has_goal = true;
-    } else if (ai.mood == AiMood::Hunt || ai.mood == AiMood::Attack) && t >= 0 {
+    } else if (ai.mood == AiMood::HUNT || ai.mood == AiMood::ATTACK) && t >= 0 {
         let d = dist2(&ai.vehicle.position, &targets[t as usize].position);
         if d < 4096 * 4096 / 256 {
-            if ai.state != AiState::Chase {
+            if ai.state != AiState::CHASE {
                 // Entering a chase: reset the patience clock
                 // and the distance the target is pulling away from.
                 ai.chase_clock = 0;
@@ -616,11 +616,11 @@ pub fn ai_step(ai: &mut AiCar, routes: &[RoutePoint], route_count: usize, grp: &
             if ai.chase_clock > chase_patience(ai.vehicle.car) {
                 // +36 chase patience spent: the target kept
                 // pulling away, so re-plan on the route.
-                ai.state = AiState::Route;
+                ai.state = AiState::ROUTE;
                 ai.chase_clock = 0;
             } else {
-                ai.state = AiState::Chase;
-                // Route-based chase (aiTryRouteToTarget 800E97B0):
+                ai.state = AiState::CHASE;
+                // ROUTE-based chase (aiTryRouteToTarget 800E97B0):
                 // when the target is in a different GRP section,
                 // the link table (aiRouteLinkTargetTable, the
                 // port's grp.next_node[my_sect][tgt_sect]) gives
@@ -685,7 +685,7 @@ pub fn ai_step(ai: &mut AiCar, routes: &[RoutePoint], route_count: usize, grp: &
         }
     }
     if !has_goal {
-        ai.state = AiState::Route;
+        ai.state = AiState::ROUTE;
         ai.route_chase = false;
         if route_count > 0 {
             // +42 turn range (aiUpdateTurnRange 800EB544):

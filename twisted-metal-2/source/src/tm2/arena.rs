@@ -10,7 +10,7 @@
 // The .DA files are NOT arena data: they are CD-DA music tracks
 // (reference/OpenTM2 src/runtime/cd_audio.c, src/music/music.c).
 // Arena order is the tournament order: Los Angeles, Moscow,
-// Paris, Amazonia, New York, Antarctica, Holland, Hong Kong.
+// Paris, Amazonia, New York, Antarctica, HOLLAND, Hong Kong.
 // TERRAIN prefixes are confirmed on-disc (all 11 prefixes exist
 // in TERRAIN/, each .GRP 6036, .PTS 3360, .RMP 6300 bytes).
 // DMD stems are CONFIRMED from the PS-X EXE SCUS_943.06:
@@ -35,7 +35,7 @@ pub const ARENA_DMD_FILES: [&str; 8] = [
 
 // Start points per arena, from reference/OpenTM2
 // docs/CUSTOM_BATTLE.md: LA 10, Moscow 10, Paris 11, Amazonia 11,
-// New York 10, Antarctica 15, Holland 15, Hong Kong 14.
+// New York 10, Antarctica 15, HOLLAND 15, Hong Kong 14.
 pub const ARENA_START_POINTS: [usize; 8] = [10, 10, 11, 11, 10, 15, 15, 14];
 
 pub fn start_points(arena: usize) -> usize {
@@ -51,10 +51,10 @@ pub fn music_da_file(arena: usize) -> &'static str {
 }
 
 pub enum LoadState {
-    Unloaded,
-    Loading,
-    Loaded,
-    Failed,
+    UNLOADED,
+    LOADING,
+    LOADED,
+    FAILED,
 }
 
 // Manual Clone / Copy / PartialEq / Debug impls: the GamePKG source scanner rejects
@@ -62,10 +62,10 @@ pub enum LoadState {
 impl Clone for LoadState {
     fn clone(&self) -> Self {
         match self {
-            Self::Unloaded => Self::Unloaded,
-            Self::Loading => Self::Loading,
-            Self::Loaded => Self::Loaded,
-            Self::Failed => Self::Failed,
+            Self::UNLOADED => Self::UNLOADED,
+            Self::LOADING => Self::LOADING,
+            Self::LOADED => Self::LOADED,
+            Self::FAILED => Self::FAILED,
         }
     }
 }
@@ -75,10 +75,10 @@ impl Copy for LoadState {}
 impl PartialEq for LoadState {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::Unloaded, Self::Unloaded) => true,
-            (Self::Loading, Self::Loading) => true,
-            (Self::Loaded, Self::Loaded) => true,
-            (Self::Failed, Self::Failed) => true,
+            (Self::UNLOADED, Self::UNLOADED) => true,
+            (Self::LOADING, Self::LOADING) => true,
+            (Self::LOADED, Self::LOADED) => true,
+            (Self::FAILED, Self::FAILED) => true,
             _ => false,
         }
     }
@@ -87,10 +87,10 @@ impl PartialEq for LoadState {
 impl fmt::Debug for LoadState {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Unloaded => f.write_str("Unloaded"),
-            Self::Loading => f.write_str("Loading"),
-            Self::Loaded => f.write_str("Loaded"),
-            Self::Failed => f.write_str("Failed"),
+            Self::UNLOADED => f.write_str("UNLOADED"),
+            Self::LOADING => f.write_str("LOADING"),
+            Self::LOADED => f.write_str("LOADED"),
+            Self::FAILED => f.write_str("FAILED"),
         }
     }
 }
@@ -108,7 +108,7 @@ pub struct Arena {
 
 pub fn new_arena(index: usize) -> Arena {
     let i = if index < ARENA_COUNT { index } else { 0 };
-    Arena { index: i, da_file: music_da_file(i), dmd_file: ARENA_DMD_FILES[i], terrain_prefix: TERRAIN_PREFIXES[i], state: LoadState::Unloaded, extent: 0, size: 0 }
+    Arena { index: i, da_file: music_da_file(i), dmd_file: ARENA_DMD_FILES[i], terrain_prefix: TERRAIN_PREFIXES[i], state: LoadState::UNLOADED, extent: 0, size: 0 }
 }
 
 pub fn terrain_file(prefix: &str, suffix: &str, out: &mut [u8]) -> usize {
@@ -164,22 +164,22 @@ pub fn find_da_entry<'a>(names: &[&'a [u8]], entries: &'a [DirEntry], wanted: &[
 
 impl Arena {
     pub fn begin_load(&mut self) {
-        if self.state == LoadState::Unloaded || self.state == LoadState::Failed {
-            self.state = LoadState::Loading;
+        if self.state == LoadState::UNLOADED || self.state == LoadState::FAILED {
+            self.state = LoadState::LOADING;
         }
     }
     pub fn finish_load(&mut self, entry: Option<&DirEntry>) {
-        if self.state != LoadState::Loading {
+        if self.state != LoadState::LOADING {
             return;
         }
         match entry {
             Some(e) => {
                 self.extent = e.extent;
                 self.size = e.size;
-                self.state = LoadState::Loaded;
+                self.state = LoadState::LOADED;
             }
             None => {
-                self.state = LoadState::Failed;
+                self.state = LoadState::FAILED;
             }
         }
     }

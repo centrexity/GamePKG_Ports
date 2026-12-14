@@ -1786,7 +1786,7 @@ pub fn read_host_blob() -> Vec<u8> {
     let mut offset: u32 = 0;
     while (blob.len() as u32) < BLOB_LIMIT as u32 {
         let mut chunk = [0u8; 8192];
-        match crate::gamepkg::save_read(offset, &mut chunk) {
+        match crate::native_tick::nt_save_read(offset, &mut chunk) {
             Some(n) => {
                 if n == 0 {
                     break;
@@ -1903,7 +1903,7 @@ impl Doom {
             Some(b) => b,
             None => return false,
         };
-        if !crate::gamepkg::save_write(&new_blob) {
+        if !crate::native_tick::nt_save_write(&new_blob) {
             // The dev shim has no host save (save_write
             // returns false); keep the blob in the cache
             // anyway so save/load round-trips work in the
@@ -1964,7 +1964,7 @@ impl Doom {
         // The dev shim has no host save; the cache still
         // holds the blob so the change is visible in the
         // dev harness and in tests.
-        let _ = crate::gamepkg::save_write(&new_blob);
+        let _ = crate::native_tick::nt_save_write(&new_blob);
         self.save_blob = Some(new_blob);
         true
     }

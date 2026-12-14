@@ -13,7 +13,8 @@
 // through GamePKG helpers, no macros / aliases / closures /
 // function pointers / dynamic dispatch in the guest path.
 
-pub mod doom;
+pub mod native_tick;
+mod doom;
 pub mod wad;
 
 pub use doom::Doom;
@@ -111,14 +112,14 @@ pub fn read_rom_from_grant() -> Option<Vec<u8>> {
     let mut offset = 0u64;
     while offset < rom_len {
         let end = (offset + ROM_READ_CHUNK).min(rom_len) as usize;
-        let n = gamepkg::scoped_file_read(view, offset, &mut rom[offset as usize..end]).ok()?;
+        let n = gamepkg::file_read(view, offset, &mut rom[offset as usize..end]).ok()?;
         if n == 0 {
-            let _ = gamepkg::scoped_file_close(view);
+            let _ = gamepkg::file_close(view);
             return None;
         }
         offset += n as u64;
     }
-    let _ = gamepkg::scoped_file_close(view);
+    let _ = gamepkg::file_close(view);
     Some(rom)
 }
 
@@ -164,7 +165,7 @@ impl DoomLoop {
         // Pace the 35 Hz tics on the host tick clock. The dev shim
         // reports 0, in which case one tic runs per tick (the dev
         // harness drives ticks).
-        let dt = gamepkg::frame_time_us();
+        let dt = crate::native_tick::nt_frame_time_us();
         if dt == 0 {
             doom.tick();
         } else {
@@ -193,16 +194,16 @@ impl DoomLoop {
             doom.endoom_drawer();
         }
         doom.video.to_rgba(&mut self.rgba);
-        let _ = gamepkg::draw_image(0.0, 40.0, 640.0, 400.0, SCREEN_W as u32, SCREEN_H as u32, &self.rgba);
+        let _ = crate::native_tick::nt_draw_image(0.0, 40.0, 640.0, 400.0, SCREEN_W as u32, SCREEN_H as u32, &self.rgba);
         if self.stats_visible {
-            let us = gamepkg::frame_time_us();
+            let us = crate::native_tick::nt_frame_time_us();
             let ms_tenths: u32 = if us == 0 {
                 0
             } else {
                 ((us as u64 * 10) / 1000) as u32
             };
             let fps: u32 = if us == 0 { 0 } else { (1_000_000 / us.max(1)) as u32 };
-            let (win_w, win_h) = match gamepkg::window_size() {
+            let (win_w, win_h) = match crate::native_tick::nt_window_size() {
                 Some(s) => (s[0], s[1]),
                 None => (640, 480),
             };
@@ -227,7 +228,7 @@ impl DoomLoop {
 // handling never reads one.
 fn pump_input(doom: &mut Doom, pad_word: u32) -> bool {
     let mut toggle = false;
-    if let Some(events) = gamepkg::input_events() {
+    if let Some(events) = crate::native_tick::nt_input_events() {
         let mut i: usize = 0;
         while i < events.len() {
             let ev = &events[i];
@@ -269,4 +270,22 @@ pub fn game_tick(keys_word: u32, state: u64) -> u64 {
     lo.step_frame(keys_word);
     lo.present();
     lo.frame
+}
+
+pub fn game_main() {
+    let mut state = 0;
+    let mut previous_pad = 0;
+    loop {
+        match crate::native_tick::nt_tick_window() {
+            Ok(Some(_)) => {}
+            Ok(None) | Err(-4) => break,
+            Err(_) => break,
+        }
+        state = game_tick(crate::native_tick::nt_tick_input(&mut previous_pad), state);
+        match crate::native_tick::nt_tick_frame_end() {
+            Ok(()) => {}
+            Err(-4) => break,
+            Err(_) => break,
+        }
+    }
 }

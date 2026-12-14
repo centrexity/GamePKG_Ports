@@ -12,7 +12,6 @@ update_url = "https://github.com/centrexity/GamePKG_Ports/releases/latest/downlo
 lockfile_sha256 = "068354babba3e1b78c8ad185a808c2872a2378e2585f87ccf00861bb6c791932"
 shader_profile = "slang"
 native_services = true
-native_service_entry = "game_tick"
 
 [[roms]]
 id = "blastcorps_usa"

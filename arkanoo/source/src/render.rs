@@ -3,7 +3,7 @@ use crate::physics::{Game, BLOCK_HEIGHT, BLOCK_WIDTH, PADDLE_Y};
 // SDL solid primitives retain fill-rectangle pixel coverage when scaled.
 // One-texel textures have a different left-edge rule at half-pixel positions.
 fn draw_sdl_rect(x: f32, y: f32, w: f32, h: f32, rgba: &[u8; 4]) -> bool {
-    gamepkg::draw_rect(
+    crate::native_tick::nt_draw_rect(
         x,
         y,
         w,
@@ -81,7 +81,7 @@ fn letters(label: &[u8], x: f32, y: f32, scale: f32, color: u32) {
             }
         }
     }
-    gamepkg::draw_image(
+    crate::native_tick::nt_draw_image(
         x,
         y,
         width as f32 * scale,
@@ -138,7 +138,7 @@ pub fn draw_ice_brick(health: u8, max_health: u8, frame: u64, x: f32, y: f32) ->
     let y = 60.0 + by as f32 * 0.5;
     let pulse = crate::portable_math::sin(frame as f32 * 0.05) * 20.0;
     let opacity = (180.0 + pulse) as u8;
-    let base = gamepkg::draw_rect(x, y, 30.0, 10.0, 0xc8f0ff00 | u32::from(opacity));
+    let base = crate::native_tick::nt_draw_rect(x, y, 30.0, 10.0, 0xc8f0ff00 | u32::from(opacity));
     // Glints extend through the original inclusive right/bottom endpoints.
     let mut overlay = Vec::new();
     overlay.resize(61 * 21, 0u8);
@@ -160,7 +160,7 @@ pub fn draw_ice_brick(health: u8, max_health: u8, frame: u64, x: f32, y: f32) ->
         brick_mask_line(&mut overlay, [61, 21], [55, 12, 60, 5], 220);
     }
     let pixels = brick_mask_pixels(&overlay);
-    let glints = gamepkg::draw_image(x, y, 30.5, 10.5, 61, 21, &pixels);
+    let glints = crate::native_tick::nt_draw_image(x, y, 30.5, 10.5, 61, 21, &pixels);
     let mut shine = Vec::new();
     shine.resize(60 * 20, 0u8);
     let offset = (frame as f32 * 2.0) as i32 % 120 - 20;
@@ -173,7 +173,7 @@ pub fn draw_ice_brick(health: u8, max_health: u8, frame: u64, x: f32, y: f32) ->
         );
     }
     let pixels = brick_mask_pixels(&shine);
-    let band = gamepkg::draw_image(x, y, 30.0, 10.0, 60, 20, &pixels);
+    let band = crate::native_tick::nt_draw_image(x, y, 30.0, 10.0, 60, 20, &pixels);
     base && glints && band
 }
 
@@ -257,7 +257,7 @@ pub fn draw_fire_brick(frame: u64, x: f32, y: f32) -> bool {
         });
     }
     if let Some(cached) = cache.as_ref() {
-        return gamepkg::draw_image(
+        return crate::native_tick::nt_draw_image(
             bx as f32 * 0.5,
             60.0 + by as f32 * 0.5,
             30.5,
@@ -284,7 +284,7 @@ pub fn draw_bonus_item(kind: u32, x: f32, y: f32) -> bool {
     let y = 60.0 + ((y - 60.0) * 2.0) as i32 as f32 * 0.5;
     // Original 41x41 inclusive artwork, composed once from the unchanged SDL
     // primitives. One source-resolution texture retains every visible layer.
-    gamepkg::draw_asset_image(icons[kind as usize], x, y, 20.5, 20.5)
+    crate::native_tick::nt_draw_asset_image(icons[kind as usize], x, y, 20.5, 20.5)
 }
 
 fn special_brick(game: &Game, index: usize, x: f32, y: f32) {
@@ -316,7 +316,7 @@ fn brick_picture(kind: u8, health: u8, max_health: u8, frame: u64, x: f32, y: f3
     for pixel in pixels.chunks_exact_mut(4) {
         pixel.copy_from_slice(&rgba);
     }
-    gamepkg::draw_image(x, y, BLOCK_WIDTH, BLOCK_HEIGHT, 60, 20, &pixels);
+    crate::native_tick::nt_draw_image(x, y, BLOCK_WIDTH, BLOCK_HEIGHT, 60, 20, &pixels);
 }
 pub fn draw(game: &Game) {
     if game.mode == 7 {
@@ -331,15 +331,15 @@ pub fn draw(game: &Game) {
         draw_editor(game);
         return;
     }
-    gamepkg::draw_clear(0x0b1020ff);
+    crate::native_tick::nt_draw_clear(0x0b1020ff);
     if !draw_background(game.level, game.frame) {
         for n in 0..11 {
-            gamepkg::draw_rect(0.0, 60.0 + n as f32 * 32.0, 640.0, 1.0, 0x17233aff);
+            crate::native_tick::nt_draw_rect(0.0, 60.0 + n as f32 * 32.0, 640.0, 1.0, 0x17233aff);
         }
-        gamepkg::draw_rect(0.0, 60.0, 1.0, 360.0, 0x345476ff);
-        gamepkg::draw_rect(639.0, 60.0, 1.0, 360.0, 0x345476ff);
+        crate::native_tick::nt_draw_rect(0.0, 60.0, 1.0, 360.0, 0x345476ff);
+        crate::native_tick::nt_draw_rect(639.0, 60.0, 1.0, 360.0, 0x345476ff);
     }
-    gamepkg::draw_clip(0.0, 60.0, 640.0, 360.0);
+    crate::native_tick::nt_draw_clip(0.0, 60.0, 640.0, 360.0);
     for index in 0..200 {
         if game.blocks[index] > 0 {
             let x = game.block_x[index];
@@ -354,7 +354,7 @@ pub fn draw(game: &Game) {
     draw_paddle(game);
     draw_cannon(game);
     if game.ammo > 0 && (game.frame / 30).is_multiple_of(2) {
-        gamepkg::draw_clip(0.0, 60.0, 640.0, 360.0);
+        crate::native_tick::nt_draw_clip(0.0, 60.0, 640.0, 360.0);
     }
     for ball in &game.balls {
         draw_ball_effects(ball, game.frame);
@@ -374,7 +374,7 @@ pub fn draw(game: &Game) {
     if game.portal {
         draw_portal(game.frame, u64::from(game.portal_timer));
     }
-    gamepkg::draw_clip_reset();
+    crate::native_tick::nt_draw_clip_reset();
     draw_hud(game);
     draw_end_screen(game);
 }
@@ -402,14 +402,14 @@ pub fn draw_cannon(game: &Game) -> bool {
     let paddle_width = (game.width * 2.0) as i32;
     let center = paddle_x + paddle_width / 2;
     let top = ((PADDLE_Y - 60.0) * 2.0) as i32;
-    let barrel = gamepkg::draw_rect(
+    let barrel = crate::native_tick::nt_draw_rect(
         (center - 5) as f32 * 0.5,
         60.0 + (top - 15) as f32 * 0.5,
         5.0,
         7.5,
         0x646464ff,
     );
-    let highlight = gamepkg::draw_rect(
+    let highlight = crate::native_tick::nt_draw_rect(
         (center - 3) as f32 * 0.5,
         60.0 + (top - 15) as f32 * 0.5,
         1.0,
@@ -433,11 +433,11 @@ pub fn draw_hud(game: &Game) -> bool {
     let mut score = String::from("Score: ");
     append_u32(&mut score, game.score);
     let mut accepted = draw_dynamic_label(&score, 10, 10, [255, 255, 255], false, -1);
-    if !gamepkg::draw_clip(0.0, 60.0, 640.0, 360.0) {
+    if !crate::native_tick::nt_draw_clip(0.0, 60.0, 640.0, 360.0) {
         accepted = false;
     }
     draw_hearts(game);
-    if !gamepkg::draw_clip_reset() {
+    if !crate::native_tick::nt_draw_clip_reset() {
         accepted = false;
     }
     let mut level = String::from(if game.testing { "TEST" } else { "Level " });
@@ -498,7 +498,7 @@ pub fn draw_end_screen(game: &Game) -> bool {
     if game.mode != 3 && game.mode != 4 && game.mode != 5 {
         return true;
     }
-    let mut accepted = gamepkg::draw_rect(
+    let mut accepted = crate::native_tick::nt_draw_rect(
         0.0,
         60.0,
         640.0,
@@ -598,7 +598,7 @@ pub fn draw_end_screen(game: &Game) -> bool {
 pub fn draw_rocket(x: f32, y: f32) -> bool {
     let original_x = (x * 2.0) as i32;
     let original_y = ((y - 60.0) * 2.0) as i32;
-    gamepkg::draw_asset_image(
+    crate::native_tick::nt_draw_asset_image(
         "rocket.png",
         original_x as f32 * 0.5,
         original_y as f32 * 0.5 + 60.0,
@@ -609,11 +609,11 @@ pub fn draw_rocket(x: f32, y: f32) -> bool {
 pub fn draw_ball(ball: &crate::physics::Ball) -> bool {
     let x = ((ball.x - 3.0) * 2.0) as i32;
     let y = ((ball.y - 60.0 - 3.0) * 2.0) as i32;
-    if gamepkg::draw_asset_image_linear("ball.png", x as f32 * 0.5, 60.0 + y as f32 * 0.5, 6.0, 6.0)
+    if crate::native_tick::nt_draw_asset_image_linear("ball.png", x as f32 * 0.5, 60.0 + y as f32 * 0.5, 6.0, 6.0)
     {
         true
     } else {
-        gamepkg::draw_circle(ball.x, ball.y, 3.0, 0xffffffff);
+        crate::native_tick::nt_draw_circle(ball.x, ball.y, 3.0, 0xffffffff);
         false
     }
 }
@@ -626,7 +626,7 @@ pub fn draw_ball_speed(ball: &crate::physics::Ball) -> bool {
     let height = (31.0f32 * 0.6) as u32;
     let cx = ((ball.x - 3.0) * 2.0) as i32 + 6;
     let cy = ((ball.y - 63.0) * 2.0) as i32 + 6;
-    gamepkg::draw_image_linear(
+    crate::native_tick::nt_draw_image_linear(
         (cx - width as i32 / 2) as f32 * 0.5,
         60.0 + (cy - 6 - height as i32 - 5) as f32 * 0.5,
         width as f32 * 0.5,
@@ -638,7 +638,7 @@ pub fn draw_ball_speed(ball: &crate::physics::Ball) -> bool {
 }
 pub fn draw_penguin(penguin: &crate::physics::Penguin) {
     for shape in crate::physics::penguin_rects(penguin) {
-        gamepkg::draw_rect(
+        crate::native_tick::nt_draw_rect(
             shape.x as f32 * 0.5,
             60.0 + shape.y as f32 * 0.5,
             shape.width as f32 * 0.5,
@@ -648,7 +648,7 @@ pub fn draw_penguin(penguin: &crate::physics::Penguin) {
     }
 }
 fn heart_sprite(x: i32, y: i32, fallback_x: i32, fallback_y: i32) {
-    if !gamepkg::draw_asset_image_linear_straight(
+    if !crate::native_tick::nt_draw_asset_image_linear_straight(
         "heart.png",
         x as f32 * 0.5,
         60.0 + y as f32 * 0.5,
@@ -677,7 +677,7 @@ pub fn draw_hearts(game: &Game) {
 }
 pub fn draw_particles(particles: &[crate::physics::Particle]) {
     for image in crate::physics::particle_tiles(particles) {
-        gamepkg::draw_image(
+        crate::native_tick::nt_draw_image(
             image.left as f32 * 0.5,
             60.0 + image.top as f32 * 0.5,
             image.width as f32 * 0.5,
@@ -699,7 +699,7 @@ pub fn draw_image_background(level: u32, darkness: u8) -> bool {
         _ => return false,
     };
     let mut accepted = draw_original_tiles(paths);
-    if darkness > 0 && !gamepkg::draw_rect(0.0, 60.0, 640.0, 360.0, u32::from(darkness)) {
+    if darkness > 0 && !crate::native_tick::nt_draw_rect(0.0, 60.0, 640.0, 360.0, u32::from(darkness)) {
         accepted = false;
     }
     accepted
@@ -719,7 +719,7 @@ pub fn draw_background(level: u32, frame: u64) -> bool {
                 12 => crate::procedural::circuit_commands(level, frame),
                 _ => crate::procedural::maze_commands(level, frame),
             };
-            gamepkg::draw_rect(0.0, 60.0, 640.0, 360.0, color);
+            crate::native_tick::nt_draw_rect(0.0, 60.0, 640.0, 360.0, color);
             if let Some(image) = crate::background::composited_commands(&commands, color) {
                 draw_effect_tiles(&image, 128);
             }
@@ -731,7 +731,7 @@ pub fn draw_background(level: u32, frame: u64) -> bool {
                 5 => crate::procedural::nebula_rectangles(level, frame),
                 _ => crate::procedural::smoke_rectangles(level, frame),
             };
-            gamepkg::draw_rect(0.0, 60.0, 640.0, 360.0, color);
+            crate::native_tick::nt_draw_rect(0.0, 60.0, 640.0, 360.0, color);
             if let Some(image) = crate::background::composited_rectangles(&rectangles, color) {
                 draw_effect_tiles(&image, 128);
             }
@@ -744,7 +744,7 @@ pub fn draw_background(level: u32, frame: u64) -> bool {
         crate::procedural::procedural_background(level, frame)
     };
     if let Some(scene) = background {
-        gamepkg::draw_rect(0.0, 60.0, 640.0, 360.0, scene.color);
+        crate::native_tick::nt_draw_rect(0.0, 60.0, 640.0, 360.0, scene.color);
         let theme = if level > 9 {
             crate::procedural::procedural_theme(level)
         } else {
@@ -803,7 +803,7 @@ fn draw_effect_tiles(image: &crate::physics::ParticleImage, tile: u32) {
                     let start = (row as usize * image.width as usize + left as usize) * 4;
                     pixels.extend_from_slice(&image.pixels[start..start + width as usize * 4]);
                 }
-                gamepkg::draw_image(
+                crate::native_tick::nt_draw_image(
                     (image.left as f32 + left as f32) * 0.5,
                     60.0 + (image.top as f32 + top as f32) * 0.5,
                     width as f32 * 0.5,
@@ -884,7 +884,7 @@ fn draw_viewport_label(
         } else {
             left + core_right
         };
-        if !gamepkg::draw_clip(
+        if !crate::native_tick::nt_draw_clip(
             clip_left as f32 * 0.5,
             60.0 + clip_top as f32 * 0.5,
             (clip_right - clip_left) as f32 * 0.5,
@@ -892,7 +892,7 @@ fn draw_viewport_label(
         ) {
             accepted = false;
         }
-        if !gamepkg::draw_image_linear(
+        if !crate::native_tick::nt_draw_image_linear(
             (left + source_left) as f32 * 0.5,
             60.0 + top as f32 * 0.5,
             tile_width as f32 * 0.5,
@@ -903,7 +903,7 @@ fn draw_viewport_label(
         ) {
             accepted = false;
         }
-        if !gamepkg::draw_clip_reset() {
+        if !crate::native_tick::nt_draw_clip_reset() {
             accepted = false;
         }
         column = core_right;
@@ -981,7 +981,7 @@ pub fn draw_editor_palette(selected: u8, hovered: u8) -> bool {
             accepted = false;
         }
         let label = crate::speed_font::palette_number(index as u8);
-        if !gamepkg::draw_image_linear(
+        if !crate::native_tick::nt_draw_image_linear(
             (px + 12) as f32 * 0.5,
             70.0,
             7.5,
@@ -1015,7 +1015,7 @@ pub fn draw_editor_label(which: u32, original_x: i32, original_y: i32) -> bool {
         } else {
             original_x as f32 + core_right as f32
         };
-        if !gamepkg::draw_clip(
+        if !crate::native_tick::nt_draw_clip(
             clip_left * 0.5,
             60.0 + original_y as f32 * 0.5,
             (clip_right - clip_left) * 0.5,
@@ -1023,7 +1023,7 @@ pub fn draw_editor_label(which: u32, original_x: i32, original_y: i32) -> bool {
         ) {
             accepted = false;
         }
-        if !gamepkg::draw_image_linear(
+        if !crate::native_tick::nt_draw_image_linear(
             (original_x as f32 + source_left as f32) * 0.5,
             60.0 + original_y as f32 * 0.5,
             tile_width as f32 * 0.5,
@@ -1034,7 +1034,7 @@ pub fn draw_editor_label(which: u32, original_x: i32, original_y: i32) -> bool {
         ) {
             accepted = false;
         }
-        if !gamepkg::draw_clip_reset() {
+        if !crate::native_tick::nt_draw_clip_reset() {
             accepted = false;
         }
         column = core_right;
@@ -1150,9 +1150,9 @@ pub fn draw_pattern_browser(edit: &crate::editor::Editor) {
 }
 fn draw_editor(game: &Game) {
     let edit = &game.editor;
-    gamepkg::draw_clear(0x0b1020ff);
+    crate::native_tick::nt_draw_clear(0x0b1020ff);
     if !draw_image_background(edit.background, 153) {
-        gamepkg::draw_rect(0.0, 60.0, 640.0, 360.0, 0x000000ff);
+        crate::native_tick::nt_draw_rect(0.0, 60.0, 640.0, 360.0, 0x000000ff);
     }
     draw_editor_grid();
     for index in 0..200 {
@@ -1196,9 +1196,9 @@ fn draw_editor(game: &Game) {
     for which in 0..7 {
         draw_editor_button(which, edit.hovered_button == which as u8);
     }
-    gamepkg::draw_rect(20.0, 425.0, 75.0, 20.0, 0x284260ff);
+    crate::native_tick::nt_draw_rect(20.0, 425.0, 75.0, 20.0, 0x284260ff);
     text("IMPORT I", 25.0, 432.0, 1.0, 0xffffffff);
-    gamepkg::draw_rect(105.0, 425.0, 75.0, 20.0, 0x284260ff);
+    crate::native_tick::nt_draw_rect(105.0, 425.0, 75.0, 20.0, 0x284260ff);
     text("EXPORT X", 110.0, 432.0, 1.0, 0xffffffff);
     if edit.browser {
         draw_pattern_browser(edit);
@@ -1221,7 +1221,7 @@ pub fn splash_alpha(timer: u32) -> u8 {
     }
 }
 pub fn draw_splash(timer: u32) -> bool {
-    gamepkg::draw_clear(0xffffffff);
+    crate::native_tick::nt_draw_clear(0xffffffff);
     let mut accepted = draw_world_tiles([
         "splash-0.png",
         "splash-1.png",
@@ -1231,7 +1231,7 @@ pub fn draw_splash(timer: u32) -> bool {
         "splash-5.png",
     ]);
     // Opaque source artwork over white is equivalent to fading it with white.
-    if !gamepkg::draw_rect(
+    if !crate::native_tick::nt_draw_rect(
         0.0,
         60.0,
         640.0,
@@ -1262,11 +1262,11 @@ fn draw_original_tiles(paths: [&str; 24]) -> bool {
         let y = 60.0 + core_y as f32 * scale_y;
         let x1 = ((core_x + core_w) as f32 * scale_x).min(640.0);
         let y1 = 60.0 + (core_y + core_h) as f32 * scale_y;
-        if !gamepkg::draw_clip(x, y, x1-x, y1-y) { accepted = false; }
-        if !gamepkg::draw_asset_image_linear(paths[index], left as f32 * scale_x,
+        if !crate::native_tick::nt_draw_clip(x, y, x1-x, y1-y) { accepted = false; }
+        if !crate::native_tick::nt_draw_asset_image_linear(paths[index], left as f32 * scale_x,
             60.0 + top as f32 * scale_y, (right-left) as f32 * scale_x,
             (bottom-top) as f32 * scale_y) { accepted = false; }
-        if !gamepkg::draw_clip_reset() { accepted = false; }
+        if !crate::native_tick::nt_draw_clip_reset() { accepted = false; }
     }
     accepted
 }
@@ -1281,7 +1281,7 @@ fn draw_world_tiles(paths: [&str; 6]) -> bool {
         let source_top = core_y.saturating_sub(1);
         let source_right = (core_x + core_w + 1).min(1280);
         let source_bottom = (core_y + core_h + 1).min(720);
-        if !gamepkg::draw_clip(
+        if !crate::native_tick::nt_draw_clip(
             core_x as f32 * 0.5,
             60.0 + core_y as f32 * 0.5,
             core_w as f32 * 0.5,
@@ -1289,7 +1289,7 @@ fn draw_world_tiles(paths: [&str; 6]) -> bool {
         ) {
             accepted = false;
         }
-        if !gamepkg::draw_asset_image_linear(
+        if !crate::native_tick::nt_draw_asset_image_linear(
             paths[index],
             source_left as f32 * 0.5,
             60.0 + source_top as f32 * 0.5,
@@ -1298,14 +1298,14 @@ fn draw_world_tiles(paths: [&str; 6]) -> bool {
         ) {
             accepted = false;
         }
-        if !gamepkg::draw_clip_reset() {
+        if !crate::native_tick::nt_draw_clip_reset() {
             accepted = false;
         }
     }
     accepted
 }
 pub fn draw_menu(game: &Game) {
-    gamepkg::draw_clear(0x101b35ff);
+    crate::native_tick::nt_draw_clear(0x101b35ff);
     draw_menu_background();
     let heading = if game.menu.settings {
         "SETTINGS"
@@ -1544,21 +1544,21 @@ pub fn draw_paddle(game: &Game) -> bool {
     } else {
         "paddle.png"
     };
-    let loaded = gamepkg::draw_asset_image_linear(path, left, PADDLE_Y, w as f32 * 0.5, 11.0);
+    let loaded = crate::native_tick::nt_draw_asset_image_linear(path, left, PADDLE_Y, w as f32 * 0.5, 11.0);
     if !loaded {
-        gamepkg::draw_rect(left, PADDLE_Y, w as f32 * 0.5, 11.0, 0x283246ff);
+        crate::native_tick::nt_draw_rect(left, PADDLE_Y, w as f32 * 0.5, 11.0, 0x283246ff);
     }
     let spin = game.paddle_glow;
     if spin > 0.1 {
         let glow_alpha = (spin * 255.0) as u32;
-        gamepkg::draw_rect(
+        crate::native_tick::nt_draw_rect(
             left + 6.0,
             PADDLE_Y + 4.0,
             (w - 24) as f32 * 0.5,
             2.0,
             0xc864ff00 | glow_alpha,
         );
-        gamepkg::draw_rect(
+        crate::native_tick::nt_draw_rect(
             left + 6.0,
             PADDLE_Y + 4.5,
             (w - 24) as f32 * 0.5,
@@ -1566,7 +1566,7 @@ pub fn draw_paddle(game: &Game) -> bool {
             0xffffff00 | glow_alpha,
         );
     } else {
-        gamepkg::draw_rect(
+        crate::native_tick::nt_draw_rect(
             left + 6.0,
             PADDLE_Y + 4.0,
             (w - 24) as f32 * 0.5,
@@ -1575,21 +1575,21 @@ pub fn draw_paddle(game: &Game) -> bool {
         );
     }
     let light = if spin > 0.1 { 0xff32ffff } else { 0xff6432c8 };
-    gamepkg::draw_rect(left + 1.0, PADDLE_Y + 2.0, 2.0, 6.0, light);
-    gamepkg::draw_rect(left + (w - 6) as f32 * 0.5, PADDLE_Y + 2.0, 2.0, 6.0, light);
+    crate::native_tick::nt_draw_rect(left + 1.0, PADDLE_Y + 2.0, 2.0, 6.0, light);
+    crate::native_tick::nt_draw_rect(left + (w - 6) as f32 * 0.5, PADDLE_Y + 2.0, 2.0, 6.0, light);
     if spin > 0.2 {
         let color = 0xc864ff00 | (spin * 100.0) as u32;
         // SDL draw_rect includes both outer endpoints of its integer rectangle.
-        gamepkg::draw_rect(left - 1.0, PADDLE_Y - 1.0, (w + 4) as f32 * 0.5, 0.5, color);
-        gamepkg::draw_rect(
+        crate::native_tick::nt_draw_rect(left - 1.0, PADDLE_Y - 1.0, (w + 4) as f32 * 0.5, 0.5, color);
+        crate::native_tick::nt_draw_rect(
             left - 1.0,
             PADDLE_Y + 10.5,
             (w + 4) as f32 * 0.5,
             0.5,
             color,
         );
-        gamepkg::draw_rect(left - 1.0, PADDLE_Y - 0.5, 0.5, 11.0, color);
-        gamepkg::draw_rect(
+        crate::native_tick::nt_draw_rect(left - 1.0, PADDLE_Y - 0.5, 0.5, 11.0, color);
+        crate::native_tick::nt_draw_rect(
             left + (w + 1) as f32 * 0.5,
             PADDLE_Y - 0.5,
             0.5,
@@ -1614,12 +1614,12 @@ pub fn draw_normal_brick(color_index: u8, x: f32, y: f32) -> bool {
     let left = (x * 2.0) as i32 as f32 * 0.5;
     let top = 60.0 + ((y - 60.0) * 2.0) as i32 as f32 * 0.5;
     let loaded =
-        gamepkg::draw_asset_image_linear(filenames[selected], left, top, BLOCK_WIDTH, BLOCK_HEIGHT);
+        crate::native_tick::nt_draw_asset_image_linear(filenames[selected], left, top, BLOCK_WIDTH, BLOCK_HEIGHT);
     if !loaded {
         let colors = [
             0xff0000ff, 0xffa500ff, 0xffff00ff, 0x00ff00ff, 0x0000ffff, 0x8a2be2ff,
         ];
-        gamepkg::draw_rect(left, top, BLOCK_WIDTH, BLOCK_HEIGHT, colors[selected]);
+        crate::native_tick::nt_draw_rect(left, top, BLOCK_WIDTH, BLOCK_HEIGHT, colors[selected]);
     }
     loaded
 }
@@ -1629,8 +1629,8 @@ pub fn draw_normal_brick(color_index: u8, x: f32, y: f32) -> bool {
 pub fn draw_metal_brick(x: f32, y: f32) -> bool {
     let left = (x * 2.0) as i32 as f32 * 0.5;
     let top = 60.0 + ((y - 60.0) * 2.0) as i32 as f32 * 0.5;
-    let body = gamepkg::draw_asset_image("metal-body.png", left, top, 30.0, 10.0);
-    let stripes = gamepkg::draw_asset_image("metal-stripes.png", left - 10.0, top, 45.5, 10.5);
-    let bevel = gamepkg::draw_asset_image("metal-bevel.png", left - 10.0, top, 45.5, 10.5);
+    let body = crate::native_tick::nt_draw_asset_image("metal-body.png", left, top, 30.0, 10.0);
+    let stripes = crate::native_tick::nt_draw_asset_image("metal-stripes.png", left - 10.0, top, 45.5, 10.5);
+    let bevel = crate::native_tick::nt_draw_asset_image("metal-bevel.png", left - 10.0, top, 45.5, 10.5);
     body && stripes && bevel
 }

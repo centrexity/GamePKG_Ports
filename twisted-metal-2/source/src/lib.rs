@@ -6,7 +6,8 @@
 // in gamepkg.rs. In a real GamePKG package that shim is removed and
 // the host injects the gamepkg module.
 
-pub mod input;
+pub mod native_tick;
+mod input;
 pub mod overlay;
 pub mod render;
 pub mod simd;
@@ -52,7 +53,7 @@ pub struct LaunchOptions {
     // no human cars at all (every car is AI-driven, for
     // verifying AI-vs-AI damage); dev_weapon seeds player
     // 0's starting weapon at battle entry (-1: none, 0-5:
-    // the weapon kinds, 6: Mega Napalm - napalm with the
+    // the weapon kinds, 6: Mega NAPALM - napalm with the
     // mega flag set).
     pub ai_extra: usize,
     pub all_ai: bool,
@@ -114,7 +115,7 @@ pub fn match_vehicle_count(players: usize, ai_extra: usize, all_ai: bool) -> usi
 // in_range, set by aiUpdateTargetRange 800E8604), or while
 // it is driving a route towards its target (+0x455 set and
 // +0x468 > 0). The port maps the route condition to the
-// AI's Route/Chase states (driving toward a goal) and the
+// AI's ROUTE/CHASE states (driving toward a goal) and the
 // distance to the victim's own target in port units
 // (4320 x 1.4747 = 6371). A waiting AI is gated on distance
 // only. Humans are always damageable. The victim's target
@@ -123,7 +124,7 @@ fn ai_victim_damageable(ai_cars: &[tm2::ai::AiCar; 16], victim: usize, vehicles:
     if victim >= vehicles.len() || vehicles[victim].is_human {
         return true;
     }
-    if ai_cars[victim].state == tm2::ai::AiState::Route || ai_cars[victim].state == tm2::ai::AiState::Chase {
+    if ai_cars[victim].state == tm2::ai::AiState::ROUTE || ai_cars[victim].state == tm2::ai::AiState::CHASE {
         return true;
     }
     let t = ai_cars[victim].target;
@@ -138,14 +139,14 @@ fn ai_victim_damageable(ai_cars: &[tm2::ai::AiCar; 16], victim: usize, vehicles:
 
 // Seed player 0's starting weapon (dev launcher only,
 // --dev-weapon): the weapon kind and a full stock of its
-// ammo. Kind 6 is Mega Napalm: napalm with the mega flag
+// ammo. Kind 6 is Mega NAPALM: napalm with the mega flag
 // set, so the next napalm shot deals 30. Anything else
 // leaves the car on its default machine gun.
 fn seed_dev_weapon(vehicles: &mut [tm2::game::Vehicle; tm2::game::MAX_CARS_IN_MATCH], kind: i32) {
     if kind < 0 || kind > 6 || vehicles.is_empty() {
         return;
     }
-    let wkind = if kind == 6 { tm2::combat::WeaponKind::Napalm } else { tm2::combat::weapon_kind_from_u32(kind as u32) };
+    let wkind = if kind == 6 { tm2::combat::WeaponKind::NAPALM } else { tm2::combat::weapon_kind_from_u32(kind as u32) };
     if let Some(slot) = tm2::combat::weapon_ammo_slot(wkind) {
         vehicles[0].weapon = wkind as u32;
         vehicles[0].ammo[slot] = 99;
@@ -310,7 +311,7 @@ pub fn handle_key_events(state: &mut GameState) {
     // input_events() is Option: None means no events this tick
     // (or no host input); the guest-visible events are the
     // tick2d.rs ones (kind 5/6 physical key-down/up).
-    let events = match gamepkg::input_events() {
+    let events = match crate::native_tick::nt_input_events() {
         Some(e) => e,
         None => return,
     };
@@ -330,7 +331,7 @@ pub fn handle_key_events(state: &mut GameState) {
 // no-op on the box and CLI options win there. Render scale
 // from the host is 1-4 (the host client validates the
 // range); the port's --resolution-scale 1-8 is dev-launcher
-// only - 5-8x cannot come from launch settings. Fullscreen
+// only - 5-8x cannot come from launch settings. FULLSCREEN
 // has no host "set" operation: window_control operation 2
 // toggles, so read the live state first and toggle only on
 // a mismatch.
@@ -344,9 +345,9 @@ fn apply_launch_settings(state: &mut GameState, options: &mut LaunchOptions) {
             }
         }
         if let Some(full) = settings.fullscreen {
-            let current = gamepkg::window_fullscreen().unwrap_or(state.fullscreen);
+            let current = crate::native_tick::nt_window_fullscreen().unwrap_or(state.fullscreen);
             if full != current {
-                if gamepkg::window_control(2, 0) {
+                if crate::native_tick::nt_window_control(2, 0) {
                     state.fullscreen = full;
                 }
             } else {
@@ -357,11 +358,11 @@ fn apply_launch_settings(state: &mut GameState, options: &mut LaunchOptions) {
 }
 
 pub fn update_window(state: &mut GameState) {
-    if let Some(size) = gamepkg::window_size() {
+    if let Some(size) = crate::native_tick::nt_window_size() {
         state.window_width = size[0];
         state.window_height = size[1];
     }
-    if let Some(full) = gamepkg::window_fullscreen() {
+    if let Some(full) = crate::native_tick::nt_window_fullscreen() {
         state.fullscreen = full;
     }
 }
@@ -401,10 +402,10 @@ pub fn game_tick(input: u32, state: u64) -> u64 {
 }
 
 // (Re)start the CD-DA player for the music state's current
-// track, when the track is set to Disc and the ROM grant has
+// track, when the track is set to DISC and the ROM grant has
 // the track. Anything else stops the player (silence).
 fn start_cdda_for_music(cdda: &mut tm2::music::CddaPlayer, music: &tm2::music::MusicState) {
-    if music.setting != tm2::music::TrackSetting::Disc {
+    if music.setting != tm2::music::TrackSetting::DISC {
         cdda.stop();
         return;
     }
@@ -453,7 +454,7 @@ fn audio_tick(cdda: &mut tm2::music::CddaPlayer) {
         produced = produced + n;
     }
     if produced > 0 {
-        let _ = gamepkg::audio_submit_stereo(&buf[..produced * 2]);
+        let _ = crate::native_tick::nt_audio_submit_stereo(&buf[..produced * 2]);
     }
 }
 
@@ -464,7 +465,7 @@ fn audio_tick(cdda: &mut tm2::music::CddaPlayer) {
 // either means a fresh session.
 pub fn load_save_from_host() -> (tm2::save::SaveData, [u8; tm2::profile::PROFILE_BLOB_SIZE], Option<tm2::profile::Profile>) {
     let mut buf = [0u8; tm2::save::HOST_SAVE_SIZE];
-    let got = match gamepkg::save_read(0, &mut buf) {
+    let got = match crate::native_tick::nt_save_read(0, &mut buf) {
         Some(n) => n as u64,
         None => 0,
     };
@@ -490,7 +491,7 @@ pub fn load_save_from_host() -> (tm2::save::SaveData, [u8; tm2::profile::PROFILE
 // Returns false under the dev shim (no host save there).
 pub fn store_save_to_host(save: &tm2::save::SaveData, profile_blob: &[u8; tm2::profile::PROFILE_BLOB_SIZE]) -> bool {
     let combined = tm2::save::combine_host_save(save, profile_blob);
-    gamepkg::save_write(&combined)
+    crate::native_tick::nt_save_write(&combined)
 }
 
 // The loaded arena: real terrain (RMP/PTS/GRP), the arena and
@@ -581,11 +582,11 @@ fn rom_read(index: u32, offset: u64, out: &mut [u8]) -> u64 {
         Ok(v) => v,
         Err(_) => return 0,
     };
-    let got = match gamepkg::scoped_file_read(view, 0, &mut out[..len as usize]) {
+    let got = match gamepkg::file_read(view, 0, &mut out[..len as usize]) {
         Ok(n) => n as u64,
         Err(_) => 0,
     };
-    let _ = gamepkg::scoped_file_close(view);
+    let _ = gamepkg::file_close(view);
     got
 }
 
@@ -864,7 +865,7 @@ fn heading_toward(from_x: i32, from_z: i32, to_x: i32, to_z: i32) -> i32 {
 // revive it for the new match (full health, no speed, full
 // turbo). The revive matters: without it a car that died in
 // the previous match starts the next one dead, so the match
-// ends on its first Battle frame (alive <= 1) and the session
+// ends on its first BATTLE frame (alive <= 1) and the session
 // spins through phantom matches, counting a loss each time.
 // With no route points (empty terrain) this still revives
 // the cars, but leaves their positions alone.
@@ -1049,7 +1050,7 @@ pub fn draw_hud(gpu: &mut tm2::gpu::Gpu, viewport: [u32; 4], owner: usize, vehic
     let mut ai = [[0i32; 3]; 9];
     let mut acars = [0usize; 9];
     let mut aalive = [false; 9];
-    // Vehicles 0..humans_count are the human players; the next
+    // VEHICLES 0..humans_count are the human players; the next
     // ai_count are the computer cars.
     let mut i: usize = 0;
     while i < humans_count && i < 4 && i < vehicles.len() {
@@ -1112,16 +1113,16 @@ pub struct GameSummary {
     // reported so fall rates are measurable in dev runs.
     pub level_deaths: [i32; tm2::game::MAX_CARS_IN_MATCH],
     // AI state histogram for the fall-rate work: frames spent in
-    // each AiState per slot (Route/Chase/Wait/Dead), frames spent
+    // each AiState per slot (ROUTE/CHASE/WAIT/DEAD), frames spent
     // route-chasing, and level deaths by the state at death.
     pub ai_frames: [[u32; 4]; tm2::game::MAX_CARS_IN_MATCH],
     pub ai_route_chase_frames: [u32; tm2::game::MAX_CARS_IN_MATCH],
     pub ai_falls_by_state: [[u32; 4]; tm2::game::MAX_CARS_IN_MATCH],
-    // Route-chase miss reasons per slot, over Chase frames only
+    // ROUTE-chase miss reasons per slot, over CHASE frames only
     // (see AiCar.route_miss: 0 routed, 1 my None, 2 tgt None,
     // 3 same section, 4 no link, 5 roll no, 6 dist gate).
     pub ai_route_miss: [[u32; 7]; tm2::game::MAX_CARS_IN_MATCH],
-    // Level deaths while in Chase, by the route_miss code at death.
+    // Level deaths while in CHASE, by the route_miss code at death.
     pub ai_falls_by_miss: [[u32; 7]; tm2::game::MAX_CARS_IN_MATCH],
     pub lives: [i32; tm2::game::MAX_CARS_IN_MATCH],
     pub wins: u32,
@@ -1131,7 +1132,7 @@ pub struct GameSummary {
     pub positions: [[i32; 3]; tm2::game::MAX_CARS_IN_MATCH],
     pub health: [i32; tm2::game::MAX_CARS_IN_MATCH],
     pub speeds: [i32; tm2::game::MAX_CARS_IN_MATCH],
-    // Weapon damage dealt per slot and the number of
+    // WEAPON damage dealt per slot and the number of
     // damaging weapon hits, for dev-run verification of the
     // damage modifiers (--bundle/--splitdemo print them):
     // mean damage per hit is the base damage times the
@@ -1141,7 +1142,7 @@ pub struct GameSummary {
     pub weapon_hits: [i32; tm2::game::MAX_CARS_IN_MATCH],
 }
 
-pub fn game_main(options: &LaunchOptions) -> i32 {
+pub fn game_launch(options: &LaunchOptions) -> i32 {
     game_main_with_bundle(options, None).exit_code
 }
 
@@ -1285,8 +1286,8 @@ impl GameLoop {
         game.players = 0;
     }
     if options.skip_menu {
-        menu.screen = tm2::game::Mode::Battle;
-        game.mode = tm2::game::Mode::Battle;
+        menu.screen = tm2::game::Mode::BATTLE;
+        game.mode = tm2::game::Mode::BATTLE;
         game.vehicle_count = match_vehicle_count(game.players, options.ai_extra, options.all_ai);
         // Human slots are the first `players` vehicles; the
         // rest are AI. Damage modifiers (carApplyDamage
@@ -1313,7 +1314,7 @@ impl GameLoop {
             place_vehicles_on_routes(&mut game.vehicles, game.vehicle_count, &b.terrain);
         }
     } else {
-        game.mode = tm2::game::Mode::Title;
+        game.mode = tm2::game::Mode::TITLE;
         game.vehicle_count = 0;
     }
     let battle = tm2::battlematch::new_match(match_vehicle_count(game.players, options.ai_extra, options.all_ai));
@@ -1330,17 +1331,17 @@ impl GameLoop {
         ai_cars[ai_n] = tm2::ai::new_ai_car(ai_n % tm2::game::CAR_COUNT);
         ai_n = ai_n + 1;
     }
-    // Skip-menu starts in Battle already: sync the AI
+    // Skip-menu starts in BATTLE already: sync the AI
     // spawn records to the selected-car slots (the menu
     // path does this at battle entry, below).
-    if game.mode == tm2::game::Mode::Battle {
+    if game.mode == tm2::game::Mode::BATTLE {
         let mut j: usize = 0;
         while j < game.vehicle_count && j < ai_cars.len() {
             ai_cars[j] = tm2::ai::new_ai_car(game.vehicles[j].car);
             j = j + 1;
         }
     }
-    // Weapon damage tally, for dev-run verification of the
+    // WEAPON damage tally, for dev-run verification of the
     // damage modifiers (GameSummary.weapon_damage/hits):
     // total damage dealt and damaging hits per slot. Ram
     // damage is not counted (it is not a weapon hit).
@@ -1365,11 +1366,11 @@ impl GameLoop {
     // hammerhead_mount_spend on his next collision).
     let special_fx: [Option<tm2::combat::SpecialFx>; 16] = [None; 16];
     let hh_armed = [false; 16];
-    let mut pickups = [tm2::combat::new_pickup(tm2::combat::PickupKind::Health, tm2::combat::WeaponKind::None, 0, 0); 8];
+    let mut pickups = [tm2::combat::new_pickup(tm2::combat::PickupKind::HEALTH, tm2::combat::WeaponKind::None, 0, 0); 8];
     let mut pk: usize = 0;
     while pk < 8 {
-        let kind = if pk % 3 == 0 { tm2::combat::PickupKind::Health } else if pk % 3 == 1 { tm2::combat::PickupKind::Turbo } else { tm2::combat::PickupKind::Weapon };
-        let weapon = if kind == tm2::combat::PickupKind::Weapon { tm2::combat::WeaponKind::Missiles } else { tm2::combat::WeaponKind::None };
+        let kind = if pk % 3 == 0 { tm2::combat::PickupKind::HEALTH } else if pk % 3 == 1 { tm2::combat::PickupKind::TURBO } else { tm2::combat::PickupKind::WEAPON };
+        let weapon = if kind == tm2::combat::PickupKind::WEAPON { tm2::combat::WeaponKind::MISSILES } else { tm2::combat::WeaponKind::None };
         pickups[pk] = tm2::combat::new_pickup(kind, weapon, (pk as i32 - 4) * 2048, (pk as i32 % 2) * 2048 - 1024);
         pk = pk + 1;
     }
@@ -1442,13 +1443,13 @@ impl GameLoop {
     // no extra draw is queued and the frame is byte-identical
     // to before this change.
     pub fn present(&mut self) {
-        let now = gamepkg::frame_time_us();
+        let now = crate::native_tick::nt_frame_time_us();
         if self.last_tick_us != 0 && now >= self.last_tick_us {
             self.frame_time_us = now - self.last_tick_us;
         }
         self.last_tick_us = now;
         render::framebuffer_to_rgba(&self.framebuffer, &mut self.present_rgba);
-        let _ = gamepkg::draw_image(
+        let _ = crate::native_tick::nt_draw_image(
             0.0,
             0.0,
             640.0,
@@ -1533,9 +1534,9 @@ impl GameLoop {
             return false;
         }
         audio_tick(&mut self.cdda);
-        if self.cdda.is_ended() && self.music.setting == tm2::music::TrackSetting::Disc {
+        if self.cdda.is_ended() && self.music.setting == tm2::music::TrackSetting::DISC {
             // A CD track loops (or advances the order
-            // position for Next); restart the current track.
+            // position for NEXT); restart the current track.
             let _ = tm2::music::at_song_end(&mut self.music);
             start_cdda_for_music(&mut self.cdda, &self.music);
         }
@@ -1553,11 +1554,11 @@ impl GameLoop {
             let pads = input::pads_from_inputs(&inputs);
             let slen = if self.options.scripted_len > self.options.scripted.len() { self.options.scripted.len() } else { self.options.scripted_len };
             let mut pads = input::apply_scripted(pads, &self.options.scripted[0..slen], self.frame);
-            if self.game.mode != tm2::game::Mode::Battle {
+            if self.game.mode != tm2::game::Mode::BATTLE {
                 let changed = tm2::menu::navigate(&mut self.menu, &pads[0]);
                 let _ = changed;
                 self.game.mode = self.menu.screen;
-                if self.game.mode == tm2::game::Mode::Battle {
+                if self.game.mode == tm2::game::Mode::BATTLE {
                     self.game.selected_car = self.menu.car;
                     self.game.selected_arena = self.menu.arena;
                     self.game.vehicle_count = match_vehicle_count(self.game.players, self.options.ai_extra, self.options.all_ai);
@@ -1587,7 +1588,7 @@ impl GameLoop {
                     if let Some(b) = self.bundle.as_ref() {
                         place_vehicles_on_routes(&mut self.game.vehicles, self.game.vehicle_count, &b.terrain);
                     }
-                    self.battle.phase = tm2::battlematch::MatchPhase::Battle;
+                    self.battle.phase = tm2::battlematch::MatchPhase::BATTLE;
                 }
             }
             // The terrain for this frame: the self.bundle's once
@@ -1596,7 +1597,7 @@ impl GameLoop {
                 Some(b) => &b.terrain,
                 None => &self.empty_terrain,
             };
-            if self.game.mode == tm2::game::Mode::Battle {
+            if self.game.mode == tm2::game::Mode::BATTLE {
                 if self.options.demo_drive {
                     // Split-screen demo: drive every human car
                     // with the autopilot pad (see input.rs). A
@@ -1772,8 +1773,8 @@ impl GameLoop {
                             }
                         }
                         if (pv.fire_weapon || pv.machine_gun) && self.fire_cooldown[v2] == 0 && !special_fired {
-                            let kind = if pv.fire_weapon { tm2::combat::weapon_kind_from_u32(self.game.vehicles[v2].weapon) } else { tm2::combat::WeaponKind::MachineGun };
-                            if kind == tm2::combat::WeaponKind::RemoteBomb {
+                            let kind = if pv.fire_weapon { tm2::combat::weapon_kind_from_u32(self.game.vehicles[v2].weapon) } else { tm2::combat::WeaponKind::MACHINE_GUN };
+                            if kind == tm2::combat::WeaponKind::REMOTE_BOMB {
                                 // Remote bombs do not aim: firing
                                 // places the bomb, firing again
                                 // detonates it (fire_remote_bomb).
@@ -1812,10 +1813,10 @@ impl GameLoop {
                                 // the shot is fired, hit or miss -
                                 // retail launches the projectile.
                                 if tm2::combat::consume_ammo(&mut self.game.vehicles[v2], kind) {
-                                    // Mega Napalm is consumed by the
+                                    // Mega NAPALM is consumed by the
                                     // shot (weapon_launch.c), hit or
                                     // miss, gated or not.
-                                    let mega = kind == tm2::combat::WeaponKind::Napalm;
+                                    let mega = kind == tm2::combat::WeaponKind::NAPALM;
                                     if ai_victim_damageable(&self.ai_cars, t, &self.game.vehicles) {
                                         let attacker = self.game.vehicles[v2];
                                         let dealt = tm2::combat::fire_weapon(&attacker, &mut self.game.vehicles[t], kind);
@@ -1845,10 +1846,10 @@ impl GameLoop {
                         let fired = tm2::ai::ai_step(&mut self.ai_cars[v2], routes_slice, terrain.route_count, &terrain.grp, self.game.selected_arena + 1, 0, &self.game.vehicles, self.game.vehicle_count, v2);
                         // AI self.state histogram (fall-rate work).
                         let si = match self.ai_cars[v2].state {
-                            tm2::ai::AiState::Route => 0,
-                            tm2::ai::AiState::Chase => 1,
-                            tm2::ai::AiState::Wait => 2,
-                            tm2::ai::AiState::Dead => 3,
+                            tm2::ai::AiState::ROUTE => 0,
+                            tm2::ai::AiState::CHASE => 1,
+                            tm2::ai::AiState::WAIT => 2,
+                            tm2::ai::AiState::DEAD => 3,
                         };
                         self.ai_frames[v2][si] = self.ai_frames[v2][si] + 1;
                         if self.ai_cars[v2].route_chase {
@@ -1867,10 +1868,10 @@ impl GameLoop {
                         tm2::game::vehicle_step(&mut self.game.vehicles[v2], 4096, steer, false, false);
                         if fired && self.ai_cars[v2].target >= 0 {
                             let t = self.ai_cars[v2].target as usize;
-                            if tm2::combat::consume_ammo(&mut self.game.vehicles[v2], tm2::combat::WeaponKind::Missiles) {
+                            if tm2::combat::consume_ammo(&mut self.game.vehicles[v2], tm2::combat::WeaponKind::MISSILES) {
                                 if ai_victim_damageable(&self.ai_cars, t, &self.game.vehicles) {
                                     let attacker = self.game.vehicles[v2];
-                                    let dealt = tm2::combat::fire_weapon(&attacker, &mut self.game.vehicles[t], tm2::combat::WeaponKind::Missiles);
+                                    let dealt = tm2::combat::fire_weapon(&attacker, &mut self.game.vehicles[t], tm2::combat::WeaponKind::MISSILES);
                                     if dealt > 0 {
                                         self.game.vehicles[t].last_attacker = v2 as i32;
                                         self.weapon_damage[v2] = self.weapon_damage[v2] + dealt;
@@ -2025,10 +2026,10 @@ impl GameLoop {
                             self.level_deaths[k] = self.level_deaths[k] + 1;
                             if k >= self.game.players {
                                 let si = match self.ai_cars[k].state {
-                                    tm2::ai::AiState::Route => 0,
-                                    tm2::ai::AiState::Chase => 1,
-                                    tm2::ai::AiState::Wait => 2,
-                                    tm2::ai::AiState::Dead => 3,
+                                    tm2::ai::AiState::ROUTE => 0,
+                                    tm2::ai::AiState::CHASE => 1,
+                                    tm2::ai::AiState::WAIT => 2,
+                                    tm2::ai::AiState::DEAD => 3,
                                 };
                                 self.ai_falls_by_state[k][si] = self.ai_falls_by_state[k][si] + 1;
                                 if si == 1 {
@@ -2050,7 +2051,7 @@ impl GameLoop {
                 }
                 tm2::battlematch::match_step(&mut self.battle, &self.game.vehicles, self.game.vehicle_count);
                 let _ = shake;
-                if self.battle.phase == tm2::battlematch::MatchPhase::MatchEnd {
+                if self.battle.phase == tm2::battlematch::MatchPhase::MATCH_END {
                     tm2::profile::add_seconds(&mut self.profile, (self.game.tick_count / 20) as u32);
                     if self.battle.winner >= 0 && (self.battle.winner as usize) < self.game.players {
                         self.profile.tournaments_won = self.profile.tournaments_won + 1;
@@ -2061,12 +2062,12 @@ impl GameLoop {
                     }
                     self.saved_profile = tm2::profile::serialize_profile(&self.profile);
                     let _ = store_save_to_host(&self.save, &self.saved_profile);
-                    // The self.menu must show Results too: self.game.mode is
+                    // The self.menu must show RESULTS too: self.game.mode is
                     // copied from self.menu.screen every self.frame, and if
-                    // the self.menu still says Battle the match restarts
+                    // the self.menu still says BATTLE the match restarts
                     // immediately (and the loss is counted again).
-                    self.menu.screen = tm2::game::Mode::Results;
-                    self.game.mode = tm2::game::Mode::Results;
+                    self.menu.screen = tm2::game::Mode::RESULTS;
+                    self.game.mode = tm2::game::Mode::RESULTS;
                 }
             }
             self.game.tick_count = self.game.tick_count + 1;
@@ -2170,7 +2171,7 @@ impl GameLoop {
     pub fn mode(&self) -> tm2::game::Mode { self.last_mode }
     pub fn current_mode(&self) -> tm2::game::Mode { self.game.mode }
     pub fn phase(&self) -> tm2::battlematch::MatchPhase { self.battle.phase }
-    pub fn frame(&self) -> u64 { self.frame }
+    pub fn frame_number(&self) -> u64 { self.frame }
     pub fn last_game_frame(&self) -> bool { self.last_game_frame }
     pub fn players(&self) -> usize { self.game.players }
     pub fn selected_arena(&self) -> usize { self.game.selected_arena }
@@ -2193,3 +2194,20 @@ pub fn game_main_with_bundle(options: &LaunchOptions, bundle: Option<ArenaBundle
     lo.finish()
 }
 
+pub fn game_main() {
+    let mut state = 0;
+    let mut previous_pad = 0;
+    loop {
+        match crate::native_tick::nt_tick_window() {
+            Ok(Some(_)) => {}
+            Ok(None) | Err(-4) => break,
+            Err(_) => break,
+        }
+        state = game_tick(crate::native_tick::nt_tick_input(&mut previous_pad), state);
+        match crate::native_tick::nt_tick_frame_end() {
+            Ok(()) => {}
+            Err(-4) => break,
+            Err(_) => break,
+        }
+    }
+}

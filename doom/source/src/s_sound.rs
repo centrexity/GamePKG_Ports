@@ -889,7 +889,7 @@ impl Doom {
             if frames - sent < chunk {
                 chunk = frames - sent;
             }
-            let _ = gamepkg::audio_submit_stereo(&out[sent * 2..(sent + chunk) * 2]);
+            let _ = crate::native_tick::nt_audio_submit_stereo(&out[sent * 2..(sent + chunk) * 2]);
             sent = sent + chunk;
         }
     }

@@ -19,7 +19,7 @@ use crate::tm2::combat;
 // (native-services client.rs, tick2d.rs), so the guest can never
 // see Alt held. Alt+Enter and Alt+F4 are host-owned: Alt+Enter
 // makes the host itself toggle fullscreen (it returns
-// WindowCommand::Fullscreen and also emits a kind-2/code-40
+// WindowCommand::FULLSCREEN and also emits a kind-2/code-40
 // event), Alt+F4 closes the game window at the OS/window level.
 // The guest must NOT act on Enter/F4 events: acting on the
 // kind-6 Enter event the host emits for Alt+Enter would toggle
@@ -164,7 +164,7 @@ pub struct KeyAction {
 // overlay on and straight back off again. Enter and F4 are
 // deliberately ignored here - the host owns Alt+Enter (fullscreen)
 // and Alt+F4 (close window); see the HID note above.
-pub fn key_action_for_event(event: &gamepkg::InputEvent) -> KeyAction {
+pub fn key_action_for_event(event: &crate::native_tick::InputEvent) -> KeyAction {
     let mut out = KeyAction { toggle_stats: false };
     if event.kind == KEY_PRESS && event.code == HID_BACKTICK {
         out.toggle_stats = true;
@@ -240,8 +240,8 @@ pub fn demo_drive_pad(own: [i32; 3], heading: i32, target: [i32; 3]) -> Pad {
     let dx = target[0] - own[0];
     let dz = target[2] - own[2];
     let d2 = dx as i64 * dx as i64 + dz as i64 * dz as i64;
-    let mg = combat::weapon_stats(combat::WeaponKind::MachineGun).range as i64;
-    let ms = combat::weapon_stats(combat::WeaponKind::Missiles).range as i64;
+    let mg = combat::weapon_stats(combat::WeaponKind::MACHINE_GUN).range as i64;
+    let ms = combat::weapon_stats(combat::WeaponKind::MISSILES).range as i64;
     // Desired heading, nearest octant: 0 = +z, 512 = +x+z,
     // 1024 = +x, 1536 = +x-z, 2048 = -z, 2560 = -x-z,
     // 3072 = -x, 3584 = -x+z.

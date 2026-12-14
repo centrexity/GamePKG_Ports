@@ -13,7 +13,7 @@
 //
 // Lines shown (DOOM's numbers, same units as TM2):
 //   "<ms>.<tenths>MS <fps>FPS" frame time from
-//                              gamepkg::frame_time_us() and
+//                              crate::native_tick::nt_frame_time_us() and
 //                              fps = 1e6 / frame us
 //   "TIC <tic>"                35 Hz game tic counter
 //   "F <frame> <s>X <w>X<h>"   loop frame, render scale, window px
@@ -173,7 +173,7 @@ fn draw_text(x: f32, y: f32, text: &[u8]) {
             let mut c: usize = 0;
             while c < 3 {
                 if rows[r] & (0b100 >> c) != 0 {
-                    let _ = crate::gamepkg::draw_rect(
+                    let _ = crate::native_tick::nt_draw_rect(
                         cx + (c as f32) * PIXEL,
                         y + (r as f32) * PIXEL,
                         PIXEL,
@@ -190,7 +190,7 @@ fn draw_text(x: f32, y: f32, text: &[u8]) {
 }
 
 pub fn draw_overlay(stats: &OverlayStats) {
-    let _ = crate::gamepkg::draw_rect(PANEL_X, PANEL_Y, PANEL_W, PANEL_H, PANEL_RGBA);
+    let _ = crate::native_tick::nt_draw_rect(PANEL_X, PANEL_Y, PANEL_W, PANEL_H, PANEL_RGBA);
     let mut line = [0u8; 64];
     let len = build_line1(stats, &mut line);
     draw_text(TEXT_X, TEXT_Y, &line[..len]);

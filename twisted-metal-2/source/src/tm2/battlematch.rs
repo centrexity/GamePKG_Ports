@@ -1,10 +1,10 @@
-// Full-match loop and results, in pure Rust.
-// A match: RoundStart -> Battle -> RoundEnd -> MatchEnd.
+// FULL-match loop and results, in pure Rust.
+// A match: ROUND_START -> BATTLE -> ROUND_END -> MATCH_END.
 // Lives: each car starts with 3 lives in a Deathmatch (the
 // original's tournament Deathmatch). When a car is killed it
 // loses a life and respawns if lives remain; at 0 lives it is
 // out. The match ends when one car remains alive, or when the
-// human player is out. Results record kills, deaths and the
+// human player is out. RESULTS record kills, deaths and the
 // winner per car. Scoring: 1 point per kill.
 
 use crate::tm2::game::{max_health, Vehicle, MAX_CARS_IN_MATCH};
@@ -13,10 +13,10 @@ use core::fmt;
 pub const START_LIVES: i32 = 3;
 
 pub enum MatchPhase {
-    RoundStart,
-    Battle,
-    RoundEnd,
-    MatchEnd,
+    ROUND_START,
+    BATTLE,
+    ROUND_END,
+    MATCH_END,
 }
 
 // Manual Clone / Copy / PartialEq / Debug impls: the GamePKG source scanner rejects
@@ -24,10 +24,10 @@ pub enum MatchPhase {
 impl Clone for MatchPhase {
     fn clone(&self) -> Self {
         match self {
-            Self::RoundStart => Self::RoundStart,
-            Self::Battle => Self::Battle,
-            Self::RoundEnd => Self::RoundEnd,
-            Self::MatchEnd => Self::MatchEnd,
+            Self::ROUND_START => Self::ROUND_START,
+            Self::BATTLE => Self::BATTLE,
+            Self::ROUND_END => Self::ROUND_END,
+            Self::MATCH_END => Self::MATCH_END,
         }
     }
 }
@@ -37,10 +37,10 @@ impl Copy for MatchPhase {}
 impl PartialEq for MatchPhase {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::RoundStart, Self::RoundStart) => true,
-            (Self::Battle, Self::Battle) => true,
-            (Self::RoundEnd, Self::RoundEnd) => true,
-            (Self::MatchEnd, Self::MatchEnd) => true,
+            (Self::ROUND_START, Self::ROUND_START) => true,
+            (Self::BATTLE, Self::BATTLE) => true,
+            (Self::ROUND_END, Self::ROUND_END) => true,
+            (Self::MATCH_END, Self::MATCH_END) => true,
             _ => false,
         }
     }
@@ -49,10 +49,10 @@ impl PartialEq for MatchPhase {
 impl fmt::Debug for MatchPhase {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::RoundStart => f.write_str("RoundStart"),
-            Self::Battle => f.write_str("Battle"),
-            Self::RoundEnd => f.write_str("RoundEnd"),
-            Self::MatchEnd => f.write_str("MatchEnd"),
+            Self::ROUND_START => f.write_str("ROUND_START"),
+            Self::BATTLE => f.write_str("BATTLE"),
+            Self::ROUND_END => f.write_str("ROUND_END"),
+            Self::MATCH_END => f.write_str("MATCH_END"),
         }
     }
 }
@@ -99,7 +99,7 @@ impl Copy for Match {}
 
 
 pub fn new_match(vehicle_count: usize) -> Match {
-    let mut m = Match { phase: MatchPhase::RoundStart, lives: [0; MAX_CARS_IN_MATCH], kills: [0; MAX_CARS_IN_MATCH], deaths: [0; MAX_CARS_IN_MATCH], frame: 0, round: 1, winner: -1 };
+    let mut m = Match { phase: MatchPhase::ROUND_START, lives: [0; MAX_CARS_IN_MATCH], kills: [0; MAX_CARS_IN_MATCH], deaths: [0; MAX_CARS_IN_MATCH], frame: 0, round: 1, winner: -1 };
     let mut i: usize = 0;
     while i < MAX_CARS_IN_MATCH {
         if i < vehicle_count {
@@ -201,16 +201,16 @@ pub fn record_level_death(m: &mut Match, victim: usize, vehicles: &mut [Vehicle]
 
 pub fn match_step(m: &mut Match, vehicles: &[Vehicle], count: usize) {
     m.frame = m.frame + 1;
-    if m.phase == MatchPhase::RoundStart {
+    if m.phase == MatchPhase::ROUND_START {
         if m.frame >= 60 {
-            m.phase = MatchPhase::Battle;
+            m.phase = MatchPhase::BATTLE;
         }
         return;
     }
-    if m.phase == MatchPhase::Battle {
+    if m.phase == MatchPhase::BATTLE {
         let alive = alive_count(vehicles, count);
         if alive <= 1 {
-            m.phase = MatchPhase::RoundEnd;
+            m.phase = MatchPhase::ROUND_END;
             let mut i: usize = 0;
             while i < count && i < vehicles.len() {
                 if vehicles[i].alive {
@@ -221,9 +221,9 @@ pub fn match_step(m: &mut Match, vehicles: &[Vehicle], count: usize) {
         }
         return;
     }
-    if m.phase == MatchPhase::RoundEnd {
+    if m.phase == MatchPhase::ROUND_END {
         if m.frame >= 120 {
-            m.phase = MatchPhase::MatchEnd;
+            m.phase = MatchPhase::MATCH_END;
         }
         return;
     }

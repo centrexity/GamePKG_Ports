@@ -1,42 +1,42 @@
-//! Front-end state machine, port of the Thread3 master switch
-//! (`game/src/hd_code/hd.c`, the `while (g_nextGameState == 0)`
-//! loop and the state-entry switch), the menu driver
-//! (`game/src/hd_front_end/E2830.c`, `801FE990`), the fade
-//! model (`game/src/hd_code/30430.c`, `80274BF0` / `fadeTo` /
-//! `fadeToFast`), the music-track selector (`80261A44`), the
-//! global Start/A handler (`hd.c:1612`), and the attract-mode
-//! loop.
-//!
-//! Grounded: every state-entry action implemented here, the
-//! driver selection/wait switches, the fade constants and
-//! masks, the music-track table for the constant tracks, the
-//! attract loop, and the `80299FE8` tutorial levels.
-//!
-//! Modelled (recorded in PLAN.md):
-//! - The level type (`802E8F94[level].unk0`) and level
-//!   coordinates (`LevelData`) are not in the C sources, so
-//!   `level_type()` returns 2 for every level (a normal
-//!   mission level) and the world-view focus flight uses a
-//!   fixed 8-frame flight; the area function (`80264BA4`) is
-//!   GLOBAL_ASM, so the area is reported as 6 (unknown) and
-//!   no area-change re-zoom or music switch fires.
-//! - The attract demo is a timed placeholder (600 frames per
-//!   demo) — the real demo playback is in-game code (Phase 3).
-//! - The name-entry input loop (`801EA93C` / `801EAA7C`) is a
-//!   simple confirm/cancel model: A confirms the default name,
-//!   B cancels back to player select.
-//! - The promotion exit is modelled as A after the 0x91-frame
-//!   hold returning to post-level stats.
-//! - `801EA278`, `801E8DCC`, `801E8C40`, `801E8EB8`,
-//!   `801EC30C`, `801EC288`, `801F8228`, `801EA4B8`,
-//!   `801EA6E8`, `801EA108`, `80200714`, `8025D184`,
-//!   `802A0700`, `801ECE9C`, `8028B3E0`, `80295E50`,
-//!   `8025B9D0`, `801F885C`'s music/sfx side effects and the
-//!   stats helpers (`801EE800`, `801EF1E0`, `801F55D8`,
-//!   `801ECB18`, `802995F0`) are recorded calls: the port
-//!   keeps their state effects (banners, screens, timers)
-//!   and records their sfx/music ids, but the 3D/audio work
-//!   itself is Phase 3.
+// Front-end state machine, port of the Thread3 master switch
+// (`game/src/hd_code/hd.c`, the `while (g_nextGameState == 0)`
+// loop and the state-entry switch), the menu driver
+// (`game/src/hd_front_end/E2830.c`, `801FE990`), the fade
+// model (`game/src/hd_code/30430.c`, `80274BF0` / `fadeTo` /
+// `fadeToFast`), the music-track selector (`80261A44`), the
+// global START/A handler (`hd.c:1612`), and the attract-mode
+// loop.
+//
+// Grounded: every state-entry action implemented here, the
+// driver selection/wait switches, the fade constants and
+// masks, the music-track table for the constant tracks, the
+// attract loop, and the `80299FE8` tutorial levels.
+//
+// Modelled (recorded in PLAN.md):
+// - The level type (`802E8F94[level].unk0`) and level
+//   coordinates (`LevelData`) are not in the C sources, so
+//   `level_type()` returns 2 for every level (a normal
+//   mission level) and the world-view focus flight uses a
+//   fixed 8-frame flight; the area function (`80264BA4`) is
+//   GLOBAL_ASM, so the area is reported as 6 (unknown) and
+//   no area-change re-zoom or music switch fires.
+// - The attract demo is a timed placeholder (600 frames per
+//   demo) — the real demo playback is in-game code (Phase 3).
+// - The name-entry input loop (`801EA93C` / `801EAA7C`) is a
+//   simple confirm/cancel model: A confirms the default name,
+//   B cancels back to player select.
+// - The promotion exit is modelled as A after the 0x91-frame
+//   hold returning to post-level stats.
+// - `801EA278`, `801E8DCC`, `801E8C40`, `801E8EB8`,
+//   `801EC30C`, `801EC288`, `801F8228`, `801EA4B8`,
+//   `801EA6E8`, `801EA108`, `80200714`, `8025D184`,
+//   `802A0700`, `801ECE9C`, `8028B3E0`, `80295E50`,
+//   `8025B9D0`, `801F885C`'s music/sfx side effects and the
+//   stats helpers (`801EE800`, `801EF1E0`, `801F55D8`,
+//   `801ECB18`, `802995F0`) are recorded calls: the port
+//   keeps their state effects (banners, screens, timers)
+//   and records their sfx/music ids, but the 3D/audio work
+//   itself is Phase 3.
 
 use crate::input::{PadState, BUTTON_A, BUTTON_B, BUTTON_START};
 use crate::n64::intro::{IntroState, TitleState, INTRO_NINTENDO, INTRO_RARE};
@@ -46,45 +46,45 @@ use crate::n64::vehicle_select::VehicleSelectState;
 use crate::n64::world_view::WorldViewState;
 use crate::n64::yoshi::{yoshi_ffs, YoshiState, YOSHI_DEMAND_OFF, YOSHI_DEMAND_SHOW};
 
-/// Menu-driver dispatch mask (`hd.c`: current &
-/// `0xC9FD8FE7DBFF8080` → `801FE990`).
+// Menu-driver dispatch mask (`hd.c`: current &
+// `0xC9FD8FE7DBFF8080` → `801FE990`).
 pub const MENU_DRIVER_MASK: u64 = 0xC9FD_8FE7_DBFF_8080;
-/// Yoshi-wait gate mask (`801FE990`).
+// Yoshi-wait gate mask (`801FE990`).
 pub const YOSHI_WAIT_MASK: u64 = 0x81D9_8365_83B2_8000;
-/// Pak-confirm mask (`801FE990` top block).
+// Pak-confirm mask (`801FE990` top block).
 pub const PAK_CONFIRM_MASK: u64 = 0x800_1000_0000;
 
-/// Stats-screen ids by `yoshiFFS(stats_mode)`
-/// (`D_hd_code_802F4868[8]`).
+// STATS-screen ids by `yoshiFFS(stats_mode)`
+// (`D_hd_code_802F4868[8]`).
 pub const STATS_SCREENS: [u16; 8] = [0x0F, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10];
 
-/// Level type (`802E8F94[level].unk0`), modelled: every level
-/// is a normal mission level (type 2). Type 1 is the
-/// record-carrying level type; 0x20/0x80 are the other types
-/// seen in the decomp. The real table is a data-segment
-/// extraction (Phase 3).
+// Level type (`802E8F94[level].unk0`), modelled: every level
+// is a normal mission level (type 2). Type 1 is the
+// record-carrying level type; 0x20/0x80 are the other types
+// seen in the decomp. The real table is a data-segment
+// extraction (Phase 3).
 pub fn level_type(_level: u8) -> u8 {
     2
 }
 
-/// Fade rate constant (`802FA930 = 8.0`, the fade-in rate).
+// Fade rate constant (`802FA930 = 8.0`, the fade-in rate).
 pub const FADE_IN_RATE: f32 = 8.0;
-/// `fadeTo` rate numerator (4.25 / duration).
+// `fadeTo` rate numerator (4.25 / duration).
 pub const FADE_RATE_NUM: f32 = 4.25;
 
-/// The fade state (`30430.c`).
+// The fade state (`30430.c`).
 pub struct FadeState {
-    /// Current overlay alpha (0 = clear, 0xFF = black).
+    // Current overlay alpha (0 = clear, 0xFF = black).
     pub alpha: u8,
-    /// Fade target state (0 = no fade in progress).
+    // Fade target state (0 = no fade in progress).
     pub target: u64,
-    /// Per-frame alpha rate for the fade-out.
+    // Per-frame alpha rate for the fade-out.
     pub rate: f32,
-    /// Fade start counter.
+    // Fade start counter.
     pub start: u32,
-    /// Saved yoshi demand, restored when the fade-in ends.
+    // Saved yoshi demand, restored when the fade-in ends.
     pub saved_demand: u16,
-    /// The fade counter (retraces).
+    // The fade counter (retraces).
     pub counter: u32,
 }
 
@@ -102,18 +102,6 @@ impl Clone for FadeState {
         }
     }
 }
-impl core::fmt::Debug for FadeState {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("FadeState")
-            .field("alpha", &self.alpha)
-            .field("target", &self.target)
-            .field("rate", &self.rate)
-            .field("start", &self.start)
-            .field("saved_demand", &self.saved_demand)
-            .field("counter", &self.counter)
-            .finish()
-    }
-}
 
 impl FadeState {
     pub fn new() -> FadeState {
@@ -127,20 +115,20 @@ impl FadeState {
         }
     }
 
-    /// Is a fade in progress? (`areWeFading()`).
+    // Is a fade in progress? (`areWeFading()`).
     pub fn are_we_fading(&self) -> bool {
         self.target != 0
     }
 
-    /// Is a yoshi demand saved? (`802753F8()`).
+    // Is a yoshi demand saved? (`802753F8()`).
     pub fn has_saved_demand(&self) -> bool {
         self.saved_demand != 0
     }
 
-    /// `fadeTo(target, duration)`: asserts no fade is in
-    /// progress (the port ignores a request while fading).
-    /// Returns true when the music should fade out (the
-    /// `80261570(0.0)` call in the C code).
+    // `fadeTo(target, duration)`: asserts no fade is in
+    // progress (the port ignores a request while fading).
+    // Returns true when the music should fade out (the
+    // `80261570(0.0)` call in the C code).
     pub fn fade_to(&mut self, target: u64, duration: f32, current: u64) -> bool {
         if self.target != 0 {
             return false;
@@ -151,16 +139,16 @@ impl FadeState {
         !(target & 0x4000_0000_0800_04C2 != 0) && !(current & 0x4000_0000_0004_0000 != 0)
     }
 
-    /// `fadeToFast(target)` = `fadeTo(target, 0.25)`.
+    // `fadeToFast(target)` = `fadeTo(target, 0.25)`.
     pub fn fade_to_fast(&mut self, target: u64, current: u64) -> bool {
         self.fade_to(target, 0.25, current)
     }
 
-    /// Entry initialisation (`80274BF0` at frameCount == 0).
-    /// States in the first mask start faded to black
-    /// (alpha 0xFF); states in the second mask save the yoshi
-    /// demand (the caller then hides the window with
-    /// `yoshiShow(0)`). Returns true when a demand was saved.
+    // Entry initialisation (`80274BF0` at frameCount == 0).
+    // States in the first mask start faded to black
+    // (alpha 0xFF); states in the second mask save the yoshi
+    // demand (the caller then hides the window with
+    // `yoshiShow(0)`). Returns true when a demand was saved.
     pub fn begin_state(&mut self, current: u64, demand: u16, level: u8) -> bool {
         if current & 0x4055_8001_0004_0000 != 0
             || (current & 0x1801 != 0 && level == 50)
@@ -177,11 +165,11 @@ impl FadeState {
         false
     }
 
-    /// One frame of the fade (`80274BF0`). Returns the target
-    /// state when a fade-out completes, else 0. `restore` is
-    /// called by the caller when the fade-in completes (to
-    /// re-show the saved yoshi demand); the port returns the
-    /// saved demand here instead.
+    // One frame of the fade (`80274BF0`). Returns the target
+    // state when a fade-out completes, else 0. `restore` is
+    // called by the caller when the fade-in completes (to
+    // re-show the saved yoshi demand); the port returns the
+    // saved demand here instead.
     pub fn step(&mut self) -> (u64, u16) {
         self.counter += 1;
         if self.target != 0 {
@@ -211,14 +199,14 @@ impl FadeState {
     }
 }
 
-/// Music-track selector (`80261A44`). Returns the track id to
-/// play, or 0 when the track is unchanged. The level tracks come
-/// from `music.c` `802E8D8C` (`LEVEL_TUNE`); the fade-only
-/// states are reported by `music_fade_out()`. State
-/// 0x4000000000000000 is a C no-op (neither a track nor a
-/// fade). The 0x4 and 0x100000000000 states force a replay
-/// even when the track is unchanged (sp26) — `apply_music`
-/// records that in `music_force_replay`.
+// Music-track selector (`80261A44`). Returns the track id to
+// play, or 0 when the track is unchanged. The level tracks come
+// from `music.c` `802E8D8C` (`LEVEL_TUNE`); the fade-only
+// states are reported by `music_fade_out()`. State
+// 0x4000000000000000 is a C no-op (neither a track nor a
+// fade). The 0x4 and 0x100000000000 states force a replay
+// even when the track is unchanged (sp26) — `apply_music`
+// records that in `music_force_replay`.
 pub fn music_track_for(state: u64, level: u8, level_is_area3: bool) -> u8 {
     match state {
         0x2 => 0x11,
@@ -255,11 +243,11 @@ pub fn music_track_for(state: u64, level: u8, level_is_area3: bool) -> u8 {
     }
 }
 
-/// States for which `80261A44` fades the music out instead of
-/// selecting a track: 0x80000000, 0x4000000000000,
-/// STATE_LEVELS_COMPLETED (0x800000000000), and 0x2000 when
-/// the level type is not 1 (it falls through to the level
-/// tune when it is 1).
+// States for which `80261A44` fades the music out instead of
+// selecting a track: 0x80000000, 0x4000000000000,
+// STATE_LEVELS_COMPLETED (0x800000000000), and 0x2000 when
+// the level type is not 1 (it falls through to the level
+// tune when it is 1).
 pub fn music_fade_out(state: u64, level: u8) -> bool {
     match state {
         0x80000000 | 0x4000000000000 | 0x800000000000 => true,
@@ -273,104 +261,104 @@ pub fn music_fade_out(state: u64, level: u8) -> bool {
     }
 }
 
-/// The front-end state machine.
+// The front-end state machine.
 pub struct FrontEnd {
-    /// Current game state (`g_currentGameState`).
+    // Current game state (`g_currentGameState`).
     pub current: u64,
-    /// Next game state (`g_nextGameState`).
+    // Next game state (`g_nextGameState`).
     pub next: u64,
-    /// Pending next state (`80364AA0`).
+    // Pending next state (`80364AA0`).
     pub pending_next: u64,
-    /// Previous game state (`80364A88`).
+    // Previous game state (`80364A88`).
     pub previous: u64,
-    /// Per-state frame counter (`g_frameCount`, reset on entry).
+    // Per-state frame counter (`g_frameCount`, reset on entry).
     pub frame_count: u64,
-    /// Global frame counter (`D_803156C4`, never reset).
+    // Global frame counter (`D_803156C4`, never reset).
     pub global_frame: u64,
-    /// Current player (`playerNumber`).
+    // Current player (`playerNumber`).
     pub player_number: u8,
-    /// Start player (`g_playerNumberAtStart`).
+    // START player (`g_playerNumberAtStart`).
     pub player_number_at_start: u8,
-    /// Saved start player (`80364AE9`).
+    // Saved start player (`80364AE9`).
     pub player_at_start_saved: u8,
-    /// Current level (`g_currentLevel`).
+    // Current level (`g_currentLevel`).
     pub current_level: u8,
-    /// Current vehicle (`803643D4`).
+    // Current vehicle (`803643D4`).
     pub vehicle: u8,
-    /// Yoshi UI engine.
+    // Yoshi UI engine.
     pub yoshi: YoshiState,
-    /// Fade state.
+    // Fade state.
     pub fade: FadeState,
-    /// Intro state.
+    // Intro state.
     pub intro: IntroState,
-    /// Title state.
+    // Title state.
     pub title: TitleState,
-    /// Vehicle select state.
+    // Vehicle select state.
     pub vehicle_select: VehicleSelectState,
-    /// World view state.
+    // World view state.
     pub world_view: WorldViewState,
-    /// Controller Pak state.
+    // Controller Pak state.
     pub pak: PakState<MemSave>,
-    /// Current music track (`80364A70`).
+    // Current music track (`80364A70`).
     pub music_track: u8,
-    /// The selector forced a replay of the current track
-    /// (0x4 / 0x100000000000, sp26 in `80261A44`).
+    // The selector forced a replay of the current track
+    // (0x4 / 0x100000000000, sp26 in `80261A44`).
     pub music_force_replay: bool,
-    /// Music fading out (`80261570(0.0)` requested).
+    // Music fading out (`80261570(0.0)` requested).
     pub music_fading_out: bool,
-    /// EEPROM mode (`D_802E8BF8`): pak vs EEPROM save path.
+    // EEPROM mode (`D_802E8BF8`): pak vs EEPROM save path.
     pub eeprom_mode: bool,
-    /// No-EEPROM flag (`D_8039C541`).
+    // No-EEPROM flag (`D_8039C541`).
     pub no_eeprom: bool,
-    /// EEPROM present (`D_8039C4B4` probe result).
+    // EEPROM present (`D_8039C4B4` probe result).
     pub eeprom_present: bool,
-    /// Pak init ok (`D_8021AB70`): last pak init result == 0.
+    // Pak init ok (`D_8021AB70`): last pak init result == 0.
     pub pak_ok: bool,
-    /// Pak file list non-empty (`801F73FC`, `80218D28`).
+    // Pak file list non-empty (`801F73FC`, `80218D28`).
     pub file_list_nonempty: bool,
-    /// Selected file (`8021AB74`).
+    // Selected file (`8021AB74`).
     pub file_selection: u16,
-    /// Last yoshi selection consumed (`8021AB76`).
+    // Last yoshi selection consumed (`8021AB76`).
     pub last_selection: u16,
-    /// Attract index (`802E8BEC`).
+    // Attract index (`802E8BEC`).
     pub attract_index: i32,
-    /// Attract flag (`802E8BF0`).
+    // Attract flag (`802E8BF0`).
     pub attract_flag: u8,
-    /// Attract demo running (`80366A18`).
+    // Attract demo running (`80366A18`).
     pub attract_demo_running: bool,
-    /// Attract demo frame counter (modelled demo length).
+    // Attract demo frame counter (modelled demo length).
     pub attract_demo_frame: u32,
-    /// Attract demo level (`8025B9D0` result).
+    // Attract demo level (`8025B9D0` result).
     pub attract_demo_level: u8,
-    /// World-view initialised (`80365065`).
+    // World-view initialised (`80365065`).
     pub world_view_init: bool,
-    /// Player exists (`80365060[player]`).
+    // Player exists (`80365060[player]`).
     pub player_exists: [bool; 4],
-    /// Save pending (`saveIt[player]`).
+    // Save pending (`saveIt[player]`).
     pub save_it: [u8; 4],
-    /// Stats mode (`80364AA8` = level type).
+    // STATS mode (`80364AA8` = level type).
     pub stats_mode: u32,
-    /// Promotion pending (`80364A60`).
+    // Promotion pending (`80364A60`).
     pub promotion_pending: u8,
-    /// Promotion timer (`80364A64`).
+    // Promotion timer (`80364A64`).
     pub promotion_timer: u16,
-    /// Promotion frame counter (modelled).
+    // Promotion frame counter (modelled).
     pub promotion_frame: u32,
-    /// Return state (`8021A830`).
+    // Return state (`8021A830`).
     pub return_state: u64,
-    /// Backdrop arg (`80200714`).
+    // Backdrop arg (`80200714`).
     pub backdrop_arg: u8,
-    /// Level load requested (0x2000 entered; Phase 3 consumes).
+    // Level load requested (0x2000 entered; Phase 3 consumes).
     pub level_load_requested: bool,
-    /// Name-entry buffer (modelled `801EA93C`).
+    // Name-entry buffer (modelled `801EA93C`).
     pub name_buffer: [u8; 8],
-    /// Last SFX id asked for (audio is Phase 3).
+    // Last SFX id asked for (audio is Phase 3).
     pub last_sfx: u8,
-    /// Last pak command result (for the driver's top block).
+    // Last pak command result (for the driver's top block).
     pub pak_last_result: i32,
-    /// Pak sfx 0x73 played for the current pak-confirm state.
+    // Pak sfx 0x73 played for the current pak-confirm state.
     pub pak_sfx_played: bool,
-    /// `802154B0` (modelled: 0).
+    // `802154B0` (modelled: 0).
     pub menu_flag_802154b0: u8,
 }
 
@@ -430,60 +418,6 @@ impl Clone for FrontEnd {
         }
     }
 }
-impl core::fmt::Debug for FrontEnd {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("FrontEnd")
-            .field("current", &self.current)
-            .field("next", &self.next)
-            .field("pending_next", &self.pending_next)
-            .field("previous", &self.previous)
-            .field("frame_count", &self.frame_count)
-            .field("global_frame", &self.global_frame)
-            .field("player_number", &self.player_number)
-            .field("player_number_at_start", &self.player_number_at_start)
-            .field("player_at_start_saved", &self.player_at_start_saved)
-            .field("current_level", &self.current_level)
-            .field("vehicle", &self.vehicle)
-            .field("yoshi", &self.yoshi)
-            .field("fade", &self.fade)
-            .field("intro", &self.intro)
-            .field("title", &self.title)
-            .field("vehicle_select", &self.vehicle_select)
-            .field("world_view", &self.world_view)
-            .field("pak", &self.pak)
-            .field("music_track", &self.music_track)
-            .field("music_force_replay", &self.music_force_replay)
-            .field("music_fading_out", &self.music_fading_out)
-            .field("eeprom_mode", &self.eeprom_mode)
-            .field("no_eeprom", &self.no_eeprom)
-            .field("eeprom_present", &self.eeprom_present)
-            .field("pak_ok", &self.pak_ok)
-            .field("file_list_nonempty", &self.file_list_nonempty)
-            .field("file_selection", &self.file_selection)
-            .field("last_selection", &self.last_selection)
-            .field("attract_index", &self.attract_index)
-            .field("attract_flag", &self.attract_flag)
-            .field("attract_demo_running", &self.attract_demo_running)
-            .field("attract_demo_frame", &self.attract_demo_frame)
-            .field("attract_demo_level", &self.attract_demo_level)
-            .field("world_view_init", &self.world_view_init)
-            .field("player_exists", &self.player_exists)
-            .field("save_it", &self.save_it)
-            .field("stats_mode", &self.stats_mode)
-            .field("promotion_pending", &self.promotion_pending)
-            .field("promotion_timer", &self.promotion_timer)
-            .field("promotion_frame", &self.promotion_frame)
-            .field("return_state", &self.return_state)
-            .field("backdrop_arg", &self.backdrop_arg)
-            .field("level_load_requested", &self.level_load_requested)
-            .field("name_buffer", &self.name_buffer)
-            .field("last_sfx", &self.last_sfx)
-            .field("pak_last_result", &self.pak_last_result)
-            .field("pak_sfx_played", &self.pak_sfx_played)
-            .field("menu_flag_802154b0", &self.menu_flag_802154b0)
-            .finish()
-    }
-}
 
 impl FrontEnd {
     pub fn new() -> FrontEnd {
@@ -539,8 +473,8 @@ impl FrontEnd {
         }
     }
 
-    /// Is the current state a front-end state (driven by the
-    /// menu driver or the select screens)?
+    // Is the current state a front-end state (driven by the
+    // menu driver or the select screens)?
     pub fn is_frontend_state(&self) -> bool {
         self.current & MENU_DRIVER_MASK != 0
             || self.current & 0x4000 != 0
@@ -550,15 +484,15 @@ impl FrontEnd {
             || self.current == 0x20000000000000
     }
 
-    /// The level is finished when the player has a result
-    /// recorded for it (`LEVEL_FINISHED`, via `unk18`).
+    // The level is finished when the player has a result
+    // recorded for it (`LEVEL_FINISHED`, via `unk18`).
     pub fn level_finished(&self, level: u8) -> bool {
         self.pak.players[self.player_number as usize % 4].level_result(level as usize) != 0
     }
 
-    /// Player banner string (`801E8EB8`): `"..... NAME (RANK)...
-    /// "` for an existing player, `"... NEW GAME"` for a fresh
-    /// one. The rank name comes from `RANK_NAMES[rankLevel]`.
+    // Player banner string (`801E8EB8`): `"..... NAME (RANK)...
+    // "` for an existing player, `"... NEW GAME"` for a fresh
+    // one. The rank name comes from `RANK_NAMES[rankLevel]`.
     pub fn player_banner(&self, player: u8) -> String {
         let p = &self.pak.players[player as usize % 4];
         let name = String::from_utf8_lossy(p.name_bytes()).into_owned();
@@ -590,8 +524,8 @@ impl FrontEnd {
         }
     }
 
-    /// The stats screen id for the current stats mode
-    /// (`802F4868[yoshiFFS(stats_mode)]`).
+    // The stats screen id for the current stats mode
+    // (`802F4868[yoshiFFS(stats_mode)]`).
     pub fn stats_screen_id(&self) -> u16 {
         let ffs = yoshi_ffs(self.stats_mode as u64);
         if ffs < 8 {
@@ -601,21 +535,21 @@ impl FrontEnd {
         }
     }
 
-    /// Dispatch one pak command and remember its result.
+    // Dispatch one pak command and remember its result.
     pub fn pak_execute(&mut self, cmd: u8, arg1: u8, player: u8) -> i32 {
         let r = self.pak.execute(cmd, arg1, player);
         self.pak_last_result = r;
         r
     }
 
-    /// `801EA278` (modelled): refresh the player names from
-    /// the pak after a successful init. The port keeps the
-    /// names in the pak players already; this records the call.
+    // `801EA278` (modelled): refresh the player names from
+    // the pak after a successful init. The port keeps the
+    // names in the pak players already; this records the call.
     pub fn refresh_player_names(&mut self) {}
 
-    /// Restore EEPROM times (`80201E80`): returns true when a
-    /// fresh name entry is needed (some even level's EEPROM
-    /// time read failed), false when the restore is clean.
+    // Restore EEPROM times (`80201E80`): returns true when a
+    // fresh name entry is needed (some even level's EEPROM
+    // time read failed), false when the restore is clean.
     pub fn restore_from_eeprom(&mut self) -> bool {
         let mut level = 0u8;
         while level < 0x3C {
@@ -628,7 +562,7 @@ impl FrontEnd {
         false
     }
 
-    /// Apply the music selector for a state (`80261A44`).
+    // Apply the music selector for a state (`80261A44`).
     pub fn apply_music(&mut self, state: u64) {
         if music_fade_out(state, self.current_level) {
             self.music_fading_out = true;
@@ -649,10 +583,10 @@ impl FrontEnd {
 }
 
 impl FrontEnd {
-    /// One state-entry action set (the Thread3 master switch).
-    /// `next` is the state being entered; `self.current` is
-    /// still the state being left. May set `pending_next`
-    /// (`80364AA0`) for a chained transition.
+    // One state-entry action set (the Thread3 master switch).
+    // `next` is the state being entered; `self.current` is
+    // still the state being left. May set `pending_next`
+    // (`80364AA0`) for a chained transition.
     pub fn enter_state(&mut self, next: u64) {
         match next {
             0x10 => {
@@ -950,9 +884,9 @@ impl FrontEnd {
         }
     }
 
-    /// The menu driver (`801FE990`): the yoshi-selection
-    /// switch and the yoshi-wait switch. Called once per frame
-    /// while the current state is in the driver mask.
+    // The menu driver (`801FE990`): the yoshi-selection
+    // switch and the yoshi-wait switch. Called once per frame
+    // while the current state is in the driver mask.
     pub fn driver(&mut self, pad: &PadState) {
         // Top: pak-confirm states.
         if self.current & PAK_CONFIRM_MASK != 0 {
@@ -1238,7 +1172,7 @@ impl FrontEnd {
         }
     }
 
-    /// The global Start/A handler (hd.c:1595-1660).
+    // The global START/A handler (hd.c:1595-1660).
     pub fn global_input(&mut self, pad: &PadState) {
         if self.fade.are_we_fading()
             || self.yoshi.pending != -1
@@ -1287,7 +1221,7 @@ impl FrontEnd {
         }
     }
 
-    /// One front-end frame (Thread3, one iteration).
+    // One front-end frame (Thread3, one iteration).
     pub fn step(&mut self, pad: &PadState) {
         // (a) Master-switch chain while a next state is pending.
         while self.next != 0 {
@@ -1390,7 +1324,7 @@ impl FrontEnd {
                 }
             }
         }
-        // (c) Global Start/A handler.
+        // (c) Global START/A handler.
         if self.next == 0 {
             self.global_input(pad);
         }

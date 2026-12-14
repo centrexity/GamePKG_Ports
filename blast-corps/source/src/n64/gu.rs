@@ -1,24 +1,24 @@
-//! libultra `gu` matrix helpers, ported from the decomp's
-//! `game/src/hd_code/gu/` (`perspective.c`, `lookat.c`,
-//! `mtxutil.c`, `rotate.c`, `scale.c`, `translate.c`).
-//! These are the exact functions the game calls to build its
-//! per-frame projection/modelview matrices (`hd.c` ~2477):
-//! `guPerspective(&projection, &perspNorm, g_levelFOV,
-//! ASPECT_RATIO, 10.0f, 20000.0f, 1.0f)` (far 10000 in two
-//! other paths), `guLookAt` for the chase camera, `guMtxF2L`
-//! to upload the matrix into the display list. Matrices here
-//! are row-major `[4][4] f32`, matching the C `float mf[4][4]`
-//! layout; `Mtx` is the 64-byte RSP fixed-point form
-//! (Q16.16, integer parts packed in the first 8 words, fraction
-//! parts in the next 8 — see `guMtxF2L` in `mtxutil.c`).
+// libultra `gu` matrix helpers, ported from the decomp's
+// `game/src/hd_code/gu/` (`perspective.c`, `lookat.c`,
+// `mtxutil.c`, `rotate.c`, `scale.c`, `translate.c`).
+// These are the exact functions the game calls to build its
+// per-frame projection/modelview matrices (`hd.c` ~2477):
+// `guPerspective(&projection, &perspNorm, g_levelFOV,
+// ASPECT_RATIO, 10.0f, 20000.0f, 1.0f)` (far 10000 in two
+// other paths), `guLookAt` for the chase camera, `guMtxF2L`
+// to upload the matrix into the display list. Matrices here
+// are row-major `[4][4] f32`, matching the C `float mf[4][4]`
+// layout; `Mtx` is the 64-byte RSP fixed-point form
+// (Q16.16, integer parts packed in the first 8 words, fraction
+// parts in the next 8 — see `guMtxF2L` in `mtxutil.c`).
 
-/// `ASPECT_RATIO` 1.33333333 (`hd.c`).
+// `ASPECT_RATIO` 1.33333333 (`hd.c`).
 pub const ASPECT_RATIO: f32 = 4.0 / 3.0;
-/// Normal in-game field of view (`g_levelFOV`, `hd.c`).
+// Normal in-game field of view (`g_levelFOV`, `hd.c`).
 pub const LEVEL_FOV: f32 = 45.0;
-/// The wide FOV used in one path (`1D990.c:1077/1082`).
+// The wide FOV used in one path (`1D990.c:1077/1082`).
 pub const LEVEL_FOV_WIDE: f32 = 80.0;
-/// Projection near/far planes (`hd.c` `guPerspective` calls).
+// Projection near/far planes (`hd.c` `guPerspective` calls).
 pub const PROJ_NEAR: f32 = 10.0;
 pub const PROJ_FAR: f32 = 20000.0;
 pub const PROJ_FAR_ALT: f32 = 10000.0;
@@ -33,12 +33,12 @@ pub fn identity() -> [[f32; 4]; 4] {
     m
 }
 
-/// `guMtxIdent` — set a matrix to identity.
+// `guMtxIdent` — set a matrix to identity.
 pub fn mtx_ident(m: &mut [[f32; 4]; 4]) {
     *m = identity();
 }
 
-/// `guMtxCat` (`mtxutil.c`): `m = m1 * m2` (row-major).
+// `guMtxCat` (`mtxutil.c`): `m = m1 * m2` (row-major).
 pub fn mtx_cat(a: &[[f32; 4]; 4], b: &[[f32; 4]; 4]) -> [[f32; 4]; 4] {
     let mut out: [[f32; 4]; 4] = [[0.0; 4]; 4];
     let mut i = 0usize;
@@ -59,12 +59,12 @@ pub fn mtx_cat(a: &[[f32; 4]; 4], b: &[[f32; 4]; 4]) -> [[f32; 4]; 4] {
     out
 }
 
-/// `guPerspectiveF` (`gu/perspective.c`): fovy in degrees.
-/// mf[0][0] = cot/aspect; mf[1][1] = cot; mf[2][2] =
-/// (near+far)/(near-far); mf[2][3] = -1; mf[3][2] =
-/// 2*near*far/(near-far); mf[3][3] = 0; all entries scaled.
-/// `persp_norm` = (2*65536)/(near+far), or 0xFFFF when
-/// near+far <= 2 (`perspective.c`).
+// `guPerspectiveF` (`gu/perspective.c`): fovy in degrees.
+// mf[0][0] = cot/aspect; mf[1][1] = cot; mf[2][2] =
+// (near+far)/(near-far); mf[2][3] = -1; mf[3][2] =
+// 2*near*far/(near-far); mf[3][3] = 0; all entries scaled.
+// `persp_norm` = (2*65536)/(near+far), or 0xFFFF when
+// near+far <= 2 (`perspective.c`).
 pub fn perspective_f(fovy_deg: f32, aspect: f32, near: f32, far: f32, scale: f32) -> ([[f32; 4]; 4], u16) {
     let mut m: [[f32; 4]; 4] = [[0.0; 4]; 4];
     let fovy_rad = fovy_deg * core::f32::consts::PI / 180.0;
@@ -92,15 +92,15 @@ pub fn perspective_f(fovy_deg: f32, aspect: f32, near: f32, far: f32, scale: f32
     (m, persp_norm)
 }
 
-/// `guPerspective` — `guPerspectiveF` with scale 1.0.
+// `guPerspective` — `guPerspectiveF` with scale 1.0.
 pub fn perspective(fovy_deg: f32, aspect: f32, near: f32, far: f32) -> ([[f32; 4]; 4], u16) {
     perspective_f(fovy_deg, aspect, near, far, 1.0)
 }
 
-/// `guLookAtF` (`gu/lookat.c`): look = at-eye, negated and
-/// normalized; right = up x look, normalized; up = look x
-/// right, normalized; columns are right/up/-look, row 3 holds
-/// the eye dot products (negated).
+// `guLookAtF` (`gu/lookat.c`): look = at-eye, negated and
+// normalized; right = up x look, normalized; up = look x
+// right, normalized; columns are right/up/-look, row 3 holds
+// the eye dot products (negated).
 pub fn look_at_f(eye: [f32; 3], at: [f32; 3], up: [f32; 3]) -> [[f32; 4]; 4] {
     let mut look: [f32; 3] = [at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]];
     let mut len = (look[0] * look[0] + look[1] * look[1] + look[2] * look[2]).sqrt();
@@ -144,12 +144,12 @@ pub fn look_at_f(eye: [f32; 3], at: [f32; 3], up: [f32; 3]) -> [[f32; 4]; 4] {
     m
 }
 
-/// `guLookAt` — `guLookAtF` with up = (0,1,0).
+// `guLookAt` — `guLookAtF` with up = (0,1,0).
 pub fn look_at(eye: [f32; 3], at: [f32; 3]) -> [[f32; 4]; 4] {
     look_at_f(eye, at, [0.0, 1.0, 0.0])
 }
 
-/// `guTranslateF` (`gu/translate.c`): translation matrix.
+// `guTranslateF` (`gu/translate.c`): translation matrix.
 pub fn translate_f(x: f32, y: f32, z: f32) -> [[f32; 4]; 4] {
     let mut m = identity();
     m[3][0] = x;
@@ -158,7 +158,7 @@ pub fn translate_f(x: f32, y: f32, z: f32) -> [[f32; 4]; 4] {
     m
 }
 
-/// `guScaleF` (`gu/scale.c`): scale matrix.
+// `guScaleF` (`gu/scale.c`): scale matrix.
 pub fn scale_f(x: f32, y: f32, z: f32) -> [[f32; 4]; 4] {
     let mut m: [[f32; 4]; 4] = [[0.0; 4]; 4];
     m[0][0] = x;
@@ -168,9 +168,9 @@ pub fn scale_f(x: f32, y: f32, z: f32) -> [[f32; 4]; 4] {
     m
 }
 
-/// `guRotateF` (`gu/rotate.c`): rotation about an axis, angle
-/// in degrees. The C uses `guNormalize` on the axis and the
-/// standard Rodrigues form.
+// `guRotateF` (`gu/rotate.c`): rotation about an axis, angle
+// in degrees. The C uses `guNormalize` on the axis and the
+// standard Rodrigues form.
 pub fn rotate_f(angle_deg: f32, axis: [f32; 3]) -> [[f32; 4]; 4] {
     let mut ax = axis;
     let len = (ax[0] * ax[0] + ax[1] * ax[1] + ax[2] * ax[2]).sqrt();
@@ -198,9 +198,9 @@ pub fn rotate_f(angle_deg: f32, axis: [f32; 3]) -> [[f32; 4]; 4] {
     m
 }
 
-/// `guMtxF2L` (`gu/mtxutil.c`): float matrix -> 64-byte RSP
-/// `Mtx` (Q16.16 fixed point; integer parts in words 0-7,
-/// fraction parts in words 8-15, interleaved per row pair).
+// `guMtxF2L` (`gu/mtxutil.c`): float matrix -> 64-byte RSP
+// `Mtx` (Q16.16 fixed point; integer parts in words 0-7,
+// fraction parts in words 8-15, interleaved per row pair).
 pub fn mtx_f2l(mf: &[[f32; 4]; 4]) -> [u8; 64] {
     let mut out: [u8; 64] = [0; 64];
     let mut i = 0usize;
@@ -213,8 +213,8 @@ pub fn mtx_f2l(mf: &[[f32; 4]; 4]) -> [u8; 64] {
             let af: u32 = (((e1 as u32) << 16) & 0xFFFF0000) | ((e2 as u32) & 0xFFFF);
             let ai_off = (i * 2 + j) * 4;
             let af_off = 32 + (i * 2 + j) * 4;
-            out[ai_off..ai_off + 4].copy_from_slice(&ai.to_be_bytes());
-            out[af_off..af_off + 4].copy_from_slice(&af.to_be_bytes());
+            out[ai_off..ai_off + 4].copy_from_slice(&u32::to_be_bytes(ai));
+            out[af_off..af_off + 4].copy_from_slice(&u32::to_be_bytes(af));
             j += 1;
         }
         i += 1;
@@ -222,8 +222,8 @@ pub fn mtx_f2l(mf: &[[f32; 4]; 4]) -> [u8; 64] {
     out
 }
 
-/// `guMtxL2F` (`gu/mtxutil.c`): 64-byte RSP `Mtx` -> float
-/// matrix. Inverse of `mtx_f2l`.
+// `guMtxL2F` (`gu/mtxutil.c`): 64-byte RSP `Mtx` -> float
+// matrix. Inverse of `mtx_f2l`.
 pub fn mtx_l2f(m: &[u8; 64]) -> [[f32; 4]; 4] {
     let mut mf: [[f32; 4]; 4] = [[0.0; 4]; 4];
     let mut i = 0usize;
@@ -243,9 +243,9 @@ pub fn mtx_l2f(m: &[u8; 64]) -> [[f32; 4]; 4] {
     mf
 }
 
-/// Multiply a row vector `[x y z w]` by a matrix (the RSP's
-/// convention: `v' = v * M`, matching `gSPMatrix` usage where
-/// the modelview is applied to vertices as row vectors).
+// Multiply a row vector `[x y z w]` by a matrix (the RSP's
+// convention: `v' = v * M`, matching `gSPMatrix` usage where
+// the modelview is applied to vertices as row vectors).
 pub fn transform_point(m: &[[f32; 4]; 4], p: [f32; 3]) -> [f32; 4] {
     let mut out: [f32; 4] = [0.0; 4];
     let mut j = 0usize;

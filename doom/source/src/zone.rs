@@ -130,8 +130,11 @@ impl Zone {
                         tag: PU_FREE,
                         free: true,
                     }]);
-                    let blocks_len = self.blocks.len();
-                    self.blocks[(i + 1)..blocks_len].rotate_right(1);
+                    let mut position = self.blocks.len() - 1;
+                    while position > i + 1 {
+                        self.blocks.swap(position - 1, position);
+                        position -= 1;
+                    }
                 } else {
                     // Remainder too small to split; take the whole block.
                     self.blocks[i].tag = tag;

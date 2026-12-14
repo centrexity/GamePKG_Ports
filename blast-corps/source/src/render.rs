@@ -1,20 +1,20 @@
-//! Renderer: internal 320x240 framebuffer, fit-size window scaling,
-//! and the port-drawn stats overlay.
-//!
-//! The decomp renders into a 320-wide RGBA16 double buffer
-//! (`D_hd_code_80358050[2]`, `gDPSetColorImage(..., 320, ...)`).
-//! The port keeps the same internal render and scales it to the
-//! host window: the window is independently resizeable and the
-//! image scales from the internal render, letterboxed to the
-//! internal aspect (see `fit_size`).
-//!
-//! Phase 2 adds the front-end render primitives (`fill_rect`,
-//! 5x7 bitmap text, RGBA16/IA8 blits, the modelled backdrop and
-//! the yoshi window) and `render_frontend_frame`, which draws the
-//! intro, title, menus and select screens from `FrontEnd` state.
-//! The 5x7 font and the vehicle/world-view placeholders are
-//! MODELLED (the decomp's glyph pipeline is Phase 3 work); the
-//! title/intro images are the exact gzip-verified ROM assets.
+// Renderer: internal 320x240 framebuffer, fit-size window scaling,
+// and the port-drawn stats overlay.
+//
+// The decomp renders into a 320-wide RGBA16 double buffer
+// (`D_hd_code_80358050[2]`, `gDPSetColorImage(..., 320, ...)`).
+// The port keeps the same internal render and scales it to the
+// host window: the window is independently resizeable and the
+// image scales from the internal render, letterboxed to the
+// internal aspect (see `fit_size`).
+//
+// Phase 2 adds the front-end render primitives (`fill_rect`,
+// 5x7 bitmap text, RGBA16/IA8 blits, the modelled backdrop and
+// the yoshi window) and `render_frontend_frame`, which draws the
+// intro, title, menus and select screens from `FrontEnd` state.
+// The 5x7 font and the vehicle/world-view placeholders are
+// MODELLED (the decomp's glyph pipeline is Phase 3 work); the
+// title/intro images are the exact gzip-verified ROM assets.
 
 use crate::n64::assets::{ia8_modulate, rgba16_to_rgba8, FrontEndAssets};
 use crate::n64::frontend::FrontEnd;
@@ -23,27 +23,20 @@ use crate::n64::tables::{LEVEL_NAMES, VEHICLE_NAMES, YOSHI_PALETTE};
 use crate::n64::vehicle_select::{VehicleSelectState, VEHICLE_TITLE};
 use crate::{INTERNAL_HEIGHT, INTERNAL_WIDTH};
 
-/// Internal render dimensions (from the VI setup, INVENTORY.md §5).
+// Internal render dimensions (from the VI setup, INVENTORY.md §5).
 pub const FB_WIDTH: usize = INTERNAL_WIDTH as usize;
 pub const FB_HEIGHT: usize = INTERNAL_HEIGHT as usize;
 pub const FB_PIXELS: usize = FB_WIDTH * FB_HEIGHT;
 
-/// One internal framebuffer, RGBA8 per pixel in the skeleton. The
-/// engine's RDP path targets RGBA16 like the N64 (`rdp.rs`); this
-/// buffer is the presentable form the host `present()` call takes.
+// One internal framebuffer, RGBA8 per pixel in the skeleton. The
+// engine's RDP path targets RGBA16 like the N64 (`rdp.rs`); this
+// buffer is the presentable form the host `present()` call takes.
 pub struct FrameBuffer {
     pub pixels: [u32; FB_PIXELS],
 }
 
 // Manual trait impls: the GamePKG source scanner rejects
 // derive attributes, so these replace the derived impls.
-impl core::fmt::Debug for FrameBuffer {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("FrameBuffer")
-            .field("pixels", &self.pixels)
-            .finish()
-    }
-}
 
 impl FrameBuffer {
     pub fn new() -> FrameBuffer {
@@ -79,17 +72,17 @@ impl Default for FrameBuffer {
     }
 }
 
-/// Present constants: the internal 320x240 framebuffer is
-/// presented as one tick2d draw_image over the host's 640x480
-/// tick canvas (see lib.rs game_tick), mirroring the TM2
-/// recipe's present path.
+// Present constants: the internal 320x240 framebuffer is
+// presented as one tick2d draw_image over the host's 640x480
+// tick canvas (see lib.rs game_tick), mirroring the TM2
+// recipe's present path.
 pub const PRESENT_WIDTH: u32 = INTERNAL_WIDTH;
 pub const PRESENT_HEIGHT: u32 = INTERNAL_HEIGHT;
 pub const PRESENT_RGBA_LEN: usize = FB_PIXELS * 4;
 
-/// Convert the framebuffer's 320x240 u32 pixels (0xRRGGBBAA)
-/// into RGBA bytes for draw_image. Writes nothing when the
-/// framebuffer or the output is short.
+// Convert the framebuffer's 320x240 u32 pixels (0xRRGGBBAA)
+// into RGBA bytes for draw_image. Writes nothing when the
+// framebuffer or the output is short.
 pub fn framebuffer_to_rgba(framebuffer: &[u32], out: &mut [u8]) {
     if framebuffer.len() < FB_PIXELS {
         return;
@@ -109,11 +102,11 @@ pub fn framebuffer_to_rgba(framebuffer: &[u32], out: &mut [u8]) {
     }
 }
 
-/// Fit the internal render into a window of (`window_w`,
-/// `window_h`), preserving the 320:240 aspect. Returns
-/// (scale, draw_w, draw_h, offset_x, offset_y): the uniform scale
-/// factor and the letterboxed draw rectangle. The scale is a float
-/// so any window size works; integer scales are a subset.
+// Fit the internal render into a window of (`window_w`,
+// `window_h`), preserving the 320:240 aspect. Returns
+// (scale, draw_w, draw_h, offset_x, offset_y): the uniform scale
+// factor and the letterboxed draw rectangle. The scale is a float
+// so any window size works; integer scales are a subset.
 pub fn fit_size(window_w: u32, window_h: u32) -> (f32, u32, u32, u32, u32) {
     if window_w == 0 || window_h == 0 {
         return (0.0, 0, 0, 0, 0);
@@ -128,8 +121,8 @@ pub fn fit_size(window_w: u32, window_h: u32) -> (f32, u32, u32, u32, u32) {
     (scale, draw_w, draw_h, offset_x, offset_y)
 }
 
-/// Rolling frame-time statistics for the stats overlay.
-pub struct Stats {
+// Rolling frame-time statistics for the stats overlay.
+pub struct STATS {
     pub frames: u64,
     pub worst_frame_ns: u64,
     pub total_frame_ns: u64,
@@ -137,7 +130,7 @@ pub struct Stats {
 
 // Manual trait impls: the GamePKG source scanner rejects
 // derive attributes, so these replace the derived impls.
-impl Clone for Stats {
+impl Clone for STATS {
     fn clone(&self) -> Self {
         Self {
             frames: self.frames.clone(),
@@ -146,28 +139,19 @@ impl Clone for Stats {
         }
     }
 }
-impl Copy for Stats {}
-impl core::fmt::Debug for Stats {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("Stats")
-            .field("frames", &self.frames)
-            .field("worst_frame_ns", &self.worst_frame_ns)
-            .field("total_frame_ns", &self.total_frame_ns)
-            .finish()
-    }
-}
+impl Copy for STATS {}
 
-impl Stats {
-    pub fn new() -> Stats {
-        Stats {
+impl STATS {
+    pub fn new() -> STATS {
+        STATS {
             frames: 0,
             worst_frame_ns: 0,
             total_frame_ns: 0,
         }
     }
 
-    /// Record one frame's duration in nanoseconds. The NTSC budget
-    /// is 16,666,667 ns; a frame over budget is a snag worth seeing.
+    // Record one frame's duration in nanoseconds. The NTSC budget
+    // is 16,666,667 ns; a frame over budget is a snag worth seeing.
     pub fn record(&mut self, frame_ns: u64) {
         self.frames += 1;
         self.total_frame_ns += frame_ns;
@@ -189,20 +173,20 @@ impl Stats {
     }
 }
 
-/// NTSC frame budget: one VI field at 60 Hz, in nanoseconds.
+// NTSC frame budget: one VI field at 60 Hz, in nanoseconds.
 pub const NTSC_FRAME_BUDGET_NS: u64 = 16_666_667;
 
-/// Skeleton frame render: a deterministic placeholder pattern so
-/// the pipeline (tick -> render -> present) is exercisable before
-/// the engine lands. The pattern depends only on the frame number
-/// and game-state bits, so it is framehash-stable by construction.
-/// `stats_visible` draws the port-drawn stats overlay (backtick).
+// Skeleton frame render: a deterministic placeholder pattern so
+// the pipeline (tick -> render -> present) is exercisable before
+// the engine lands. The pattern depends only on the frame number
+// and game-state bits, so it is framehash-stable by construction.
+// `stats_visible` draws the port-drawn stats overlay (backtick).
 pub fn render_frame(
     fb: &mut FrameBuffer,
     frame: u64,
     state_bits: u64,
     stats_visible: bool,
-    stats: &mut Stats,
+    stats: &mut STATS,
 ) {
     // Deterministic gradient: top band encodes the frame counter,
     // lower band encodes the state bits. No wall clock, no RNG.
@@ -231,9 +215,9 @@ pub fn render_frame(
     stats.record(NTSC_FRAME_BUDGET_NS);
 }
 
-/// The stats-overlay bar (top-left, width encodes the frame
-/// count). The real overlay (text via drawtext.c) replaces this
-/// in Phase 3.
+// The stats-overlay bar (top-left, width encodes the frame
+// count). The real overlay (text via drawtext.c) replaces this
+// in Phase 3.
 pub fn draw_stats_bar(fb: &mut FrameBuffer, frame: u64) {
     let bar_w = (frame % (FB_WIDTH as u64)) as usize;
     let mut x = 0usize;
@@ -248,7 +232,7 @@ pub fn draw_stats_bar(fb: &mut FrameBuffer, frame: u64) {
 // Phase 2: front-end render primitives
 // ---------------------------------------------------------------------
 
-/// Fill a clipped rectangle with a solid RGBA8 colour.
+// Fill a clipped rectangle with a solid RGBA8 colour.
 pub fn fill_rect(fb: &mut FrameBuffer, x: i32, y: i32, w: i32, h: i32, rgba: u32) {
     let x0 = if x < 0 { 0 } else { x };
     let y0 = if y < 0 { 0 } else { y };
@@ -273,8 +257,8 @@ pub fn fill_rect(fb: &mut FrameBuffer, x: i32, y: i32, w: i32, h: i32, rgba: u32
     }
 }
 
-/// Fill a clipped rectangle, blending the colour over the
-/// existing pixels at coverage `alpha` 0..255.
+// Fill a clipped rectangle, blending the colour over the
+// existing pixels at coverage `alpha` 0..255.
 pub fn fill_rect_alpha(
     fb: &mut FrameBuffer,
     x: i32,
@@ -325,8 +309,8 @@ pub fn blend_pixel(dst: u32, src: u32, alpha: u8) -> u32 {
     (r << 24) | (g << 16) | (b << 8) | 0xFF
 }
 
-/// Fill a clipped rectangle with black at coverage `alpha`
-/// (the fade overlay, `80274BF0`).
+// Fill a clipped rectangle with black at coverage `alpha`
+// (the fade overlay, `80274BF0`).
 pub fn fill_black_alpha(fb: &mut FrameBuffer, alpha: u8) {
     if alpha == 0 {
         return;
@@ -342,9 +326,9 @@ pub fn fill_black_alpha(fb: &mut FrameBuffer, alpha: u8) {
     }
 }
 
-/// One palette row's RGBA quad (`yoshi.c` `D_hd_code_802F47B0`:
-/// bytes 0..4 are the first colour, 4..8 the second).
-/// `quad` 0 selects bytes 0..4, 1 selects bytes 4..8.
+// One palette row's RGBA quad (`yoshi.c` `D_hd_code_802F47B0`:
+// bytes 0..4 are the first colour, 4..8 the second).
+// `quad` 0 selects bytes 0..4, 1 selects bytes 4..8.
 pub fn palette_rgba(row: usize, quad: usize) -> u32 {
     let row = &YOSHI_PALETTE[row % YOSHI_PALETTE.len()];
     let base = if quad == 0 { 0 } else { 4 };
@@ -354,10 +338,10 @@ pub fn palette_rgba(row: usize, quad: usize) -> u32 {
         | (row[base + 3] as u32)
 }
 
-/// 5x7 bitmap font (MODELLED — the decomp's glyph pipeline from
-/// `drawtext.c` is Phase 3 work). Rows are 5 bits, bit 4 is the
-/// leftmost pixel. Covers ASCII 32..95; lowercase maps to
-/// uppercase, anything else draws as a blank.
+// 5x7 bitmap font (MODELLED — the decomp's glyph pipeline from
+// `drawtext.c` is Phase 3 work). Rows are 5 bits, bit 4 is the
+// leftmost pixel. Covers ASCII 32..95; lowercase maps to
+// uppercase, anything else draws as a blank.
 pub const FONT_5X7: [[u8; 7]; 64] = [
     [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00], // space
     [0x04, 0x04, 0x04, 0x04, 0x04, 0x00, 0x04], // !
@@ -425,8 +409,8 @@ pub const FONT_5X7: [[u8; 7]; 64] = [
     [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1F], // _
 ];
 
-/// Draw one glyph of the 5x7 font at (`x`, `y`), scaled by
-/// `scale` (1 = 5x7 px). Returns the advance in pixels.
+// Draw one glyph of the 5x7 font at (`x`, `y`), scaled by
+// `scale` (1 = 5x7 px). Returns the advance in pixels.
 pub fn draw_glyph_5x7(
     fb: &mut FrameBuffer,
     c: u8,
@@ -460,9 +444,9 @@ pub fn draw_glyph_5x7(
     6 * s
 }
 
-/// Draw a string with the 5x7 font at (`x`, `y`), scaled by
-/// `scale`. The decomp's `drawTextSimple` positions/sizes are
-/// honoured by the callers; the glyphs themselves are modelled.
+// Draw a string with the 5x7 font at (`x`, `y`), scaled by
+// `scale`. The decomp's `drawTextSimple` positions/sizes are
+// honoured by the callers; the glyphs themselves are modelled.
 pub fn draw_text_5x7(fb: &mut FrameBuffer, text: &str, x: i32, y: i32, scale: i32, rgba: u32) {
     let mut cx = x;
     for &b in text.as_bytes() {
@@ -470,9 +454,9 @@ pub fn draw_text_5x7(fb: &mut FrameBuffer, text: &str, x: i32, y: i32, scale: i3
     }
 }
 
-/// Blit an RGBA16 (5/5/5/1) image onto the framebuffer with a
-/// prim alpha 0..255. Pixels with the alpha bit clear are
-/// skipped (transparent); the rest are alpha-blended.
+// Blit an RGBA16 (5/5/5/1) image onto the framebuffer with a
+// prim alpha 0..255. Pixels with the alpha bit clear are
+// skipped (transparent); the rest are alpha-blended.
 pub fn blit_rgba16(
     fb: &mut FrameBuffer,
     pixels: &[u16],
@@ -508,9 +492,9 @@ pub fn blit_rgba16(
     }
 }
 
-/// Blit an IA8 image with `G_CC_MODULATEIA_PRIM` semantics: the
-/// texel intensity modulates the prim RGB, the texel alpha
-/// modulates the prim alpha (`intro.c` nink / 64k draws).
+// Blit an IA8 image with `G_CC_MODULATEIA_PRIM` semantics: the
+// texel intensity modulates the prim RGB, the texel alpha
+// modulates the prim alpha (`intro.c` nink / 64k draws).
 pub fn blit_ia8(
     fb: &mut FrameBuffer,
     bytes: &[u8],
@@ -543,13 +527,13 @@ pub fn blit_ia8(
     }
 }
 
-/// The modelled backdrop (`80200BE0` / `80200714`): the real
-/// backdrop is a blast-decompressed image the port cannot decode
-/// yet (802C4070 is GLOBAL_ASM), so the port draws a procedural
-/// gradient in 5-bit channel space and applies the exact
-/// per-argument channel transforms from `80200714`.
-/// Args 3/7/9: R=min(31, R*1.25), G=min(B,3), B=B/4.
-/// Args 2/6/8: G=min(B,2), R=B/3, B=R*0.8125.
+// The modelled backdrop (`80200BE0` / `80200714`): the real
+// backdrop is a blast-decompressed image the port cannot decode
+// yet (802C4070 is GLOBAL_ASM), so the port draws a procedural
+// gradient in 5-bit channel space and applies the exact
+// per-argument channel transforms from `80200714`.
+// Args 3/7/9: R=min(31, R*1.25), G=min(B,3), B=B/4.
+// Args 2/6/8: G=min(B,2), R=B/3, B=R*0.8125.
 pub fn draw_backdrop_modelled(fb: &mut FrameBuffer, backdrop_arg: u8) {
     let mut y = 0usize;
     while y < FB_HEIGHT {
@@ -586,11 +570,11 @@ pub fn draw_backdrop_modelled(fb: &mut FrameBuffer, backdrop_arg: u8) {
     }
 }
 
-/// Draw the open yoshi window: the panel (from `window_rect`)
-/// plus its items, coloured from the palette. The selected item
-/// uses the second colour row. The decomp draws the window as
-/// RDP quads with a scale animation; the port draws the panel at
-/// its current animated size with the same origin/size.
+// Draw the open yoshi window: the panel (from `window_rect`)
+// plus its items, coloured from the palette. The selected item
+// uses the second colour row. The decomp draws the window as
+// RDP quads with a scale animation; the port draws the panel at
+// its current animated size with the same origin/size.
 pub fn draw_yoshi_window(fb: &mut FrameBuffer, frontend: &FrontEnd) {
     let yoshi = &frontend.yoshi;
     if yoshi.window < 0 {
@@ -616,10 +600,12 @@ pub fn draw_yoshi_window(fb: &mut FrameBuffer, frontend: &FrontEnd) {
         Some(s) => (yoshi.screen_selection as usize).saturating_sub(s.first_item as usize),
         None => usize::MAX,
     };
-    let items = yoshi.current_items();
+    let item_count = yoshi.current_item_count();
     let mut i = 0usize;
-    while i < items.len() {
-        let item = &items[i];
+    while i < item_count {
+        let Some(item) = yoshi.current_item(i) else {
+            break;
+        };
         if let Some(text) = item.text {
             if !text.is_empty() {
                 let selected = selected_idx == i;
@@ -636,9 +622,9 @@ pub fn draw_yoshi_window(fb: &mut FrameBuffer, frontend: &FrontEnd) {
     }
 }
 
-/// Draw the title picture and logo (`8025D2B4`) from the
-/// decompressed ROM assets. With no assets (no ROM) the port
-/// draws the title text instead.
+// Draw the title picture and logo (`8025D2B4`) from the
+// decompressed ROM assets. With no assets (no ROM) the port
+// draws the title text instead.
 pub fn draw_title(fb: &mut FrameBuffer, frontend: &FrontEnd, assets: Option<&FrontEndAssets>) {
     let title = &frontend.title;
     if let Some(a) = assets {
@@ -680,10 +666,10 @@ pub fn draw_title(fb: &mut FrameBuffer, frontend: &FrontEnd, assets: Option<&Fro
     }
 }
 
-/// Draw the intro (`introRender`): fill colour, the modelled
-/// spinning-logo placeholder with the exact transform numbers,
-/// the nink / 64k textures after frame 80, and the fade to black
-/// after frame 220.
+// Draw the intro (`introRender`): fill colour, the modelled
+// spinning-logo placeholder with the exact transform numbers,
+// the nink / 64k textures after frame 80, and the fade to black
+// after frame 220.
 pub fn draw_intro(fb: &mut FrameBuffer, frontend: &FrontEnd, assets: Option<&FrontEndAssets>) {
     let intro = &frontend.intro;
     fb.clear(INTRO_FILL_RGBA);
@@ -716,11 +702,11 @@ pub fn draw_intro(fb: &mut FrameBuffer, frontend: &FrontEnd, assets: Option<&Fro
     }
 }
 
-/// Draw the vehicle-select screen (`801E7598`): the title with
-/// its flashing shadow, and one labelled placeholder box per
-/// visible vehicle at its exact position/scale. The vehicle
-/// models are E5FA0 3D models (blocked); the port draws a
-/// placeholder with the exact scale, position and cull distance.
+// Draw the vehicle-select screen (`801E7598`): the title with
+// its flashing shadow, and one labelled placeholder box per
+// visible vehicle at its exact position/scale. The vehicle
+// models are E5FA0 3D models (blocked); the port draws a
+// placeholder with the exact scale, position and cull distance.
 pub fn draw_vehicle_select(fb: &mut FrameBuffer, frontend: &FrontEnd) {
     let vs = &frontend.vehicle_select;
     // Title "SELECT VEHICLE!" at (0x50, 0x18), size 0x15, with
@@ -763,10 +749,10 @@ pub fn draw_vehicle_select(fb: &mut FrameBuffer, frontend: &FrontEnd) {
     }
 }
 
-/// Draw the world view (level select, `801F8980`): the current
-/// level name and the player banner. The 3D world is Phase 3
-/// work; the port draws the level name and the zoom/focus state
-/// as text over the modelled backdrop.
+// Draw the world view (level select, `801F8980`): the current
+// level name and the player banner. The 3D world is Phase 3
+// work; the port draws the level name and the zoom/focus state
+// as text over the modelled backdrop.
 pub fn draw_world_view(fb: &mut FrameBuffer, frontend: &FrontEnd) {
     let wv = &frontend.world_view;
     let level = wv.display_level as usize;
@@ -787,10 +773,10 @@ pub fn draw_world_view(fb: &mut FrameBuffer, frontend: &FrontEnd) {
     draw_text_5x7(fb, phase_text, 40, 130, 1, 0xFFFF_FFFF);
 }
 
-/// Draw the stats screens (pre/post-level, `0x80` / `0x8000000`):
-/// the player banner and the stats screen id. The countdown
-/// number (`80364A71`) is modelled as -1, so nothing is drawn
-/// for it until Phase 3.
+// Draw the stats screens (pre/post-level, `0x80` / `0x8000000`):
+// the player banner and the stats screen id. The countdown
+// number (`80364A71`) is modelled as -1, so nothing is drawn
+// for it until Phase 3.
 pub fn draw_stats_screen(fb: &mut FrameBuffer, frontend: &FrontEnd) {
     let banner = frontend.player_banner(frontend.player_number);
     draw_text_5x7(fb, &banner, 8, 8, 1, 0xFFFF_FFFF);
@@ -833,15 +819,15 @@ pub fn draw_stats_screen(fb: &mut FrameBuffer, frontend: &FrontEnd) {
     draw_text_5x7(fb, name, 40, 90, 2, 0xFFFF_FFFF);
 }
 
-/// Front-end frame render: backdrop, then the state-specific
-/// content (intro / title / select screens), then the yoshi
-/// window, then the fade overlay and the stats overlay.
+// Front-end frame render: backdrop, then the state-specific
+// content (intro / title / select screens), then the yoshi
+// window, then the fade overlay and the stats overlay.
 pub fn render_frontend_frame(
     fb: &mut FrameBuffer,
     frontend: &FrontEnd,
     assets: Option<&FrontEndAssets>,
     stats_visible: bool,
-    stats: &mut Stats,
+    stats: &mut STATS,
 ) {
     let current = frontend.current;
     if current & 0x30 != 0 {

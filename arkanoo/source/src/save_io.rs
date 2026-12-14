@@ -23,7 +23,7 @@ impl SaveReader {
                 self.start = position;
                 let length = (self.size - position).min(4096);
                 self.bytes.resize(length as usize, 0);
-                if gamepkg::save_read(position, &mut self.bytes) != Some(length) {
+                if crate::native_tick::nt_save_read(position, &mut self.bytes) != Some(length) {
                     return None;
                 }
             }
@@ -80,7 +80,7 @@ pub fn load_saved_editor(size: u32) -> Option<(editor::Editor, [u32; 3])> {
         name.resize(length as usize, 0);
         reader.read_piece(offset, &mut name)?;
         offset += length;
-        let name = crate::gamepkg::text_from_utf8_owned(name).ok()?;
+        let name = crate::native_tick::nt_text_from_utf8_owned(name).ok()?;
         let mut cells = [255; 200];
         reader.read_piece(offset, &mut cells)?;
         offset += 200;
@@ -115,7 +115,7 @@ impl SaveWriter {
             self.bytes.extend_from_slice(&bytes[..length]);
             bytes = &bytes[length..];
             if self.bytes.len() == 4096 {
-                if !gamepkg::save_chunk(self.offset, self.total, &self.bytes) {
+                if !crate::native_tick::nt_save_chunk(self.offset, self.total, &self.bytes) {
                     return false;
                 }
                 self.offset += self.bytes.len() as u32;
@@ -126,7 +126,7 @@ impl SaveWriter {
     }
     fn finish_archive(&mut self) -> bool {
         if !self.bytes.is_empty() {
-            if !gamepkg::save_chunk(self.offset, self.total, &self.bytes) {
+            if !crate::native_tick::nt_save_chunk(self.offset, self.total, &self.bytes) {
                 return false;
             }
             self.offset += self.bytes.len() as u32;

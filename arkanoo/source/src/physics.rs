@@ -30,7 +30,7 @@ pub fn overlap(first: [f32; 4], second: [f32; 4]) -> (f32, f32) {
 pub fn below(bound: u64) -> u64 {
     let threshold = bound.wrapping_neg() % bound;
     loop {
-        let value = gamepkg::random_u64();
+        let value = crate::native_tick::nt_random_u64();
         if value >= threshold {
             return value % bound;
         }
@@ -181,7 +181,7 @@ pub struct Particle {
     pub color: u32,
 }
 pub fn random_pair() -> [f32; 2] {
-    let word = gamepkg::random_u64();
+    let word = crate::native_tick::nt_random_u64();
     [
         (word >> 40) as f32 / 16777216.0,
         ((word >> 16) & 16777215) as f32 / 16777216.0,
@@ -191,16 +191,16 @@ impl Particle {
     pub fn new(x: f32, y: f32, vx: f32, vy: f32, color: u32) -> Self {
         // Disjoint bits keep rotation, spin, age and size independent. Rejection
         // preserves uniform integer ranges while avoiding per-field host RPCs.
-        let word = gamepkg::random_u64();
+        let word = crate::native_tick::nt_random_u64();
         let rotation = (word >> 40) as f32 / 16777216.0 * 360.0;
         let rotation_speed = ((word >> 16) & 16777215) as f32 / 16777216.0 * 20.0 - 10.0;
         let mut age_sample = word as u8;
         while age_sample >= 240 {
-            age_sample = gamepkg::random_u64() as u8;
+            age_sample = crate::native_tick::nt_random_u64() as u8;
         }
         let mut size_sample = (word >> 8) as u8;
         while size_sample == 255 {
-            size_sample = gamepkg::random_u64() as u8;
+            size_sample = crate::native_tick::nt_random_u64() as u8;
         }
         let life = u32::from(age_sample) % 20 + 20;
         Self {
@@ -1295,7 +1295,7 @@ impl Game {
     pub fn capture_sound(&mut self) {
         if self.sound != 0 {
             if self.menu.music_available {
-                crate::gamepkg::effect_volume(if self.menu.sfx_muted {
+                crate::native_tick::nt_effect_volume(if self.menu.sfx_muted {
                     0
                 } else {
                     self.menu.sfx_volume

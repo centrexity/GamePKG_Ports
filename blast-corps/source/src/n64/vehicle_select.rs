@@ -1,99 +1,99 @@
-//! Vehicle selection screen, port of `game/src/hd_front_end/CAEA0.c`
-//! (`801E7000` build list, `801E74E8` select, `801E7598` per-frame).
-//!
-//! Grounded: the availability rule, the 380.0 vehicle spacing,
-//! the camera lerp (0.1/frame, zoom starting at 4x the target),
-//! the stick/dpad accumulator (0x2EE threshold, ±0xA/±0xB
-//! edges, fire on even frames), the +4°/frame spin, the 570
-//! cull distance, the sfx byte table (0x1DD0, big-endian bytes
-//! 0x1D/0xD0 — the end-of-list sound is 0x1D, the move sound
-//! 0xD0, exactly as the C reads them), the title text and its
-//! flashing shadow wave, the fill colour 0xFFFCFFFC, and the
-//! vehicle scale table (`802FDAC0`, `gfx.c:50`).
-//!
-//! Modelled (recorded in PLAN.md): the per-level vehicle mask
-//! (`LevelData.unk2C`) is not in the C sources, so every vehicle
-//! is treated as level-allowed and availability is the unlocked
-//! mask only; the vehicle models are E5FA0-driven 3D models, so
-//! the port draws a labelled placeholder per vehicle with the
-//! exact scale and position; the frame gate uses the frames
-//! since entering vehicle select (the decomp's `g_frameCount`
-//! is reset per state by `hdPrepareStateTransition`).
+// Vehicle selection screen, port of `game/src/hd_front_end/CAEA0.c`
+// (`801E7000` build list, `801E74E8` select, `801E7598` per-frame).
+//
+// Grounded: the availability rule, the 380.0 vehicle spacing,
+// the camera lerp (0.1/frame, zoom starting at 4x the target),
+// the stick/dpad accumulator (0x2EE threshold, ±0xA/±0xB
+// edges, fire on even frames), the +4°/frame spin, the 570
+// cull distance, the sfx byte table (0x1DD0, big-endian bytes
+// 0x1D/0xD0 — the end-of-list sound is 0x1D, the move sound
+// 0xD0, exactly as the C reads them), the title text and its
+// flashing shadow wave, the fill colour 0xFFFCFFFC, and the
+// vehicle scale table (`802FDAC0`, `gfx.c:50`).
+//
+// Modelled (recorded in PLAN.md): the per-level vehicle mask
+// (`LevelData.unk2C`) is not in the C sources, so every vehicle
+// is treated as level-allowed and availability is the unlocked
+// mask only; the vehicle models are E5FA0-driven 3D models, so
+// the port draws a labelled placeholder per vehicle with the
+// exact scale and position; the frame gate uses the frames
+// since entering vehicle select (the decomp's `g_frameCount`
+// is reset per state by `hdPrepareStateTransition`).
 
 use crate::input::{PadState, BUTTON_A, BUTTON_B, BUTTON_DLEFT, BUTTON_DRIGHT, BUTTON_START};
 use crate::n64::tables::{VEHICLE_CAM_DIST, VEHICLE_CAM_Y, VEHICLE_NAMES, VEHICLE_SFX};
 
-/// Vehicle scale table (`D_hd_code_802FDAC0[20]`, `gfx.c:50`).
+// Vehicle scale table (`D_hd_code_802FDAC0[20]`, `gfx.c:50`).
 pub const VEHICLE_SCALE: [f32; 20] = [
     2.0, 0.8, 1.4, 0.9, 0.6, 1.2, 0.075, 0.4, 0.9, 1.0, 0.85, 1.0, 1.2, 1.0, 1.0, 1.0, 1.0, 1.0,
     1.0, 0.0,
 ];
 
-/// Spacing between vehicles on the x axis (`801E7000`).
+// Spacing between vehicles on the x axis (`801E7000`).
 pub const VEHICLE_SPACING: f32 = 380.0;
-/// Cull distance: a vehicle is not rendered when
-/// `|camX - vehicleX| >= 570` (`801E7598`).
+// Cull distance: a vehicle is not rendered when
+// `|camX - vehicleX| >= 570` (`801E7598`).
 pub const VEHICLE_CULL_DIST: f32 = 570.0;
-/// Stick accumulator threshold (`802153E4` / `802153E6`).
+// Stick accumulator threshold (`802153E4` / `802153E6`).
 pub const VEHICLE_ACCUM_THRESHOLD: i32 = 0x2EE;
-/// Stick deflection thresholds: left `< -0xA`, right `>= 0xB`.
+// Stick deflection thresholds: left `< -0xA`, right `>= 0xB`.
 pub const VEHICLE_STICK_LEFT: i16 = -0xA;
 pub const VEHICLE_STICK_RIGHT: i16 = 0xB;
-/// Frame gate: input is ignored for the first 11 frames
-/// (`g_frameCount >= 0xB`).
+// Frame gate: input is ignored for the first 11 frames
+// (`g_frameCount >= 0xB`).
 pub const VEHICLE_INPUT_FRAME: u32 = 0xB;
-/// Spin speed of the selected vehicle, degrees per frame.
+// Spin speed of the selected vehicle, degrees per frame.
 pub const VEHICLE_SPIN_SPEED: f32 = 4.0;
-/// SFX byte pair (`802081A8 = 0x1DD0`): big-endian bytes
-/// [0x1D, 0xD0].
+// SFX byte pair (`802081A8 = 0x1DD0`): big-endian bytes
+// [0x1D, 0xD0].
 pub const VEHICLE_SFX_AT_END: u8 = 0x1D;
 pub const VEHICLE_SFX_MOVE: u8 = 0xD0;
 
-/// Title text (`80208040`).
+// Title text (`80208040`).
 pub const VEHICLE_TITLE: &str = "SELECT VEHICLE!";
-/// Title position and size (`drawTextSimple` args).
+// Title position and size (`drawTextSimple` args).
 pub const VEHICLE_TITLE_X: i32 = 0x50;
 pub const VEHICLE_TITLE_Y: i32 = 0x18;
 pub const VEHICLE_TITLE_SIZE: i32 = 0x15;
 
-/// The vehicle select screen's runtime state.
+// The vehicle select screen's runtime state.
 pub struct VehicleSelectState {
-    /// Available vehicle ids, in list order (`802153C0`).
+    // Available vehicle ids, in list order (`802153C0`).
     pub available: [u8; 19],
-    /// Number of available vehicles (`80211A6A`).
+    // Number of available vehicles (`80211A6A`).
     pub count: usize,
-    /// Current selection index (`80211A68`).
+    // Current selection index (`80211A68`).
     pub index: usize,
-    /// Current vehicle id (`803643D4`).
+    // Current vehicle id (`803643D4`).
     pub vehicle: u8,
-    /// Vehicle id at entry, restored on B (`802153E8`).
+    // Vehicle id at entry, restored on B (`802153E8`).
     pub entry_vehicle: u8,
-    /// Camera x, current (`802153D8`) and target (`802153D4`).
+    // Camera x, current (`802153D8`) and target (`802153D4`).
     pub cam_x: f32,
     pub cam_target_x: f32,
-    /// Camera zoom, current (`802153E0`) and target (`802153DC`).
+    // Camera zoom, current (`802153E0`) and target (`802153DC`).
     pub cam_zoom: f32,
     pub cam_target_zoom: f32,
-    /// Spin angle of the selected vehicle (`802153F0`).
+    // Spin angle of the selected vehicle (`802153F0`).
     pub spin_angle: f32,
-    /// Left/right stick accumulators (`802153E4` / `802153E6`).
+    // LEFT/right stick accumulators (`802153E4` / `802153E6`).
     pub accum_left: i32,
     pub accum_right: i32,
-    /// Previous frame's stick x (`80370C2E`).
+    // Previous frame's stick x (`80370C2E`).
     pub prev_stick_x: i16,
-    /// Frames since entering vehicle select.
+    // Frames since entering vehicle select.
     pub frame: u32,
-    /// Shadow wave value (`802081B0`) and direction (`802081B4`).
+    // Shadow wave value (`802081B0`) and direction (`802081B4`).
     pub shadow: i32,
     pub shadow_dir: i32,
-    /// State entered from (`80364A88`), for the B path.
+    // State entered from (`80364A88`), for the B path.
     pub from_state: u64,
-    /// Fade request (`fadeToFast` target): A/Start confirms
-    /// into the level load via a fast fade, not an immediate
-    /// transition (`801E7598`). The front end consumes this
-    /// after `step()` and starts the fade.
+    // Fade request (`fadeToFast` target): A/START confirms
+    // into the level load via a fast fade, not an immediate
+    // transition (`801E7598`). The front end consumes this
+    // after `step()` and starts the fade.
     pub fade_to: Option<u64>,
-    /// Last SFX id asked for (audio is Phase 3).
+    // Last SFX id asked for (audio is Phase 3).
     pub last_sfx: u8,
 }
 
@@ -124,31 +124,6 @@ impl Clone for VehicleSelectState {
         }
     }
 }
-impl core::fmt::Debug for VehicleSelectState {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("VehicleSelectState")
-            .field("available", &self.available)
-            .field("count", &self.count)
-            .field("index", &self.index)
-            .field("vehicle", &self.vehicle)
-            .field("entry_vehicle", &self.entry_vehicle)
-            .field("cam_x", &self.cam_x)
-            .field("cam_target_x", &self.cam_target_x)
-            .field("cam_zoom", &self.cam_zoom)
-            .field("cam_target_zoom", &self.cam_target_zoom)
-            .field("spin_angle", &self.spin_angle)
-            .field("accum_left", &self.accum_left)
-            .field("accum_right", &self.accum_right)
-            .field("prev_stick_x", &self.prev_stick_x)
-            .field("frame", &self.frame)
-            .field("shadow", &self.shadow)
-            .field("shadow_dir", &self.shadow_dir)
-            .field("from_state", &self.from_state)
-            .field("fade_to", &self.fade_to)
-            .field("last_sfx", &self.last_sfx)
-            .finish()
-    }
-}
 
 impl VehicleSelectState {
     pub fn new() -> VehicleSelectState {
@@ -175,20 +150,20 @@ impl VehicleSelectState {
         }
     }
 
-    /// Build the available list (`801E7000`).
-    ///
-    /// A vehicle is available when the start player's unlocked
-    /// mask has its bit AND the level allows it. The level mask
-    /// (`LevelData.unk2C`) is not in the C sources, so the port
-    /// treats every vehicle as level-allowed (modelled). The
-    /// second condition (the other player's best-time record)
-    /// only applies when the current player is not the start
-    /// player; the port's menu always drives the start player,
-    /// so it is always true here.
-    ///
-    /// Returns `count > 1`, exactly like the C function: the
-    /// caller skips vehicle select (next = 0x2000) when it
-    /// returns false.
+    // Build the available list (`801E7000`).
+    //
+    // A vehicle is available when the start player's unlocked
+    // mask has its bit AND the level allows it. The level mask
+    // (`LevelData.unk2C`) is not in the C sources, so the port
+    // treats every vehicle as level-allowed (modelled). The
+    // second condition (the other player's best-time record)
+    // only applies when the current player is not the start
+    // player; the port's menu always drives the start player,
+    // so it is always true here.
+    //
+    // Returns `count > 1`, exactly like the C function: the
+    // caller skips vehicle select (next = 0x2000) when it
+    // returns false.
     pub fn build(&mut self, unlocked_mask: u32, from_state: u64, current_state: u64, saved_vehicle: u8) -> bool {
         self.from_state = from_state;
         self.frame = 0;
@@ -226,8 +201,8 @@ impl VehicleSelectState {
         self.count > 1
     }
 
-    /// Select list index `i` (`801E74E8`): current vehicle,
-    /// camera targets, selection sfx.
+    // SELECT list index `i` (`801E74E8`): current vehicle,
+    // camera targets, selection sfx.
     pub fn select(&mut self, i: usize) {
         if self.count == 0 {
             return;
@@ -240,38 +215,38 @@ impl VehicleSelectState {
         self.last_sfx = VEHICLE_SFX[self.vehicle as usize];
     }
 
-    /// The x position of list index `i` (`80211A70`).
+    // The x position of list index `i` (`80211A70`).
     pub fn vehicle_x(i: usize) -> f32 {
         (i as f32) * VEHICLE_SPACING
     }
 
-    /// The y position of a vehicle (`8020816C`).
+    // The y position of a vehicle (`8020816C`).
     pub fn vehicle_y(vehicle: u8) -> i16 {
         VEHICLE_CAM_Y[vehicle as usize]
     }
 
-    /// The scale of a vehicle (`802FDAC0`).
+    // The scale of a vehicle (`802FDAC0`).
     pub fn vehicle_scale(vehicle: u8) -> f32 {
         VEHICLE_SCALE[vehicle as usize]
     }
 
-    /// The display name of the currently selected vehicle.
+    // The display name of the currently selected vehicle.
     pub fn selected_name(&self) -> &'static str {
         VEHICLE_NAMES[self.vehicle as usize]
     }
 
-    /// Is list index `i` within the render cull distance?
+    // Is list index `i` within the render cull distance?
     pub fn is_visible(&self, i: usize) -> bool {
         (self.cam_x - VehicleSelectState::vehicle_x(i)).abs() < VEHICLE_CULL_DIST
     }
 
-    /// One frame of vehicle select (`801E7598`).
-    ///
-    /// Returns `Some(next_state)` when the screen exits via B
-    /// (immediate: previous state, or world view). A/Start
-    /// confirms via a fast fade to the level load (0x2000):
-    /// that is reported in `fade_to`, not returned, because the
-    /// transition only happens when the fade completes.
+    // One frame of vehicle select (`801E7598`).
+    //
+    // Returns `Some(next_state)` when the screen exits via B
+    // (immediate: previous state, or world view). A/START
+    // confirms via a fast fade to the level load (0x2000):
+    // that is reported in `fade_to`, not returned, because the
+    // transition only happens when the fade completes.
     pub fn step(&mut self, pad: &PadState, fading: bool) -> Option<u64> {
         let mut next: Option<u64> = None;
         if self.frame >= VEHICLE_INPUT_FRAME && !fading {

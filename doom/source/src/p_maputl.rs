@@ -341,8 +341,11 @@ pub fn set_thing_position(doom: &mut Doom, idx: usize) {
             let sector = doom.level.subsectors[ss].sector;
             if sector < doom.level.sectors.len() {
                 doom.level.sectors[sector].thinglist.extend([idx]);
-                let thinglist_len = doom.level.sectors[sector].thinglist.len();
-                doom.level.sectors[sector].thinglist[0..thinglist_len].rotate_right(1);
+                let mut position = doom.level.sectors[sector].thinglist.len() - 1;
+                while position > 0 {
+                    doom.level.sectors[sector].thinglist.swap(position - 1, position);
+                    position -= 1;
+                }
             }
         }
     }
@@ -352,8 +355,11 @@ pub fn set_thing_position(doom: &mut Doom, idx: usize) {
         if let Some(bi) = block_index(&doom.level, blockx, blocky) {
             if bi < doom.level.blockmap.links.len() {
                 doom.level.blockmap.links[bi].extend([idx]);
-                let links_len = doom.level.blockmap.links[bi].len();
-                doom.level.blockmap.links[bi][0..links_len].rotate_right(1);
+                let mut position = doom.level.blockmap.links[bi].len() - 1;
+                while position > 0 {
+                    doom.level.blockmap.links[bi].swap(position - 1, position);
+                    position -= 1;
+                }
             }
         }
     }

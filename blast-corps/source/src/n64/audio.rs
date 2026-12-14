@@ -1,42 +1,42 @@
-//! Audio: N64 sample/sequence playback at 22,050 Hz.
-//!
-//! Source: `game/src/hd_code/audi.c` (audio thread,
-//! `OUTPUT_RATE 0x5622` = 22,050 Hz, 60 fps NTSC / 50 fps PAL),
-//! `music.c` (AL compressed-sequence player over libaudio:
-//! `ALCSPlayer`, `ALSeqFile`, `ALBank`, `ALHeap`, the push/pop
-//! tune stack, the per-sequence volume table `802E8D00`, the
-//! per-level tune tables `802E8D8C` / `802E8DC8` / `802E8E04` /
-//! `802E8E40`, the sfx effect map `802E8E7C` and the random
-//! tune tables `802E8EB4`), and `game/src/hd_code/audio/`
-//! (libaudio: `cseq.c` compact-sequence parsing, `csplayer.c`
-//! sequence-player event handling, `seqplayer.c` voice
-//! mapping / volume / pan, `env.c` envelope mixer,
-//! `resample.c` pitch resampling, `reverb.c` custom FX,
-//! `load.c` ADPCM decode + loop, `1A630.c` the snd SFX player).
-//! Audio data comes from the ROM `snd_bank0` / `snd_bank1` /
-//! `snd_seqfile` segments. The port synthesizes the same PCM
-//! and hands it to the host audio stream
-//! (`audio_stream_create_with_rate` / `audio_stream_submit`,
-//! ops 130/131 in GamePKG `client.rs`, 22,050 Hz stereo).
+// Audio: N64 sample/sequence playback at 22,050 Hz.
+//
+// Source: `game/src/hd_code/audi.c` (audio thread,
+// `OUTPUT_RATE 0x5622` = 22,050 Hz, 60 fps NTSC / 50 fps PAL),
+// `music.c` (AL compressed-sequence player over libaudio:
+// `ALCSPlayer`, `ALSeqFile`, `ALBank`, `ALHeap`, the push/pop
+// tune stack, the per-sequence volume table `802E8D00`, the
+// per-level tune tables `802E8D8C` / `802E8DC8` / `802E8E04` /
+// `802E8E40`, the sfx effect map `802E8E7C` and the random
+// tune tables `802E8EB4`), and `game/src/hd_code/audio/`
+// (libaudio: `cseq.c` compact-sequence parsing, `csplayer.c`
+// sequence-player event handling, `seqplayer.c` voice
+// mapping / volume / pan, `env.c` envelope mixer,
+// `resample.c` pitch resampling, `reverb.c` custom FX,
+// `load.c` ADPCM decode + loop, `1A630.c` the snd SFX player).
+// Audio data comes from the ROM `snd_bank0` / `snd_bank1` /
+// `snd_seqfile` segments. The port synthesizes the same PCM
+// and hands it to the host audio stream
+// (`audio_stream_create_with_rate` / `audio_stream_submit`,
+// ops 130/131 in GamePKG `client.rs`, 22,050 Hz stereo).
 
 use crate::n64::vehicles::engine_pitch;
 
-/// N64 audio output rate in Hz (`audi.c`).
+// N64 audio output rate in Hz (`audi.c`).
 pub const OUTPUT_RATE_HZ: u32 = 22_050;
-/// Audio channels: stereo.
+// Audio channels: stereo.
 pub const CHANNELS: u32 = 2;
-/// Bytes per sample frame (stereo PCM16).
+// Bytes per sample frame (stereo PCM16).
 pub const BYTES_PER_FRAME: u32 = 4;
 
-/// Samples per VI field at 60 Hz NTSC: 22050 / 60 = 367.5, so
-/// fields alternate 368 / 367 samples to stay in sync.
+// Samples per VI field at 60 Hz NTSC: 22050 / 60 = 367.5, so
+// fields alternate 368 / 367 samples to stay in sync.
 pub const SAMPLES_PER_FIELD_NTSC: u32 = 367;
-/// Samples per VI field at 50 Hz PAL: 22050 / 50 = 441 exactly.
+// Samples per VI field at 50 Hz PAL: 22050 / 50 = 441 exactly.
 pub const SAMPLES_PER_FIELD_PAL: u32 = 441;
 
-/// Samples due for one field at the given field rate, with the
-/// NTSC half-sample carried in `remainder` (0 or 1). Returns
-/// (samples, new_remainder).
+// Samples due for one field at the given field rate, with the
+// NTSC half-sample carried in `remainder` (0 or 1). Returns
+// (samples, new_remainder).
 pub fn samples_for_field(ntsc: bool, remainder: u32) -> (u32, u32) {
     if ntsc {
         if remainder == 0 {
@@ -49,59 +49,59 @@ pub fn samples_for_field(ntsc: bool, remainder: u32) -> (u32, u32) {
     }
 }
 
-/// Microseconds per audio field at 60 Hz (one retrace).
+// Microseconds per audio field at 60 Hz (one retrace).
 pub const USEC_PER_FIELD: i64 = 1_000_000 / 60;
-/// Default microseconds per tick (`alCSPNew`: `uspt` 488, the
-/// initial value before any sequence is set; `__setUsptFromTempo`
-/// with no target returns 488).
+// Default microseconds per tick (`alCSPNew`: `uspt` 488, the
+// initial value before any sequence is set; `__setUsptFromTempo`
+// with no target returns 488).
 pub const DEFAULT_USPT: i32 = 488;
-/// Note-kill time in us (`seqp.h`: `KILL_TIME` 50000 = 50 ms).
+// Note-kill time in us (`seqp.h`: `KILL_TIME` 50000 = 50 ms).
 pub const KILL_TIME_US: i64 = 50_000;
-/// Maximum music voices (`music.c`: `maxVoices` 0x18).
+// Maximum music voices (`music.c`: `maxVoices` 0x18).
 pub const MAX_MUSIC_VOICES: usize = 24;
-/// Maximum physical synth voices (`music.c`: `maxPVoices` 0x18).
+// Maximum physical synth voices (`music.c`: `maxPVoices` 0x18).
 pub const MAX_PHYSICAL_VOICES: usize = 24;
-/// Maximum simultaneous SFX sounds (`music.c`: `maybeMaxSounds` 8).
+// Maximum simultaneous SFX sounds (`music.c`: `maybeMaxSounds` 8).
 pub const MAX_SFX_SOUNDS: usize = 8;
-/// SFX sound-state slots (`music.c`: `maybeSndStateCount` 0x20).
+// SFX sound-state slots (`music.c`: `maybeSndStateCount` 0x20).
 pub const SFX_STATE_COUNT: usize = 32;
-/// SFX volume slots (`music.c`: `slotCount` 8).
+// SFX volume slots (`music.c`: `slotCount` 8).
 pub const SFX_SLOT_COUNT: usize = 8;
-/// Music tune stack depth (`music.c`: `D_hd_code_80366C30[4]`).
+// Music tune stack depth (`music.c`: `D_hd_code_80366C30[4]`).
 pub const MUSIC_STACK_DEPTH: usize = 4;
-/// Pan centre (`libaudio.h`: `AL_PAN_CENTER` 64).
+// Pan centre (`libaudio.h`: `AL_PAN_CENTER` 64).
 pub const PAN_CENTER: i32 = 64;
-/// Pan hard left (`libaudio.h`: `AL_PAN_LEFT` 0).
+// Pan hard left (`libaudio.h`: `AL_PAN_LEFT` 0).
 pub const PAN_LEFT: i32 = 0;
-/// Pan hard right (`libaudio.h`: `AL_PAN_RIGHT` 127).
+// Pan hard right (`libaudio.h`: `AL_PAN_RIGHT` 127).
 pub const PAN_RIGHT: i32 = 127;
-/// Full volume (`libaudio.h`: `AL_VOL_FULL` 127).
+// Full volume (`libaudio.h`: `AL_VOL_FULL` 127).
 pub const VOL_FULL: i32 = 127;
-/// Default FX mix (`libaudio.h`: `AL_DEFAULT_FXMIX` 0).
+// Default FX mix (`libaudio.h`: `AL_DEFAULT_FXMIX` 0).
 pub const DEFAULT_FXMIX: i32 = 0;
-/// Sustain pedal threshold (`libaudio.h`: `AL_SUSTAIN` 63).
+// Sustain pedal threshold (`libaudio.h`: `AL_SUSTAIN` 63).
 pub const SUSTAIN_THRESHOLD: i32 = 63;
-/// Default pitch-bend range in cents (`seqplayer.c`:
-/// `__resetPerfChanState` sets 200).
+// Default pitch-bend range in cents (`seqplayer.c`:
+// `__resetPerfChanState` sets 200).
 pub const DEFAULT_BEND_RANGE: i16 = 200;
-/// Default channel priority (`seqplayer.c`: `AL_DEFAULT_PRIORITY` 5).
+// Default channel priority (`seqplayer.c`: `AL_DEFAULT_PRIORITY` 5).
 pub const DEFAULT_PRIORITY: u8 = 5;
-/// Gain-change time in us (`libaudio.h`: `AL_GAIN_CHANGE_TIME` 1000).
+// Gain-change time in us (`libaudio.h`: `AL_GAIN_CHANGE_TIME` 1000).
 pub const GAIN_CHANGE_TIME_US: i32 = 1000;
-/// SFX event step (`snd.h`: `DELTA_33_MS` 33333 us).
+// SFX event step (`snd.h`: `DELTA_33_MS` 33333 us).
 pub const SFX_DELTA_US: i64 = 33_333;
-/// SFX event step (`1A630.c`: `DELTA_1_MS`, 1000 us).
+// SFX event step (`1A630.c`: `DELTA_1_MS`, 1000 us).
 pub const SFX_DELTA_1MS_US: i64 = 1000;
-/// SFX setup pitch shift in cents (`snd.h`:
-/// `DEFAULT_SETUP_PITCH_SHIFT` -0x1770 = -6000).
+// SFX setup pitch shift in cents (`snd.h`:
+// `DEFAULT_SETUP_PITCH_SHIFT` -0x1770 = -6000).
 pub const SFX_SETUP_PITCH_SHIFT_CENTS: i32 = -6000;
-/// Shuttle Island level id (`levels.h`: `LEVEL_SHUTTLE_ISLAND` 38).
+// Shuttle Island level id (`levels.h`: `LEVEL_SHUTTLE_ISLAND` 38).
 pub const LEVEL_SHUTTLE_ISLAND: u8 = 38;
-/// End Sequence level id (used by the SFX guards in `1A630.c`).
+// End Sequence level id (used by the SFX guards in `1A630.c`).
 pub const LEVEL_END_SEQUENCE: u8 = 59;
 
-/// Per-sequence volume (`music.c`: `D_hd_code_802E8D00[66]`,
-/// s16). Extracted mechanically from the decomp.
+// Per-sequence volume (`music.c`: `D_hd_code_802E8D00[66]`,
+// s16). Extracted mechanically from the decomp.
 pub const SEQ_VOLUME: [u16; 66] = [
     0x6590, 0x6FB8, 0x6FB8, 0x6FB8, 0x6590, 0x6FB8, 0x6590, 0x6590, 0x6FB8, 0x55F0,
     0x6590, 0x6FB8, 0x6590, 0x6590, 0x6590, 0x7FFF, 0x7530, 0x6590, 0x6FB8, 0x6590,
@@ -151,7 +151,7 @@ pub const RANDOM_TUNES: [[i32; 6]; 5] = [
     [93, 224, -1, 0, 0, 0],
     [86, 219, -1, 0, 0, 0],
 ];
-/// Equal-power pan table (`env.c`, exact values).
+// Equal-power pan table (`env.c`, exact values).
 pub const EQPOWER: [i32; 128] = [
     32767, 32764, 32757, 32744, 32727, 32704, 32677, 32644,
     32607, 32564, 32517, 32464, 32407, 32344, 32277, 32205,
@@ -171,61 +171,61 @@ pub const EQPOWER: [i32; 128] = [
     2833, 2429, 2025, 1620, 1216, 810, 405, 0,
 ];
 
-/// Sound bank / sequence format (`include/2.0D/PR/libaudio.h`,
-/// `game/src/hd_code/audio/bnkf.c`, `music.c`).
-///
-/// `music.c` loads the banks by DMA-decompressing them with the
-/// blast bitstream decoder (System A, `InitiateDma` arg3 0xD),
-/// then `alBnkfNew(bank, &snd_unk1_ROM_START)` — the file's
-/// pointers are offsets from the file base, patched by adding
-/// the base; the wavetable `base` is patched by adding the
-/// `snd_unk1`/`snd_unk2` wave-blob base (the wave data lives in
-/// `snd_unk*`, NOT in the bank file). The sequence file is
-/// loaded RAW (no decompression) and `alSeqFileNew` patches
-/// its offsets the same way.
-///
-/// Layouts (big-endian, all pointers 4-byte file offsets):
-///   ALBankFile: revision s16 @0, bankCount s16 @2,
-///     bankArray[1] u32 @4.
-///   ALBank: instCount s16 @0, flags u8 @2, pad u8 @3,
-///     sampleRate s32 @4, percussion ptr @8, instArray @12.
-///   ALInstrument: volume @0, pan @1, priority @2, flags @3,
-///     tremType/Rate/Depth/Delay @4-7, vibType/Rate/Depth/
-///     Delay @8-11, bendRange s16 @12, soundCount s16 @14,
-///     soundArray @16.
-///   ALSound: envelope ptr @0, keyMap ptr @4, wavetable ptr
-///     @8, samplePan @12, sampleVolume @13, flags @14.
-///   ALEnvelope: attackTime s32 @0, decayTime s32 @4,
-///     releaseTime s32 @8 (all microseconds), attackVolume
-///     u8 @12, decayVolume u8 @13.
-///   ALKeyMap: velocityMin @0, velocityMax @1, keyMin @2,
-///     keyMax @3, keyBase @4, detune i8 @5.
-///   ALWaveTable: base ptr @0, len s32 @4, type u8 @8,
-///     flags u8 @9, 2 pad bytes @10-11 (the pointer union
-///     is 4-byte aligned), ADPCMWaveInfo {loop ptr @12,
-///     book ptr @16} or RAWWaveInfo {loop ptr @12}.
-///   ALADPCMloop: start u32 @0, end u32 @4, count u32 @8
-///     (0 = no loop, -1 = loop forever — `load.c`),
-///     ADPCM_STATE s16[16] @12 (RSP decoder state at the
-///     loop start, stored but not needed by the linear
-///     decode used here; see `decode_adpcm`).
-///   ALADPCMBook: order s32 @0, npredictors s32 @4,
-///     book s16[] @8 (npredictors * order coefficients).
-///   ALSeqFile: revision s16 @0 ('S1' = 0x5331), seqCount
-///     s16 @2, seqArray @4 (each ALSeqData: offset u32, len
-///     s32, 8 bytes).
-///
-/// ADPCM (standard N64 VADPCM; the CPU decode is not in the
-/// decomp — it is the RSP `aADPCMdec` in `audio/load.c`
-/// `_decodeChunk`): 9-byte frames (1 header byte: scale =
-/// high nibble, predictor = low nibble; 16 nibbles = 16
-/// samples), sample = (nibble << scale) + ((c0*prev1 +
-/// c1*prev2) >> 11), clamped to s16; the book is order 2.
-///
-/// The compact sequence format (`audio/cseq.c`, `ALCSeq`) is
-/// documented on `CSeq` below.
+// Sound bank / sequence format (`include/2.0D/PR/libaudio.h`,
+// `game/src/hd_code/audio/bnkf.c`, `music.c`).
+//
+// `music.c` loads the banks by DMA-decompressing them with the
+// blast bitstream decoder (System A, `InitiateDma` arg3 0xD),
+// then `alBnkfNew(bank, &snd_unk1_ROM_START)` — the file's
+// pointers are offsets from the file base, patched by adding
+// the base; the wavetable `base` is patched by adding the
+// `snd_unk1`/`snd_unk2` wave-blob base (the wave data lives in
+// `snd_unk*`, NOT in the bank file). The sequence file is
+// loaded RAW (no decompression) and `alSeqFileNew` patches
+// its offsets the same way.
+//
+// Layouts (big-endian, all pointers 4-byte file offsets):
+//   ALBankFile: revision s16 @0, bankCount s16 @2,
+//     bankArray[1] u32 @4.
+//   ALBank: instCount s16 @0, flags u8 @2, pad u8 @3,
+//     sampleRate s32 @4, percussion ptr @8, instArray @12.
+//   ALInstrument: volume @0, pan @1, priority @2, flags @3,
+//     tremType/Rate/Depth/Delay @4-7, vibType/Rate/Depth/
+//     Delay @8-11, bendRange s16 @12, soundCount s16 @14,
+//     soundArray @16.
+//   ALSound: envelope ptr @0, keyMap ptr @4, wavetable ptr
+//     @8, samplePan @12, sampleVolume @13, flags @14.
+//   ALEnvelope: attackTime s32 @0, decayTime s32 @4,
+//     releaseTime s32 @8 (all microseconds), attackVolume
+//     u8 @12, decayVolume u8 @13.
+//   ALKeyMap: velocityMin @0, velocityMax @1, keyMin @2,
+//     keyMax @3, keyBase @4, detune i8 @5.
+//   ALWaveTable: base ptr @0, len s32 @4, type u8 @8,
+//     flags u8 @9, 2 pad bytes @10-11 (the pointer union
+//     is 4-byte aligned), ADPCMWaveInfo {loop ptr @12,
+//     book ptr @16} or RAWWaveInfo {loop ptr @12}.
+//   ALADPCMloop: start u32 @0, end u32 @4, count u32 @8
+//     (0 = no loop, -1 = loop forever — `load.c`),
+//     ADPCM_STATE s16[16] @12 (RSP decoder state at the
+//     loop start, stored but not needed by the linear
+//     decode used here; see `decode_adpcm`).
+//   ALADPCMBook: order s32 @0, npredictors s32 @4,
+//     book s16[] @8 (npredictors * order coefficients).
+//   ALSeqFile: revision s16 @0 ('S1' = 0x5331), seqCount
+//     s16 @2, seqArray @4 (each ALSeqData: offset u32, len
+//     s32, 8 bytes).
+//
+// ADPCM (standard N64 VADPCM; the CPU decode is not in the
+// decomp — it is the RSP `aADPCMdec` in `audio/load.c`
+// `_decodeChunk`): 9-byte frames (1 header byte: scale =
+// high nibble, predictor = low nibble; 16 nibbles = 16
+// samples), sample = (nibble << scale) + ((c0*prev1 +
+// c1*prev2) >> 11), clamped to s16; the book is order 2.
+//
+// The compact sequence format (`audio/cseq.c`, `ALCSeq`) is
+// documented on `CSeq` below.
 
-/// Sound bank ROM spans (blob offset + 0x4CE0).
+// Sound bank ROM spans (blob offset + 0x4CE0).
 pub const SND_BANK0_ROM: usize = 0x350950;
 pub const SND_BANK0_LEN: usize = 0x3050; // blob 0x34BC70..0x34ECC0 (bank 1 is 0x2FA0)
 pub const SND_UNK1_ROM: usize = 0x3539A0;
@@ -237,11 +237,11 @@ pub const SND_UNK2_LEN: usize = 0xAAD00;
 pub const SND_SEQFILE_ROM: usize = 0x44F5C0;
 pub const SND_SEQFILE_LEN: usize = 0x37A90;
 
-/// `AL_BANK_VERSION` 0x4231 ('B1').
+// `AL_BANK_VERSION` 0x4231 ('B1').
 pub const AL_BANK_VERSION: u16 = 0x4231;
-/// `AL_SEQBANK_VERSION` 0x5331 ('S1').
+// `AL_SEQBANK_VERSION` 0x5331 ('S1').
 pub const AL_SEQ_VERSION: u16 = 0x5331;
-/// Wave types: `AL_ADPCM_WAVE` 0, `AL_RAW16_WAVE` 1.
+// Wave types: `AL_ADPCM_WAVE` 0, `AL_RAW16_WAVE` 1.
 pub const WAVE_ADPCM: u8 = 0;
 pub const WAVE_RAW16: u8 = 1;
 
@@ -267,17 +267,6 @@ impl Clone for Envelope {
     }
 }
 impl Copy for Envelope {}
-impl core::fmt::Debug for Envelope {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("Envelope")
-            .field("attack_time", &self.attack_time)
-            .field("decay_time", &self.decay_time)
-            .field("release_time", &self.release_time)
-            .field("attack_volume", &self.attack_volume)
-            .field("decay_volume", &self.decay_volume)
-            .finish()
-    }
-}
 impl PartialEq for Envelope {
     fn eq(&self, other: &Self) -> bool {
         self.attack_time == other.attack_time && self.decay_time == other.decay_time && self.release_time == other.release_time && self.attack_volume == other.attack_volume && self.decay_volume == other.decay_volume
@@ -327,18 +316,6 @@ impl Clone for KeyMap {
     }
 }
 impl Copy for KeyMap {}
-impl core::fmt::Debug for KeyMap {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("KeyMap")
-            .field("velocity_min", &self.velocity_min)
-            .field("velocity_max", &self.velocity_max)
-            .field("key_min", &self.key_min)
-            .field("key_max", &self.key_max)
-            .field("key_base", &self.key_base)
-            .field("detune", &self.detune)
-            .finish()
-    }
-}
 impl PartialEq for KeyMap {
     fn eq(&self, other: &Self) -> bool {
         self.velocity_min == other.velocity_min && self.velocity_max == other.velocity_max && self.key_min == other.key_min && self.key_max == other.key_max && self.key_base == other.key_base && self.detune == other.detune
@@ -369,9 +346,9 @@ pub struct AdpcmLoop {
     pub start: u32,
     pub end: u32,
     pub count: i32,
-    /// RSP decoder state at the loop start (`ADPCM_STATE`,
-    /// 16 s16s). Parsed and stored; the linear decode in
-    /// `decode_adpcm` does not consume it (see the note there).
+    // RSP decoder state at the loop start (`ADPCM_STATE`,
+    // 16 s16s). Parsed and stored; the linear decode in
+    // `decode_adpcm` does not consume it (see the note there).
     pub state: [i16; 16],
 }
 
@@ -385,16 +362,6 @@ impl Clone for AdpcmLoop {
             count: self.count.clone(),
             state: self.state.clone(),
         }
-    }
-}
-impl core::fmt::Debug for AdpcmLoop {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("AdpcmLoop")
-            .field("start", &self.start)
-            .field("end", &self.end)
-            .field("count", &self.count)
-            .field("state", &self.state)
-            .finish()
     }
 }
 
@@ -415,18 +382,9 @@ impl Clone for AdpcmBook {
         }
     }
 }
-impl core::fmt::Debug for AdpcmBook {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("AdpcmBook")
-            .field("order", &self.order)
-            .field("npredictors", &self.npredictors)
-            .field("coefs", &self.coefs)
-            .finish()
-    }
-}
 
 pub struct WaveTable {
-    /// Offset into the wave blob (`snd_unk1`/`snd_unk2`).
+    // Offset into the wave blob (`snd_unk1`/`snd_unk2`).
     pub base: u32,
     pub len: i32,
     pub wave_type: u8,
@@ -447,18 +405,6 @@ impl Clone for WaveTable {
             loop_info: self.loop_info.clone(),
             book: self.book.clone(),
         }
-    }
-}
-impl core::fmt::Debug for WaveTable {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("WaveTable")
-            .field("base", &self.base)
-            .field("len", &self.len)
-            .field("wave_type", &self.wave_type)
-            .field("flags", &self.flags)
-            .field("loop_info", &self.loop_info)
-            .field("book", &self.book)
-            .finish()
     }
 }
 
@@ -483,18 +429,6 @@ impl Clone for Sound {
             sample_volume: self.sample_volume.clone(),
             flags: self.flags.clone(),
         }
-    }
-}
-impl core::fmt::Debug for Sound {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("Sound")
-            .field("envelope", &self.envelope)
-            .field("key_map", &self.key_map)
-            .field("wavetable", &self.wavetable)
-            .field("sample_pan", &self.sample_pan)
-            .field("sample_volume", &self.sample_volume)
-            .field("flags", &self.flags)
-            .finish()
     }
 }
 
@@ -537,33 +471,13 @@ impl Clone for Instrument {
         }
     }
 }
-impl core::fmt::Debug for Instrument {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("Instrument")
-            .field("volume", &self.volume)
-            .field("pan", &self.pan)
-            .field("priority", &self.priority)
-            .field("flags", &self.flags)
-            .field("trem_type", &self.trem_type)
-            .field("trem_rate", &self.trem_rate)
-            .field("trem_depth", &self.trem_depth)
-            .field("trem_delay", &self.trem_delay)
-            .field("vib_type", &self.vib_type)
-            .field("vib_rate", &self.vib_rate)
-            .field("vib_depth", &self.vib_depth)
-            .field("vib_delay", &self.vib_delay)
-            .field("bend_range", &self.bend_range)
-            .field("sounds", &self.sounds)
-            .finish()
-    }
-}
 
 pub struct Bank {
     pub inst_count: i16,
     pub sample_rate: i32,
-    /// Index of the percussion instrument (`ALBank:
-    /// percussion` pointer @8), if the bank has one.
-    /// `__initChanState` puts channel 9 on it.
+    // Index of the percussion instrument (`ALBank:
+    // percussion` pointer @8), if the bank has one.
+    // `__initChanState` puts channel 9 on it.
     pub percussion: Option<usize>,
     pub instruments: Vec<Instrument>,
 }
@@ -578,16 +492,6 @@ impl Clone for Bank {
             percussion: self.percussion.clone(),
             instruments: self.instruments.clone(),
         }
-    }
-}
-impl core::fmt::Debug for Bank {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("Bank")
-            .field("inst_count", &self.inst_count)
-            .field("sample_rate", &self.sample_rate)
-            .field("percussion", &self.percussion)
-            .field("instruments", &self.instruments)
-            .finish()
     }
 }
 
@@ -606,14 +510,6 @@ impl Clone for BankFile {
         }
     }
 }
-impl core::fmt::Debug for BankFile {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("BankFile")
-            .field("revision", &self.revision)
-            .field("banks", &self.banks)
-            .finish()
-    }
-}
 
 pub struct SeqData {
     pub offset: u32,
@@ -630,14 +526,6 @@ impl Clone for SeqData {
         }
     }
 }
-impl core::fmt::Debug for SeqData {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("SeqData")
-            .field("offset", &self.offset)
-            .field("len", &self.len)
-            .finish()
-    }
-}
 
 pub struct SeqFile {
     pub revision: u16,
@@ -652,14 +540,6 @@ impl Clone for SeqFile {
             revision: self.revision.clone(),
             seqs: self.seqs.clone(),
         }
-    }
-}
-impl core::fmt::Debug for SeqFile {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("SeqFile")
-            .field("revision", &self.revision)
-            .field("seqs", &self.seqs)
-            .finish()
     }
 }
 
@@ -798,8 +678,8 @@ fn parse_instrument(data: &[u8], off: usize) -> Result<Instrument, &'static str>
     let mut sounds: Vec<Sound> = Vec::new();
     let mut i = 0usize;
     while i < sound_count as usize {
-        let ptr = be_u32(data, off + 16 + i * 4) as usize;
-        sounds.extend([parse_sound(data, ptr)?]);
+        let address = be_u32(data, off + 16 + i * 4) as usize;
+        sounds.extend([parse_sound(data, address)?]);
         i += 1;
     }
     Ok(Instrument {
@@ -834,18 +714,18 @@ fn parse_bank(data: &[u8], off: usize) -> Result<Bank, &'static str> {
     let mut percussion: Option<usize> = None;
     let mut i = 0usize;
     while i < inst_count as usize {
-        let ptr = be_u32(data, off + 12 + i * 4) as usize;
-        if ptr == percussion_ptr {
+        let address = be_u32(data, off + 12 + i * 4) as usize;
+        if address == percussion_ptr {
             percussion = Some(i);
         }
-        instruments.extend([parse_instrument(data, ptr)?]);
+        instruments.extend([parse_instrument(data, address)?]);
         i += 1;
     }
     Ok(Bank { inst_count, sample_rate, percussion, instruments })
 }
 
-/// Parse an `ALBankFile` (decompressed bank bytes). All
-/// pointers in the file are offsets from the file base.
+// Parse an `ALBankFile` (decompressed bank bytes). All
+// pointers in the file are offsets from the file base.
 pub fn parse_bank_file(data: &[u8]) -> Result<BankFile, &'static str> {
     if data.len() < 4 {
         return Err("bank file too short");
@@ -861,14 +741,14 @@ pub fn parse_bank_file(data: &[u8]) -> Result<BankFile, &'static str> {
     let mut banks: Vec<Bank> = Vec::new();
     let mut i = 0usize;
     while i < bank_count as usize {
-        let ptr = be_u32(data, 4 + i * 4) as usize;
-        banks.extend([parse_bank(data, ptr)?]);
+        let address = be_u32(data, 4 + i * 4) as usize;
+        banks.extend([parse_bank(data, address)?]);
         i += 1;
     }
     Ok(BankFile { revision, banks })
 }
 
-/// Parse an `ALSeqFile` (raw sequence-file bytes).
+// Parse an `ALSeqFile` (raw sequence-file bytes).
 pub fn parse_seq_file(data: &[u8]) -> Result<SeqFile, &'static str> {
     if data.len() < 4 {
         return Err("sequence file too short");
@@ -894,21 +774,21 @@ pub fn parse_seq_file(data: &[u8]) -> Result<SeqFile, &'static str> {
     Ok(SeqFile { revision, seqs })
 }
 
-/// Decode one ADPCM wavetable to PCM16 samples (mono). The
-/// wave data is the `len` bytes at `wave[base..]`; the book
-/// supplies the predictor coefficients (order 2). The
-/// straight decode (no loop repeats) is returned; the loop
-/// is a player concern (see `Voice`).
-///
-/// Fidelity note: the RSP decoder in `load.c` restarts the
-/// frame containing the loop start with the loop's saved
-/// `ADPCM_STATE` when it wraps, so a looped replay is not
-/// bit-identical to the straight linear decode past the loop
-/// start. The port replays the linearly decoded
-/// [loop.start, loop.end) segment on wrap; the predictor
-/// state at the wrap is the linear-decode state, not the
-/// saved loop state. The difference is bounded to the
-/// predictor tail of one 16-sample frame at each wrap.
+// Decode one ADPCM wavetable to PCM16 samples (mono). The
+// wave data is the `len` bytes at `wave[base..]`; the book
+// supplies the predictor coefficients (order 2). The
+// straight decode (no loop repeats) is returned; the loop
+// is a player concern (see `Voice`).
+//
+// Fidelity note: the RSP decoder in `load.c` restarts the
+// frame containing the loop start with the loop's saved
+// `ADPCM_STATE` when it wraps, so a looped replay is not
+// bit-identical to the straight linear decode past the loop
+// start. The port replays the linearly decoded
+// [loop.start, loop.end) segment on wrap; the predictor
+// state at the wrap is the linear-decode state, not the
+// saved loop state. The difference is bounded to the
+// predictor tail of one 16-sample frame at each wrap.
 pub fn decode_adpcm(wave: &[u8], table: &WaveTable) -> Result<Vec<i16>, &'static str> {
     if table.wave_type != WAVE_ADPCM {
         return Err("not an ADPCM wavetable");
@@ -964,10 +844,10 @@ pub fn decode_adpcm(wave: &[u8], table: &WaveTable) -> Result<Vec<i16>, &'static
     Ok(out)
 }
 
-/// Load a sound bank out of a ROM image: blast-decode the
-/// bank (System A, a3 0xD), parse it, and return the bank
-/// file plus the wave blob (`snd_unk1` for bank 0,
-/// `snd_unk2` for bank 1).
+// Load a sound bank out of a ROM image: blast-decode the
+// bank (System A, a3 0xD), parse it, and return the bank
+// file plus the wave blob (`snd_unk1` for bank 0,
+// `snd_unk2` for bank 1).
 pub fn load_bank_from_rom(rom: &[u8], bank_index: usize) -> Result<(BankFile, Vec<u8>), &'static str> {
     let (rom_off, rom_len, unk_off, unk_len) = if bank_index == 0 {
         (SND_BANK0_ROM, SND_BANK0_LEN, SND_UNK1_ROM, SND_UNK1_LEN)
@@ -985,8 +865,8 @@ pub fn load_bank_from_rom(rom: &[u8], bank_index: usize) -> Result<(BankFile, Ve
     Ok((bank_file, wave))
 }
 
-/// Load the sequence file out of a ROM image (raw, no
-/// decompression).
+// Load the sequence file out of a ROM image (raw, no
+// decompression).
 pub fn load_seq_file_from_rom(rom: &[u8]) -> Result<SeqFile, &'static str> {
     if SND_SEQFILE_ROM + SND_SEQFILE_LEN > rom.len() {
         return Err("sequence file ROM span outside image");
@@ -994,8 +874,8 @@ pub fn load_seq_file_from_rom(rom: &[u8]) -> Result<SeqFile, &'static str> {
     parse_seq_file(&rom[SND_SEQFILE_ROM..SND_SEQFILE_ROM + SND_SEQFILE_LEN])
 }
 
-/// Raw sequence-file bytes out of a ROM image (the sequences
-/// themselves are read out of this blob by offset/length).
+// Raw sequence-file bytes out of a ROM image (the sequences
+// themselves are read out of this blob by offset/length).
 pub fn load_seq_bytes_from_rom(rom: &[u8]) -> Result<Vec<u8>, &'static str> {
     if SND_SEQFILE_ROM + SND_SEQFILE_LEN > rom.len() {
         return Err("sequence file ROM span outside image");
@@ -1003,9 +883,9 @@ pub fn load_seq_bytes_from_rom(rom: &[u8]) -> Result<Vec<u8>, &'static str> {
     Ok(rom[SND_SEQFILE_ROM..SND_SEQFILE_ROM + SND_SEQFILE_LEN].to_vec())
 }
 
-/// The raw bytes of one sequence (`musicPlayTune` DMA: the
-/// `len` bytes at `seqArray[id].offset`, rounded up to an
-/// even length — `music.c` adds 1 when the length is odd).
+// The raw bytes of one sequence (`musicPlayTune` DMA: the
+// `len` bytes at `seqArray[id].offset`, rounded up to an
+// even length — `music.c` adds 1 when the length is odd).
 pub fn seq_bytes(seq_file_data: &[u8], seq_file: &SeqFile, id: usize) -> Result<Vec<u8>, &'static str> {
     if id >= seq_file.seqs.len() {
         return Err("sequence id out of range");
@@ -1025,70 +905,70 @@ pub fn seq_bytes(seq_file_data: &[u8], seq_file: &SeqFile, id: usize) -> Result<
     Ok(seq_file_data[off..off + len].to_vec())
 }
 
-/// Compact sequence format (`audio/cseq.c`, `ALCSeq` in
-/// `include/2.0D/PR/libaudio.h`).
-///
-/// A sequence is an `ALCMidiHdr`: 16 big-endian u32 track
-/// offsets, then a big-endian u32 `division` (ticks per
-/// quarter note; 384 in every sequence in this ROM, verified
-/// by walking all 66). A track is a stream of delta-time
-/// (variable-length) + event pairs. Events:
-///   `0xFF 0x51 b1 b2 b3` — tempo meta, microseconds per
-///     quarter note (3 bytes, big-endian).
-///   `0xFF 0x2F` — end of track; the last remaining track
-///     ending ends the sequence (`AL_SEQ_END_EVT`).
-///   `0xFF 0x2E b b` — loop start (the two bytes are read
-///     and ignored by `cseq.c`).
-///   `0xFF 0x2D loopCt curLpCt off32` — loop end: `curLpCt`
-///     is the remaining count stored IN the sequence data
-///     (mutated in place by the player); 0 means the loop is
-///     done (reset `curLpCt` to `loopCt` and continue past
-///     the event), 0xFF means loop forever, otherwise
-///     decrement and jump back `off32` bytes from the end of
-///     the event.
-///   MIDI channel messages with running status: note-on
-///     (0x90) carries a variable-length duration after the
-///     velocity (note-off is generated from the duration by
-///     the player — the data contains no 0x80 events);
-///     program change (0xC0) and channel pressure (0xD0)
-///     carry only one data byte; control change (0xB0),
-///     pitch bend (0xE0), poly pressure (0xA0) carry two.
-///   `0xFE` block code — the compression: `0xFE hi lo len`
-///     replays `len` bytes from `backup = (hi<<8)|lo` bytes
-///     back (plus 4 for the code itself); a doubled `0xFE
-///     0xFE` is a literal 0xFE byte.
-///
-/// The player reads the earliest pending delta across the
-/// 16 tracks (`alCSeqNextEvent` / `__alCSeqNextDelta`).
-/// `next_delta` mirrors `__alCSeqNextDelta` (peek the time
-/// to the next event without consuming it); `next_event`
-/// mirrors `alCSeqNextEvent` (consume it). Event `ticks`
-/// are absolute sequence ticks (`lastTicks` in the C); the
-/// C event itself carries the delta — the port reports the
-/// absolute tick, computed from the same `lastTicks`.
-///
-/// Where the C reads one variable-length value past the
-/// final end-of-track event (`evt.type != AL_TRACK_END`),
-/// the port does not: the value is discarded (the track is
-/// dead) and the read could run past the sequence end.
+// Compact sequence format (`audio/cseq.c`, `ALCSeq` in
+// `include/2.0D/PR/libaudio.h`).
+//
+// A sequence is an `ALCMidiHdr`: 16 big-endian u32 track
+// offsets, then a big-endian u32 `division` (ticks per
+// quarter note; 384 in every sequence in this ROM, verified
+// by walking all 66). A track is a stream of delta-time
+// (variable-length) + event pairs. Events:
+//   `0xFF 0x51 b1 b2 b3` — tempo meta, microseconds per
+//     quarter note (3 bytes, big-endian).
+//   `0xFF 0x2F` — end of track; the last remaining track
+//     ending ends the sequence (`AL_SEQ_END_EVT`).
+//   `0xFF 0x2E b b` — loop start (the two bytes are read
+//     and ignored by `cseq.c`).
+//   `0xFF 0x2D loopCt curLpCt off32` — loop end: `curLpCt`
+//     is the remaining count stored IN the sequence data
+//     (mutated in place by the player); 0 means the loop is
+//     done (reset `curLpCt` to `loopCt` and continue past
+//     the event), 0xFF means loop forever, otherwise
+//     decrement and jump back `off32` bytes from the end of
+//     the event.
+//   MIDI channel messages with running status: note-on
+//     (0x90) carries a variable-length duration after the
+//     velocity (note-off is generated from the duration by
+//     the player — the data contains no 0x80 events);
+//     program change (0xC0) and channel pressure (0xD0)
+//     carry only one data byte; control change (0xB0),
+//     pitch bend (0xE0), poly pressure (0xA0) carry two.
+//   `0xFE` block code — the compression: `0xFE hi lo len`
+//     replays `len` bytes from `backup = (hi<<8)|lo` bytes
+//     back (plus 4 for the code itself); a doubled `0xFE
+//     0xFE` is a literal 0xFE byte.
+//
+// The player reads the earliest pending delta across the
+// 16 tracks (`alCSeqNextEvent` / `__alCSeqNextDelta`).
+// `next_delta` mirrors `__alCSeqNextDelta` (peek the time
+// to the next event without consuming it); `next_event`
+// mirrors `alCSeqNextEvent` (consume it). Event `ticks`
+// are absolute sequence ticks (`lastTicks` in the C); the
+// C event itself carries the delta — the port reports the
+// absolute tick, computed from the same `lastTicks`.
+//
+// Where the C reads one variable-length value past the
+// final end-of-track event (`evt.type != AL_TRACK_END`),
+// the port does not: the value is discarded (the track is
+// dead) and the read could run past the sequence end.
 
-/// MIDI meta status (`libaudio.h`: `AL_MIDI_Meta` 0xFF).
+// MIDI meta status (`libaudio.h`: `AL_MIDI_Meta` 0xFF).
 pub const MIDI_META: u8 = 0xFF;
-/// Tempo meta type (`libaudio.h`: `AL_MIDI_META_TEMPO` 0x51).
+// Tempo meta type (`libaudio.h`: `AL_MIDI_META_TEMPO` 0x51).
 pub const MIDI_META_TEMPO: u8 = 0x51;
-/// End-of-track meta type (`libaudio.h`: `AL_MIDI_META_EOT` 0x2F).
+// End-of-track meta type (`libaudio.h`: `AL_MIDI_META_EOT` 0x2F).
 pub const MIDI_META_EOT: u8 = 0x2F;
-/// Block (backup) code (`libaudio.h`: `AL_CMIDI_BLOCK_CODE` 0xFE).
+// Block (backup) code (`libaudio.h`: `AL_CMIDI_BLOCK_CODE` 0xFE).
 pub const CMIDI_BLOCK_CODE: u8 = 0xFE;
-/// Loop-start meta type (`libaudio.h`: `AL_CMIDI_LOOPSTART_CODE` 0x2E).
+// Loop-start meta type (`libaudio.h`: `AL_CMIDI_LOOPSTART_CODE` 0x2E).
 pub const CMIDI_LOOPSTART_CODE: u8 = 0x2E;
-/// Loop-end meta type (`libaudio.h`: `AL_CMIDI_LOOPEND_CODE` 0x2D).
+// Loop-end meta type (`libaudio.h`: `AL_CMIDI_LOOPEND_CODE` 0x2D).
 pub const CMIDI_LOOPEND_CODE: u8 = 0x2D;
-/// Loop forever (`cseq.c`: `curLpCt == 0xFF`).
+// Loop forever (`cseq.c`: `curLpCt == 0xFF`).
 pub const LOOP_FOREVER: u8 = 0xFF;
 
-/// One decoded sequence event. `ticks` is the absolute
-/// sequence tick of the event.
+// One decoded sequence event. `ticks` is the absolute
+// sequence tick of the event.
 pub enum SeqEvent {
     Midi {
         track: u8,
@@ -1132,37 +1012,6 @@ impl Clone for SeqEvent {
     }
 }
 impl Copy for SeqEvent {}
-impl core::fmt::Debug for SeqEvent {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Self::Midi { track, status, byte1, byte2, duration, ticks } => f.debug_struct("Midi")
-                .field("track", track)
-                .field("status", status)
-                .field("byte1", byte1)
-                .field("byte2", byte2)
-                .field("duration", duration)
-                .field("ticks", ticks)
-                .finish(),
-            Self::Tempo { us_per_quarter, ticks } => f.debug_struct("Tempo")
-                .field("us_per_quarter", us_per_quarter)
-                .field("ticks", ticks)
-                .finish(),
-            Self::TrackEnd { track, ticks } => f.debug_struct("TrackEnd")
-                .field("track", track)
-                .field("ticks", ticks)
-                .finish(),
-            Self::SeqEnd { ticks } => f.debug_struct("SeqEnd")
-                .field("ticks", ticks)
-                .finish(),
-            Self::LoopStart { ticks } => f.debug_struct("LoopStart")
-                .field("ticks", ticks)
-                .finish(),
-            Self::LoopEnd { ticks } => f.debug_struct("LoopEnd")
-                .field("ticks", ticks)
-                .finish(),
-        }
-    }
-}
 impl PartialEq for SeqEvent {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
@@ -1178,9 +1027,9 @@ impl PartialEq for SeqEvent {
 }
 impl Eq for SeqEvent {}
 
-/// A parsed compact sequence (`ALCSeq` header + owned bytes).
-/// The bytes are owned because the player mutates loop counts
-/// in place, exactly as the C mutates its DMA-loaded copy.
+// A parsed compact sequence (`ALCSeq` header + owned bytes).
+// The bytes are owned because the player mutates loop counts
+// in place, exactly as the C mutates its DMA-loaded copy.
 pub struct CSeq {
     pub division: u32,
     pub track_offsets: [u32; 16],
@@ -1198,19 +1047,10 @@ impl Clone for CSeq {
         }
     }
 }
-impl core::fmt::Debug for CSeq {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("CSeq")
-            .field("division", &self.division)
-            .field("track_offsets", &self.track_offsets)
-            .field("data", &self.data)
-            .finish()
-    }
-}
 
 impl CSeq {
-    /// Parse an `ALCMidiHdr` + track data (`alCSeqNew` header
-    /// read). The sequence must be at least the 68-byte header.
+    // Parse an `ALCMidiHdr` + track data (`alCSeqNew` header
+    // read). The sequence must be at least the 68-byte header.
     pub fn new(data: &[u8]) -> Result<CSeq, &'static str> {
         if data.len() < 68 {
             return Err("sequence shorter than the ALCMidiHdr");
@@ -1228,23 +1068,23 @@ impl CSeq {
         Ok(CSeq { division, track_offsets, data: data.to_vec() })
     }
 
-    /// Ticks to seconds at a tempo (`alCSeqTicksToSec`).
+    // Ticks to seconds at a tempo (`alCSeqTicksToSec`).
     pub fn ticks_to_sec(&self, ticks: i32, tempo: u32) -> f32 {
         (ticks as f32 * tempo as f32) / (self.division as f32 * 1_000_000.0)
     }
 
-    /// Seconds to ticks at a tempo (`alCSeqSecToTicks`).
+    // Seconds to ticks at a tempo (`alCSeqSecToTicks`).
     pub fn sec_to_ticks(&self, sec: f32, tempo: u32) -> u32 {
         ((sec * 1_000_000.0) * self.division as f32 / tempo as f32) as u32
     }
 
-    /// Quarter notes per tick (`alCSeqNew`: `qnpt = 1/division`).
+    // Quarter notes per tick (`alCSeqNew`: `qnpt = 1/division`).
     pub fn qnpt(&self) -> f32 {
         1.0 / self.division as f32
     }
 }
 
-/// Playback cursor over a `CSeq` (`ALCSeq` runtime state).
+// Playback cursor over a `CSeq` (`ALCSeq` runtime state).
 pub struct CSeqCursor {
     pub valid_tracks: u32,
     pub last_ticks: u32,
@@ -1255,10 +1095,10 @@ pub struct CSeqCursor {
     pub bu_len: [u32; 16],
     pub last_status: [u8; 16],
     pub evt_delta: [u32; 16],
-    /// Set when the track data is malformed (out-of-bounds
-    /// read, unknown meta type, running status with no prior
-    /// status). The C would fault or misbehave here; the port
-    /// stops the sequence instead.
+    // Set when the track data is malformed (out-of-bounds
+    // read, unknown meta type, running status with no prior
+    // status). The C would fault or misbehave here; the port
+    // stops the sequence instead.
     pub error: bool,
 }
 
@@ -1280,27 +1120,11 @@ impl Clone for CSeqCursor {
         }
     }
 }
-impl core::fmt::Debug for CSeqCursor {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("CSeqCursor")
-            .field("valid_tracks", &self.valid_tracks)
-            .field("last_ticks", &self.last_ticks)
-            .field("last_delta_ticks", &self.last_delta_ticks)
-            .field("delta_flag", &self.delta_flag)
-            .field("cur_pos", &self.cur_pos)
-            .field("bu_ptr", &self.bu_ptr)
-            .field("bu_len", &self.bu_len)
-            .field("last_status", &self.last_status)
-            .field("evt_delta", &self.evt_delta)
-            .field("error", &self.error)
-            .finish()
-    }
-}
 
 impl CSeqCursor {
-    /// Initialise a cursor (`alCSeqNew`): valid tracks are
-    /// those with a nonzero offset; each track's first delta
-    /// is read immediately.
+    // Initialise a cursor (`alCSeqNew`): valid tracks are
+    // those with a nonzero offset; each track's first delta
+    // is read immediately.
     pub fn new(seq: &CSeq) -> CSeqCursor {
         let mut cursor = CSeqCursor {
             valid_tracks: 0,
@@ -1328,8 +1152,8 @@ impl CSeqCursor {
         cursor
     }
 
-    /// Read one track byte, honouring backup (`BU`) mode
-    /// (`__getTrackByte`). Returns `None` on malformed data.
+    // Read one track byte, honouring backup (`BU`) mode
+    // (`__getTrackByte`). Returns `None` on malformed data.
     fn get_track_byte(&mut self, seq: &CSeq, track: usize) -> Option<u8> {
         if self.bu_len[track] > 0 {
             let at = self.bu_ptr[track];
@@ -1394,7 +1218,7 @@ impl CSeqCursor {
         Some(byte)
     }
 
-    /// Read a variable-length delta (`__readVarLen`).
+    // Read a variable-length delta (`__readVarLen`).
     fn read_varlen(&mut self, seq: &CSeq, track: usize) -> u32 {
         let first = match self.get_track_byte(seq, track) {
             Some(byte) => byte as u32,
@@ -1417,9 +1241,9 @@ impl CSeqCursor {
         value
     }
 
-    /// Subtract the last event delta from every valid track's
-    /// pending delta (the shared first step of
-    /// `alCSeqNextEvent` / `__alCSeqNextDelta`).
+    // Subtract the last event delta from every valid track's
+    // pending delta (the shared first step of
+    // `alCSeqNextEvent` / `__alCSeqNextDelta`).
     fn subtract_last_delta(&mut self) {
         let last = self.last_delta_ticks;
         let mut i = 0usize;
@@ -1431,7 +1255,7 @@ impl CSeqCursor {
         }
     }
 
-    /// Earliest pending delta across the valid tracks.
+    // Earliest pending delta across the valid tracks.
     fn earliest(&self) -> Option<(u32, usize)> {
         let mut first: u32 = 0xFFFF_FFFF;
         let mut track: usize = 0;
@@ -1454,10 +1278,10 @@ impl CSeqCursor {
         }
     }
 
-    /// Time in ticks to the next event without consuming it
-    /// (`__alCSeqNextDelta`). Returns `None` when no track
-    /// is valid. Sets `delta_flag` false so the following
-    /// `next_event` does not subtract the last delta twice.
+    // Time in ticks to the next event without consuming it
+    // (`__alCSeqNextDelta`). Returns `None` when no track
+    // is valid. Sets `delta_flag` false so the following
+    // `next_event` does not subtract the last delta twice.
     pub fn next_delta(&mut self) -> Option<u32> {
         if self.valid_tracks == 0 || self.error {
             return None;
@@ -1470,8 +1294,8 @@ impl CSeqCursor {
         Some(first)
     }
 
-    /// Consume and return the next event (`alCSeqNextEvent`).
-    /// Returns `None` when the sequence is over or malformed.
+    // Consume and return the next event (`alCSeqNextEvent`).
+    // Returns `None` when the sequence is over or malformed.
     pub fn next_event(&mut self, seq: &mut CSeq) -> Option<SeqEvent> {
         if self.valid_tracks == 0 || self.error {
             return None;
@@ -1509,7 +1333,7 @@ impl CSeqCursor {
         Some(event)
     }
 
-    /// Read one event from a track (`__alCSeqGetTrackEvent`).
+    // Read one event from a track (`__alCSeqGetTrackEvent`).
     fn get_track_event(&mut self, seq: &mut CSeq, track: usize) -> Option<SeqEvent> {
         let status = self.get_track_byte(seq, track)?;
         if status == MIDI_META {
@@ -1598,11 +1422,11 @@ impl CSeqCursor {
     }
 }
 
-/// Pitch ratio from cents (`audio/cents2ratio.c`:
-/// `alCents2Ratio` — ratio = 2^(cents/1200), computed by
-/// binary exponentiation with the per-cent factors
-/// 1.00057779 (up) / 0.9994225441 (down)). Replicated
-/// exactly, including the iterative multiplication order.
+// Pitch ratio from cents (`audio/cents2ratio.c`:
+// `alCents2Ratio` — ratio = 2^(cents/1200), computed by
+// binary exponentiation with the per-cent factors
+// 1.00057779 (up) / 0.9994225441 (down)). Replicated
+// exactly, including the iterative multiplication order.
 pub fn cents_to_ratio(cents: i32) -> f32 {
     let mut ratio: f32 = 1.0;
     let mut x: f32 = if cents >= 0 { 1.00057779 } else { 0.9994225441 };
@@ -1620,53 +1444,53 @@ pub fn cents_to_ratio(cents: i32) -> f32 {
     ratio
 }
 
-/// Voice / mixer / custom FX (`audio/env.c`, `audio/resample.c`,
-/// `audio/mainbus.c`, `audio/auxbus.c`, `audio/reverb.c`,
-/// `audio/drvrNew.c`, `synthInternals.h`, `include/2.0D/PR/abi.h`).
-///
-/// Voice start (`AL_FILTER_START_VOICE_ALT` in `env.c`) and
-/// every `AL_FILTER_SET_VOLUME` square the volume first:
-/// `volume = (volume * volume) >> 15`, then
-/// `cvolL = (volume * eqpower[pan]) >> 15`,
-/// `cvolR = (volume * eqpower[127 - pan]) >> 15`. The dry/wet
-/// split is `dryamt = eqpower[fxMix]`,
-/// `wetamt = eqpower[127 - fxMix]`. Volume changes ramp
-/// linearly in cvol space over the given time (`_getRate` /
-/// `_getVol`); the port models that as a linear ramp of
-/// `cvolL`/`cvolR` toward the target over `ramp_left` samples.
-///
-/// The resampler (`resample.c`) is linear interpolation at a
-/// ratio quantized to `UNITY_PITCH` (0x8000 = 32768):
-/// `ratio = (s32)(ratio * UNITY_PITCH) / UNITY_PITCH`,
-/// clipped to `MAX_RATIO` 1.99996 (`abi.h`).
-///
-/// The RSP `aEnvMixer` with `A_AUX` sends each voice dry to
-/// MAIN scaled by `cvol * dryamt` and wet to AUX scaled by
-/// `cvol * wetamt`; `MainBus` sums AUX into MAIN at gain
-/// 0x7fff (approx 1.0). So the final sample is
-/// dry_sum + FX(wet_sum), with the FX output mono on both
-/// channels. The port renders whole fields at once (the RSP
-/// chunks into `AL_MAX_RSP_SAMPLES` 160-sample pieces; the
-/// sums are identical).
+// Voice / mixer / custom FX (`audio/env.c`, `audio/resample.c`,
+// `audio/mainbus.c`, `audio/auxbus.c`, `audio/reverb.c`,
+// `audio/drvrNew.c`, `synthInternals.h`, `include/2.0D/PR/abi.h`).
+//
+// Voice start (`AL_FILTER_START_VOICE_ALT` in `env.c`) and
+// every `AL_FILTER_SET_VOLUME` square the volume first:
+// `volume = (volume * volume) >> 15`, then
+// `cvolL = (volume * eqpower[pan]) >> 15`,
+// `cvolR = (volume * eqpower[127 - pan]) >> 15`. The dry/wet
+// split is `dryamt = eqpower[fxMix]`,
+// `wetamt = eqpower[127 - fxMix]`. Volume changes ramp
+// linearly in cvol space over the given time (`_getRate` /
+// `_getVol`); the port models that as a linear ramp of
+// `cvolL`/`cvolR` toward the target over `ramp_left` samples.
+//
+// The resampler (`resample.c`) is linear interpolation at a
+// ratio quantized to `UNITY_PITCH` (0x8000 = 32768):
+// `ratio = (s32)(ratio * UNITY_PITCH) / UNITY_PITCH`,
+// clipped to `MAX_RATIO` 1.99996 (`abi.h`).
+//
+// The RSP `aEnvMixer` with `A_AUX` sends each voice dry to
+// MAIN scaled by `cvol * dryamt` and wet to AUX scaled by
+// `cvol * wetamt`; `MainBus` sums AUX into MAIN at gain
+// 0x7fff (approx 1.0). So the final sample is
+// dry_sum + FX(wet_sum), with the FX output mono on both
+// channels. The port renders whole fields at once (the RSP
+// chunks into `AL_MAX_RSP_SAMPLES` 160-sample pieces; the
+// sums are identical).
 
-/// Maximum resample ratio (`abi.h`: `MAX_RATIO` 1.99996).
+// Maximum resample ratio (`abi.h`: `MAX_RATIO` 1.99996).
 pub const MAX_RATIO: f32 = 1.99996;
-/// Resample ratio quantum (`abi.h`: `UNITY_PITCH` 0x8000).
+// Resample ratio quantum (`abi.h`: `UNITY_PITCH` 0x8000).
 pub const UNITY_PITCH: f32 = 32768.0;
-/// FX delay-line length in samples: 170 ms at 40 samples/ms
-/// (`reverb.c`: `CUSTOM_FX_PARAMS_N` length 170).
+// FX delay-line length in samples: 170 ms at 40 samples/ms
+// (`reverb.c`: `CUSTOM_FX_PARAMS_N` length 170).
 pub const FX_DELAY_LEN: usize = 6800;
-/// Samples per millisecond in the FX params (`reverb.c`:
-/// `ms` macro is 40 samples).
+// Samples per millisecond in the FX params (`reverb.c`:
+// `ms` macro is 40 samples).
 pub const FX_SAMPLES_PER_MS: i32 = 40;
 
-/// One custom-FX section (`reverb.c`: `CUSTOM_FX_PARAMS_N`).
-/// `input`/`output` are delay offsets in milliseconds;
-/// `fbcoef`/`ffcoef`/`gain` are s16-scale coefficients
-/// (divided by 32768); `rate`/`depth` drive the chorus
-/// (`_doModFunc`); `lpcoef` is the one-pole lowpass
-/// coefficient (divided by 32768, `drvrNew.c`
-/// `init_lpfilter`: `y[n] = x[n]*(1-k) + y[n-1]*k`).
+// One custom-FX section (`reverb.c`: `CUSTOM_FX_PARAMS_N`).
+// `input`/`output` are delay offsets in milliseconds;
+// `fbcoef`/`ffcoef`/`gain` are s16-scale coefficients
+// (divided by 32768); `rate`/`depth` drive the chorus
+// (`_doModFunc`); `lpcoef` is the one-pole lowpass
+// coefficient (divided by 32768, `drvrNew.c`
+// `init_lpfilter`: `y[n] = x[n]*(1-k) + y[n-1]*k`).
 pub struct FxSection {
     pub input_ms: i32,
     pub output_ms: i32,
@@ -1695,22 +1519,8 @@ impl Clone for FxSection {
     }
 }
 impl Copy for FxSection {}
-impl core::fmt::Debug for FxSection {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("FxSection")
-            .field("input_ms", &self.input_ms)
-            .field("output_ms", &self.output_ms)
-            .field("fbcoef", &self.fbcoef)
-            .field("ffcoef", &self.ffcoef)
-            .field("gain", &self.gain)
-            .field("rate", &self.rate)
-            .field("depth", &self.depth)
-            .field("lpcoef", &self.lpcoef)
-            .finish()
-    }
-}
 
-/// The eight FX sections (`audi.c`: `CUSTOM_FX_PARAMS_N`).
+// The eight FX sections (`audi.c`: `CUSTOM_FX_PARAMS_N`).
 pub const FX_SECTIONS: [FxSection; 8] = [
     FxSection { input_ms: 0, output_ms: 4, fbcoef: 9830, ffcoef: -9830, gain: 0x0000, rate: 0x0000, depth: 0x00, lpcoef: 0x0000 },
     FxSection { input_ms: 4, output_ms: 8, fbcoef: 9830, ffcoef: -9830, gain: 0x2b84, rate: 0x0000, depth: 0x00, lpcoef: 0x2500 },
@@ -1722,18 +1532,18 @@ pub const FX_SECTIONS: [FxSection; 8] = [
     FxSection { input_ms: 0, output_ms: 148, fbcoef: 13000, ffcoef: -13000, gain: 0x0000, rate: 0x017c, depth: 0x0a, lpcoef: 0x4500 },
 ];
 
-/// Custom FX unit (`reverb.c`: `alFxPull`). The delay line
-/// holds 6800 mono samples; the wet input is the mono mix
-/// `0.707 * (L + R)` of the AUX bus. Each section reads at
-/// its input and output offsets, applies feed-forward /
-/// feed-back / one-pole lowpass, and adds its gain-scaled
-/// output to the mono FX output. Only section 8 has a
-/// chorus (`rate`/`depth`); its read position is modulated
-/// by a triangle wave (`_doModFunc`), which the port
-/// advances per sample (the C advances it once per pull by
-/// `rsinc * count` — over a 368-sample field the difference
-/// is under 0.01 of a sample of modulation, so the two are
-/// equivalent here).
+// Custom FX unit (`reverb.c`: `alFxPull`). The delay line
+// holds 6800 mono samples; the wet input is the mono mix
+// `0.707 * (L + R)` of the AUX bus. Each section reads at
+// its input and output offsets, applies feed-forward /
+// feed-back / one-pole lowpass, and adds its gain-scaled
+// output to the mono FX output. Only section 8 has a
+// chorus (`rate`/`depth`); its read position is modulated
+// by a triangle wave (`_doModFunc`), which the port
+// advances per sample (the C advances it once per pull by
+// `rsinc * count` — over a 368-sample field the difference
+// is under 0.01 of a sample of modulation, so the two are
+// equivalent here).
 pub struct FxUnit {
     pub delay: Vec<f32>,
     pub wptr: usize,
@@ -1744,17 +1554,6 @@ pub struct FxUnit {
 
 // Manual trait impls: the GamePKG source scanner rejects
 // derive attributes, so these replace the derived impls.
-impl core::fmt::Debug for FxUnit {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("FxUnit")
-            .field("delay", &self.delay)
-            .field("wptr", &self.wptr)
-            .field("lp_state", &self.lp_state)
-            .field("chorus_phase", &self.chorus_phase)
-            .field("chorus_dir", &self.chorus_dir)
-            .finish()
-    }
-}
 
 impl FxUnit {
     pub fn new() -> FxUnit {
@@ -1806,8 +1605,8 @@ impl FxUnit {
         self.delay[pos as usize] = value;
     }
 
-    /// Process one wet mono sample; returns the mono FX output.
-    pub fn process(&mut self, wet: f32) -> f32 {
+    // Process one wet mono sample; returns the mono FX output.
+    pub fn process_wet(&mut self, wet: f32) -> f32 {
         self.delay[self.wptr] = wet;
         let mut output: f32 = 0.0;
         let mut s = 0usize;
@@ -1867,11 +1666,11 @@ impl FxUnit {
     }
 }
 
-/// One sounding voice: decoded mono PCM plus playback and
-/// volume state. The envelope phase (attack/decay/sustain/
-/// release) is owned by the player that started the voice
-/// (`SeqPlayer` / `SfxPlayer`); the voice only holds the
-/// current/target channel volumes and ramps between them.
+// One sounding voice: decoded mono PCM plus playback and
+// volume state. The envelope phase (attack/decay/sustain/
+// release) is owned by the player that started the voice
+// (`SeqPlayer` / `SfxPlayer`); the voice only holds the
+// current/target channel volumes and ramps between them.
 pub struct Voice {
     pub active: bool,
     pub priority: u8,
@@ -1880,8 +1679,8 @@ pub struct Voice {
     pub ratio: f32,
     pub loop_start: usize,
     pub loop_end: usize,
-    /// ADPCM loop count: 0 = no loop, -1 = loop forever,
-    /// N > 0 = N repeats (`load.c` `_decodeChunk`).
+    // ADPCM loop count: 0 = no loop, -1 = loop forever,
+    // N > 0 = N repeats (`load.c` `_decodeChunk`).
     pub loop_count: i32,
     pub vol: i32,
     pub pan: i32,
@@ -1895,28 +1694,6 @@ pub struct Voice {
 
 // Manual trait impls: the GamePKG source scanner rejects
 // derive attributes, so these replace the derived impls.
-impl core::fmt::Debug for Voice {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("Voice")
-            .field("active", &self.active)
-            .field("priority", &self.priority)
-            .field("samples", &self.samples)
-            .field("pos", &self.pos)
-            .field("ratio", &self.ratio)
-            .field("loop_start", &self.loop_start)
-            .field("loop_end", &self.loop_end)
-            .field("loop_count", &self.loop_count)
-            .field("vol", &self.vol)
-            .field("pan", &self.pan)
-            .field("fxmix", &self.fxmix)
-            .field("cvol_l", &self.cvol_l)
-            .field("cvol_r", &self.cvol_r)
-            .field("tgt_l", &self.tgt_l)
-            .field("tgt_r", &self.tgt_r)
-            .field("ramp_left", &self.ramp_left)
-            .finish()
-    }
-}
 
 impl Voice {
     pub fn new() -> Voice {
@@ -1940,16 +1717,16 @@ impl Voice {
         }
     }
 
-    /// Start the voice on decoded samples (`alSynStartVoice`
-    /// + `AL_FILTER_START_VOICE_ALT`). `ratio` is the
-    /// playback ratio (already cents-derived); it is clipped
-    /// to `MAX_RATIO` and quantized to `UNITY_PITCH`.
-    /// `vol` is the AL volume (0..32767); `pan` 0..127;
-    /// `fxmix` 0..127. With `attack_samples` nonzero the
-    /// channel volumes ramp from 1 to the target over that
-    /// many samples (`env.c`: `cvolL/R = 1` initially);
-    /// with zero they are set directly.
-    pub fn start(&mut self, samples: Vec<i16>, ratio: f32, loop_start: usize, loop_end: usize, loop_count: i32, vol: i32, pan: i32, fxmix: i32, priority: u8, attack_samples: i32) {
+    // START the voice on decoded samples (`alSynStartVoice`
+    // + `AL_FILTER_START_VOICE_ALT`). `ratio` is the
+    // playback ratio (already cents-derived); it is clipped
+    // to `MAX_RATIO` and quantized to `UNITY_PITCH`.
+    // `vol` is the AL volume (0..32767); `pan` 0..127;
+    // `fxmix` 0..127. With `attack_samples` nonzero the
+    // channel volumes ramp from 1 to the target over that
+    // many samples (`env.c`: `cvolL/R = 1` initially);
+    // with zero they are set directly.
+    pub fn start_voice(&mut self, samples: Vec<i16>, ratio: f32, loop_start: usize, loop_end: usize, loop_count: i32, vol: i32, pan: i32, fxmix: i32, priority: u8, attack_samples: i32) {
         let mut ratio = ratio;
         if ratio > MAX_RATIO {
             ratio = MAX_RATIO;
@@ -1983,9 +1760,9 @@ impl Voice {
         }
     }
 
-    /// Retarget the channel volumes (`AL_FILTER_SET_VOLUME`:
-    /// the volume is squared, then split by pan). The ramp
-    /// runs over `ramp_samples` (0 = snap immediately).
+    // Retarget the channel volumes (`AL_FILTER_SET_VOLUME`:
+    // the volume is squared, then split by pan). The ramp
+    // runs over `ramp_samples` (0 = snap immediately).
     pub fn set_volume(&mut self, vol: i32, pan: i32, ramp_samples: i32) {
         self.vol = vol;
         self.pan = pan;
@@ -2001,14 +1778,14 @@ impl Voice {
         }
     }
 
-    /// Retarget only the FX mix (`alSynSetFXMix`).
+    // Retarget only the FX mix (`alSynSetFXMix`).
     pub fn set_fxmix(&mut self, fxmix: i32) {
         self.fxmix = fxmix.clamp(0, 127);
     }
 
-    /// Retarget the playback ratio (`alSynSetPitch`): the
-    /// ratio is clipped to `MAX_RATIO` and quantized to
-    /// `UNITY_PITCH`, as in `start`.
+    // Retarget the playback ratio (`alSynSetPitch`): the
+    // ratio is clipped to `MAX_RATIO` and quantized to
+    // `UNITY_PITCH`, as in `start`.
     pub fn set_ratio(&mut self, ratio: f32) {
         let mut ratio = ratio;
         if ratio > MAX_RATIO {
@@ -2020,7 +1797,7 @@ impl Voice {
         self.ratio = ((ratio * UNITY_PITCH) as i32) as f32 / UNITY_PITCH;
     }
 
-    /// Dry/wet amounts for the current FX mix.
+    // Dry/wet amounts for the current FX mix.
     pub fn dry_wet(&self) -> (f32, f32) {
         let fx = self.fxmix.clamp(0, 127) as usize;
         (EQPOWER[fx] as f32 / 32768.0, EQPOWER[127 - fx] as f32 / 32768.0)
@@ -2032,26 +1809,19 @@ impl Voice {
     }
 }
 
-/// The physical voice pool (`music.c`: `maxPVoices` 24).
-/// Allocation returns a free slot, or `None` when the
-/// pool is exhausted (`alSynAllocVoice` fails the same
-/// way). Stealing is the owning player's job: the
-/// sequence player steals one of its own voice slots and
-/// the SFX player steals one of its own sound states —
-/// neither steals the other's voice.
+// The physical voice pool (`music.c`: `maxPVoices` 24).
+// Allocation returns a free slot, or `None` when the
+// pool is exhausted (`alSynAllocVoice` fails the same
+// way). Stealing is the owning player's job: the
+// sequence player steals one of its own voice slots and
+// the SFX player steals one of its own sound states —
+// neither steals the other's voice.
 pub struct VoicePool {
     pub voices: Vec<Voice>,
 }
 
 // Manual trait impls: the GamePKG source scanner rejects
 // derive attributes, so these replace the derived impls.
-impl core::fmt::Debug for VoicePool {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("VoicePool")
-            .field("voices", &self.voices)
-            .finish()
-    }
-}
 
 impl VoicePool {
     pub fn new() -> VoicePool {
@@ -2087,10 +1857,10 @@ impl VoicePool {
         None
     }
 
-    /// Mix `n` stereo frames into `out` (interleaved PCM16,
-    /// length `n * 2`). Dry sums go straight to the output;
-    /// wet sums go through the FX unit and the mono FX
-    /// output is added to both channels (`mainbus.c`).
+    // Mix `n` stereo frames into `out` (interleaved PCM16,
+    // length `n * 2`). Dry sums go straight to the output;
+    // wet sums go through the FX unit and the mono FX
+    // output is added to both channels (`mainbus.c`).
     pub fn render(&mut self, n: usize, fx: &mut FxUnit, out: &mut [i16]) {
         let mut frame = 0usize;
         while frame < n {
@@ -2159,7 +1929,7 @@ impl VoicePool {
                 v += 1;
             }
             let wet_mono = 0.70710678 * (wet_l + wet_r);
-            let fx_out = fx.process(wet_mono);
+            let fx_out = fx.process_wet(wet_mono);
             let mut left = dry_l + fx_out;
             let mut right = dry_r + fx_out;
             if left > 32767.0 {
@@ -2181,56 +1951,56 @@ impl VoicePool {
     }
 }
 
-/// Sequence player (`audio/csplayer.c`, `audio/seqplayer.c`,
-/// `audio/event.c`, `include/2.0D/PR/libaudio.h`).
-///
-/// `ALCSPlayer` state: STOPPED (0), PLAYING (1), STOPPING (2).
-/// Config from `music.c` `80261588`: maxVoices 24,
-/// maxEvents 0x20, maxChannels 0x10; `alCSPNew` defaults
-/// `uspt` 488, `vol` 0x7FFF, `frameTime` 16000 us.
-///
-/// Event scheduling is in absolute microseconds. The next
-/// sequence event fires at `cur_time + uspt * delta_ticks`
-/// (`__CSPPostNextSeqEvent`: the delta is converted with
-/// `alCSeqTicksToSec`, which is `ticks * tempo / division`
-/// = `ticks * uspt`).
-///
-/// Note-on (only while PLAYING): the instrument's keymaps
-/// are binary-searched (`__lookupSoundQuick`: key in
-/// [keyMin, keyMax] and velocity in [velocityMin,
-/// velocityMax]); the pitch is
-/// `(key - keyMap.keyBase) * 100 + keyMap.detune` cents,
-/// times the channel pitch bend. The envelope starts at
-/// `attackVolume` with `envEndTime = curTime + attackTime`;
-/// an ENV event at attackTime moves the volume to
-/// `decayVolume` over `decayTime`; a NOTEOFF event at
-/// `uspt * duration` releases the voice over `releaseTime`
-/// and a NOTE_END event frees it. A tempo change rescales
-/// queued NOTEOFF deltas through ticks
-/// (`__CSPHandleMetaMsg`). Tremolo/vibrato never run: the
-/// game passes NULL oscillator callbacks, so `tremelo`
-/// stays at its init value 64 (`__vsVol` divides it out).
-///
-/// Channel state (`__initChanState` / `__resetPerfChanState`
-/// / `__setInstChanState`): every channel starts on the
-/// first available instrument (channel 9 on the bank's
-/// percussion instrument when the bank has one); reset is
-/// fxId NONE, fxmix 0, pan 64, vol 127, priority 5,
-/// sustain off, bendRange 200 cents, pitchBend 1.0. A
-/// program change takes the instrument's pan / vol /
-/// priority / bendRange. CCs handled: 7 volume, 10 pan,
-/// 16 priority, 64 sustain (down: NOTEON -> SUSTAIN; up:
-/// SUSTAIN -> NOTEON, SUSTREL -> RELEASE), 0x5B FX1.
-/// Pitch bend is 14-bit; cents = `bendRange * bendVal /
-/// 8192`, applied to all sounding voices on the channel.
-///
-/// SEQ_END moves the player to STOPPING and posts a STOP
-/// event at the end of the queue (it fires once the queued
-/// note-offs and envelope events drain); the STOP handler
-/// frees all voices and sets STOPPED. `stop()` posts a
-/// STOPPING event at delta 0: it flushes SEQ/NOTEOFF/MIDI
-/// events and shortens any voice whose note-end is beyond
-/// `KILL_TIME` (50 ms) to that time.
+// Sequence player (`audio/csplayer.c`, `audio/seqplayer.c`,
+// `audio/event.c`, `include/2.0D/PR/libaudio.h`).
+//
+// `ALCSPlayer` state: STOPPED (0), PLAYING (1), STOPPING (2).
+// Config from `music.c` `80261588`: maxVoices 24,
+// maxEvents 0x20, maxChannels 0x10; `alCSPNew` defaults
+// `uspt` 488, `vol` 0x7FFF, `frameTime` 16000 us.
+//
+// Event scheduling is in absolute microseconds. The next
+// sequence event fires at `cur_time + uspt * delta_ticks`
+// (`__CSPPostNextSeqEvent`: the delta is converted with
+// `alCSeqTicksToSec`, which is `ticks * tempo / division`
+// = `ticks * uspt`).
+//
+// Note-on (only while PLAYING): the instrument's keymaps
+// are binary-searched (`__lookupSoundQuick`: key in
+// [keyMin, keyMax] and velocity in [velocityMin,
+// velocityMax]); the pitch is
+// `(key - keyMap.keyBase) * 100 + keyMap.detune` cents,
+// times the channel pitch bend. The envelope starts at
+// `attackVolume` with `envEndTime = curTime + attackTime`;
+// an ENV event at attackTime moves the volume to
+// `decayVolume` over `decayTime`; a NOTEOFF event at
+// `uspt * duration` releases the voice over `releaseTime`
+// and a NOTE_END event frees it. A tempo change rescales
+// queued NOTEOFF deltas through ticks
+// (`__CSPHandleMetaMsg`). Tremolo/vibrato never run: the
+// game passes NULL oscillator callbacks, so `tremelo`
+// stays at its init value 64 (`__vsVol` divides it out).
+//
+// Channel state (`__initChanState` / `__resetPerfChanState`
+// / `__setInstChanState`): every channel starts on the
+// first available instrument (channel 9 on the bank's
+// percussion instrument when the bank has one); reset is
+// fxId NONE, fxmix 0, pan 64, vol 127, priority 5,
+// sustain off, bendRange 200 cents, pitchBend 1.0. A
+// program change takes the instrument's pan / vol /
+// priority / bendRange. CCs handled: 7 volume, 10 pan,
+// 16 priority, 64 sustain (down: NOTEON -> SUSTAIN; up:
+// SUSTAIN -> NOTEON, SUSTREL -> RELEASE), 0x5B FX1.
+// Pitch bend is 14-bit; cents = `bendRange * bendVal /
+// 8192`, applied to all sounding voices on the channel.
+//
+// SEQ_END moves the player to STOPPING and posts a STOP
+// event at the end of the queue (it fires once the queued
+// note-offs and envelope events drain); the STOP handler
+// frees all voices and sets STOPPED. `stop()` posts a
+// STOPPING event at delta 0: it flushes SEQ/NOTEOFF/MIDI
+// events and shortens any voice whose note-end is beyond
+// `KILL_TIME` (50 ms) to that time.
 
 pub enum PlayerState {
     Stopped,
@@ -2250,15 +2020,6 @@ impl Clone for PlayerState {
     }
 }
 impl Copy for PlayerState {}
-impl core::fmt::Debug for PlayerState {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Self::Stopped => f.write_str("Stopped"),
-            Self::Playing => f.write_str("Playing"),
-            Self::Stopping => f.write_str("Stopping"),
-        }
-    }
-}
 impl PartialEq for PlayerState {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
@@ -2272,13 +2033,13 @@ impl PartialEq for PlayerState {
 impl Eq for PlayerState {}
 
 pub enum VoicePhase {
-    /// Sounding, sustain pedal up.
+    // Sounding, sustain pedal up.
     NoteOn,
-    /// Sounding, sustain pedal down.
+    // Sounding, sustain pedal down.
     Sustain,
-    /// Released, sustain pedal down (waiting for pedal up).
+    // Released, sustain pedal down (waiting for pedal up).
     SustRel,
-    /// Releasing (volume ramping to 0).
+    // Releasing (volume ramping to 0).
     Release,
 }
 
@@ -2295,16 +2056,6 @@ impl Clone for VoicePhase {
     }
 }
 impl Copy for VoicePhase {}
-impl core::fmt::Debug for VoicePhase {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Self::NoteOn => f.write_str("NoteOn"),
-            Self::Sustain => f.write_str("Sustain"),
-            Self::SustRel => f.write_str("SustRel"),
-            Self::Release => f.write_str("Release"),
-        }
-    }
-}
 impl PartialEq for VoicePhase {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
@@ -2346,20 +2097,6 @@ impl Clone for ChanState {
     }
 }
 impl Copy for ChanState {}
-impl core::fmt::Debug for ChanState {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("ChanState")
-            .field("instrument", &self.instrument)
-            .field("vol", &self.vol)
-            .field("pan", &self.pan)
-            .field("priority", &self.priority)
-            .field("sustain", &self.sustain)
-            .field("bend_range", &self.bend_range)
-            .field("pitch_bend", &self.pitch_bend)
-            .field("fxmix", &self.fxmix)
-            .finish()
-    }
-}
 
 impl ChanState {
     pub fn new() -> ChanState {
@@ -2388,7 +2125,7 @@ pub struct SeqVoice {
     pub key: u8,
     pub velocity: u8,
     pub phase: VoicePhase,
-    pub env: Envelope,
+    pub envelope: Envelope,
     pub env_gain: i32,
     pub env_end_us: i64,
     pub sample_volume: u8,
@@ -2406,30 +2143,13 @@ impl Clone for SeqVoice {
             key: self.key.clone(),
             velocity: self.velocity.clone(),
             phase: self.phase.clone(),
-            env: self.env.clone(),
+            envelope: self.envelope.clone(),
             env_gain: self.env_gain.clone(),
             env_end_us: self.env_end_us.clone(),
             sample_volume: self.sample_volume.clone(),
             sample_pan: self.sample_pan.clone(),
             base_ratio: self.base_ratio.clone(),
         }
-    }
-}
-impl core::fmt::Debug for SeqVoice {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("SeqVoice")
-            .field("voice_idx", &self.voice_idx)
-            .field("channel", &self.channel)
-            .field("key", &self.key)
-            .field("velocity", &self.velocity)
-            .field("phase", &self.phase)
-            .field("env", &self.env)
-            .field("env_gain", &self.env_gain)
-            .field("env_end_us", &self.env_end_us)
-            .field("sample_volume", &self.sample_volume)
-            .field("sample_pan", &self.sample_pan)
-            .field("base_ratio", &self.base_ratio)
-            .finish()
     }
 }
 
@@ -2455,23 +2175,6 @@ impl Clone for SeqPlayerEventKind {
     }
 }
 impl Copy for SeqPlayerEventKind {}
-impl core::fmt::Debug for SeqPlayerEventKind {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Self::NextSeq => f.write_str("NextSeq"),
-            Self::Env { slot } => f.debug_struct("Env")
-                .field("slot", slot)
-                .finish(),
-            Self::NoteOff { slot } => f.debug_struct("NoteOff")
-                .field("slot", slot)
-                .finish(),
-            Self::NoteEnd { slot } => f.debug_struct("NoteEnd")
-                .field("slot", slot)
-                .finish(),
-            Self::Stop => f.write_str("Stop"),
-        }
-    }
-}
 
 pub struct SeqPlayerEvent {
     pub time_us: i64,
@@ -2489,20 +2192,12 @@ impl Clone for SeqPlayerEvent {
     }
 }
 impl Copy for SeqPlayerEvent {}
-impl core::fmt::Debug for SeqPlayerEvent {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("SeqPlayerEvent")
-            .field("time_us", &self.time_us)
-            .field("kind", &self.kind)
-            .finish()
-    }
-}
 
-/// The saved position of a sequence (`ALCSeqMarker`):
-/// valid tracks, last ticks, last delta, and the per-track
-/// cursor state. Loop counts are NOT part of the marker —
-/// they live in the sequence data itself (mutated in
-/// place), exactly as in the C.
+// The saved position of a sequence (`ALCSeqMarker`):
+// valid tracks, last ticks, last delta, and the per-track
+// cursor state. Loop counts are NOT part of the marker —
+// they live in the sequence data itself (mutated in
+// place), exactly as in the C.
 pub struct SeqMarker {
     pub cursor: CSeqCursor,
     pub tempo_us_per_quarter: u32,
@@ -2518,15 +2213,6 @@ impl Clone for SeqMarker {
             tempo_us_per_quarter: self.tempo_us_per_quarter.clone(),
             chan_state: self.chan_state.clone(),
         }
-    }
-}
-impl core::fmt::Debug for SeqMarker {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("SeqMarker")
-            .field("cursor", &self.cursor)
-            .field("tempo_us_per_quarter", &self.tempo_us_per_quarter)
-            .field("chan_state", &self.chan_state)
-            .finish()
     }
 }
 
@@ -2550,27 +2236,6 @@ pub struct SeqPlayer {
 
 // Manual trait impls: the GamePKG source scanner rejects
 // derive attributes, so these replace the derived impls.
-impl core::fmt::Debug for SeqPlayer {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("SeqPlayer")
-            .field("state", &self.state)
-            .field("seq", &self.seq)
-            .field("cursor", &self.cursor)
-            .field("channels", &self.channels)
-            .field("uspt", &self.uspt)
-            .field("vol", &self.vol)
-            .field("cur_time_us", &self.cur_time_us)
-            .field("events", &self.events)
-            .field("voices", &self.voices)
-            .field("wave_cache", &self.wave_cache)
-            .field("notes_started", &self.notes_started)
-            .field("notes_dropped_no_voice", &self.notes_dropped_no_voice)
-            .field("notes_dropped_no_sound", &self.notes_dropped_no_sound)
-            .field("tempo_changes", &self.tempo_changes)
-            .field("events_fired", &self.events_fired)
-            .finish()
-    }
-}
 
 impl SeqPlayer {
     pub fn new() -> SeqPlayer {
@@ -2593,9 +2258,9 @@ impl SeqPlayer {
         }
     }
 
-    /// Reset the channel state (`__initChanState`): all
-    /// channels on the first instrument, channel 9 on the
-    /// bank's percussion instrument when it has one.
+    // Reset the channel state (`__initChanState`): all
+    // channels on the first instrument, channel 9 on the
+    // bank's percussion instrument when it has one.
     pub fn init_channels(&mut self, bank: &Bank) {
         let mut c = 0usize;
         while c < 16 {
@@ -2609,12 +2274,12 @@ impl SeqPlayer {
         }
     }
 
-    /// Load a sequence (`alCSPSetSeq` + `alCSeqNew` state):
-    /// fresh cursor, tempo from 500000 us per quarter
-    /// (`AL_SEQP_SEQ_EVT`: `__setUsptFromTempo(seqp,
-    /// 500000.0)`), reset channels. The player state is
-    /// left alone (the C calls this between `alCSPStop`
-    /// and `alCSPPlay`).
+    // Load a sequence (`alCSPSetSeq` + `alCSeqNew` state):
+    // fresh cursor, tempo from 500000 us per quarter
+    // (`AL_SEQP_SEQ_EVT`: `__setUsptFromTempo(seqp,
+    // 500000.0)`), reset channels. The player state is
+    // left alone (the C calls this between `alCSPStop`
+    // and `alCSPPlay`).
     pub fn set_seq(&mut self, bank: &Bank, seq: CSeq) {
         self.init_channels(bank);
         self.cursor = Some(CSeqCursor::new(&seq));
@@ -2628,8 +2293,8 @@ impl SeqPlayer {
         self.events.retain(|e| !matches!(e.kind, SeqPlayerEventKind::NextSeq));
     }
 
-    /// Start playback (`alCSPPlay`): post the first
-    /// sequence event at `cur_time + uspt * first_delta`.
+    // START playback (`alCSPPlay`): post the first
+    // sequence event at `cur_time + uspt * first_delta`.
     pub fn play(&mut self) {
         if self.seq.is_none() {
             return;
@@ -2645,24 +2310,24 @@ impl SeqPlayer {
         }
     }
 
-    /// Stop (`alCSPStop`): post a STOPPING event at delta
-    /// 0. The handler only acts while PLAYING: it flushes
-    /// sequence/note-off events, releases every sounding
-    /// voice whose note-end is beyond `KILL_TIME` over
-    /// `KILL_TIME` (`__voiceNeedsNoteKill` /
-    /// `__seqpReleaseVoice`), and posts a STOP event at
-    /// the end of the queue (it fires once the queued
-    /// events drain). The STOP handler then frees all
-    /// voices and sets STOPPED.
-    /// Stop (`alCSPStop`): post a STOPPING event at delta
-    /// 0. The handler only acts while PLAYING: it flushes
-    /// sequence/note-off events, releases every sounding
-    /// voice whose note-end is beyond `KILL_TIME` over
-    /// `KILL_TIME` (`__voiceNeedsNoteKill` /
-    /// `__seqpReleaseVoice`), and posts a STOP event at
-    /// the end of the queue (it fires once the queued
-    /// events drain). The STOP handler then frees all
-    /// voices and sets STOPPED.
+    // Stop (`alCSPStop`): post a STOPPING event at delta
+    // 0. The handler only acts while PLAYING: it flushes
+    // sequence/note-off events, releases every sounding
+    // voice whose note-end is beyond `KILL_TIME` over
+    // `KILL_TIME` (`__voiceNeedsNoteKill` /
+    // `__seqpReleaseVoice`), and posts a STOP event at
+    // the end of the queue (it fires once the queued
+    // events drain). The STOP handler then frees all
+    // voices and sets STOPPED.
+    // Stop (`alCSPStop`): post a STOPPING event at delta
+    // 0. The handler only acts while PLAYING: it flushes
+    // sequence/note-off events, releases every sounding
+    // voice whose note-end is beyond `KILL_TIME` over
+    // `KILL_TIME` (`__voiceNeedsNoteKill` /
+    // `__seqpReleaseVoice`), and posts a STOP event at
+    // the end of the queue (it fires once the queued
+    // events drain). The STOP handler then frees all
+    // voices and sets STOPPED.
     pub fn stop(&mut self, pool: &mut VoicePool) {
         if self.state != PlayerState::Playing {
             return;
@@ -2746,9 +2411,9 @@ impl SeqPlayer {
         latest
     }
 
-    /// Set the player volume (`AL_SEQP_VOL_EVT`):
-    /// refresh every sounding voice through `__vsVol` /
-    /// `__vsDelta`.
+    // Set the player volume (`AL_SEQP_VOL_EVT`):
+    // refresh every sounding voice through `__vsVol` /
+    // `__vsDelta`.
     pub fn set_vol(&mut self, vol: i16, pool: &mut VoicePool) {
         self.vol = vol;
         let mut s = 0usize;
@@ -2780,8 +2445,8 @@ impl SeqPlayer {
         }
     }
 
-    /// Set the tempo from microseconds per quarter
-    /// (`alCSPSetTempo`: `uspt = tempo * qnpt`).
+    // Set the tempo from microseconds per quarter
+    // (`alCSPSetTempo`: `uspt = tempo * qnpt`).
     pub fn set_tempo_us_per_quarter(&mut self, tempo: u32) {
         if let Some(seq) = self.seq.as_ref() {
             let qnpt = seq.qnpt();
@@ -2799,7 +2464,7 @@ impl SeqPlayer {
         }
     }
 
-    /// Save the current position (`alCSeqGetLoc`).
+    // Save the current position (`alCSeqGetLoc`).
     pub fn get_marker(&self) -> Option<SeqMarker> {
         let cursor = self.cursor.as_ref()?;
         Some(SeqMarker {
@@ -2809,7 +2474,7 @@ impl SeqPlayer {
         })
     }
 
-    /// Restore a saved position (`alCSeqSetLoc`).
+    // Restore a saved position (`alCSeqSetLoc`).
     pub fn set_marker(&mut self, marker: &SeqMarker) {
         self.cursor = Some(marker.cursor.clone());
         self.set_tempo_us_per_quarter(marker.tempo_us_per_quarter);
@@ -2823,8 +2488,8 @@ impl SeqPlayer {
         }
     }
 
-    /// Advance the player to `end_us`, processing every
-    /// event due by then in time order.
+    // Advance the player to `end_us`, processing every
+    // event due by then in time order.
     pub fn advance(&mut self, bank: &Bank, wave: &[u8], pool: &mut VoicePool, end_us: i64) {
         loop {
             let mut best: Option<usize> = None;
@@ -2986,22 +2651,22 @@ impl SeqPlayer {
         let _ = track;
     }
 
-    /// `__vsVol` (tremelo is 64 with no oscillator):
-    /// `t1 = velocity * envGain`; `t2 = (sampleVolume *
-    /// seqp->vol * chanVol) >> 14`; `vol = (t1 * t2) >> 15`.
+    // `__vsVol` (tremelo is 64 with no oscillator):
+    // `t1 = velocity * envGain`; `t2 = (sampleVolume *
+    // seqp->vol * chanVol) >> 14`; `vol = (t1 * t2) >> 15`.
     pub fn vs_vol(&self, velocity: u8, env_gain: i32, sample_volume: u8, chan_vol: i32) -> i32 {
         let t1: i32 = velocity as i32 * env_gain;
         let t2: i32 = (sample_volume as i32 * self.vol as i32 * chan_vol) >> 14;
         (t1 * t2) >> 15
     }
 
-    /// `__vsPan`: `chanPan - 64 + samplePan`, clamped.
+    // `__vsPan`: `chanPan - 64 + samplePan`, clamped.
     pub fn vs_pan(chan_pan: i32, sample_pan: u8) -> i32 {
         (chan_pan - PAN_CENTER + sample_pan as i32).clamp(PAN_LEFT, PAN_RIGHT)
     }
 
-    /// `__vsDelta`: `envEndTime - t`, else
-    /// `AL_GAIN_CHANGE_TIME` (1000 us).
+    // `__vsDelta`: `envEndTime - t`, else
+    // `AL_GAIN_CHANGE_TIME` (1000 us).
     fn vs_delta(&self, slot: usize) -> i64 {
         if let Some(Some(voice)) = self.voices.get(slot) {
             let delta = voice.env_end_us - self.cur_time_us;
@@ -3094,8 +2759,8 @@ impl SeqPlayer {
         let cents = (key as i32 - sound.key_map.key_base as i32) * 100 + sound.key_map.detune as i32;
         let base_ratio = cents_to_ratio(cents);
         let ratio = base_ratio * chan.pitch_bend;
-        let env = sound.envelope;
-        let env_gain = env.attack_volume as i32;
+        let envelope = sound.envelope;
+        let env_gain = envelope.attack_volume as i32;
         let vol = self.vs_vol(velocity, env_gain, sound.sample_volume, chan.vol);
         let pan = SeqPlayer::vs_pan(chan.pan, sound.sample_pan);
         let (loop_start, loop_end, loop_count) = match sound.wavetable.loop_info.as_ref() {
@@ -3109,7 +2774,7 @@ impl SeqPlayer {
                 return;
             }
         };
-        let attack_samples = SeqPlayer::us_to_samples(env.attack_time as i64);
+        let attack_samples = SeqPlayer::us_to_samples(envelope.attack_time as i64);
         // Allocate a player slot: free first, else steal the
         // lowest-priority sounding voice (`__mapVoice`).
         let mut slot: Option<usize> = None;
@@ -3162,7 +2827,7 @@ impl SeqPlayer {
                 return;
             }
         };
-        let env_end_us = self.cur_time_us + env.attack_time as i64;
+        let env_end_us = self.cur_time_us + envelope.attack_time as i64;
         pool.voices[voice_idx].start(samples, ratio, loop_start, loop_end, loop_count, vol, pan, chan.fxmix, chan.priority, attack_samples);
         self.voices[slot] = Some(SeqVoice {
             voice_idx,
@@ -3170,7 +2835,7 @@ impl SeqPlayer {
             key,
             velocity,
             phase: VoicePhase::NoteOn,
-            env,
+            envelope,
             env_gain,
             env_end_us,
             sample_volume: sound.sample_volume,
@@ -3199,13 +2864,13 @@ impl SeqPlayer {
         }
     }
 
-    /// Release a voice (`__seqpReleaseVoice`): SUSTAIN ->
-    /// SUSTREL (waits for the pedal), otherwise the volume
-    /// ramps to 0 over `releaseTime` and a NOTE_END event
-    /// frees the voice.
+    // Release a voice (`__seqpReleaseVoice`): SUSTAIN ->
+    // SUSTREL (waits for the pedal), otherwise the volume
+    // ramps to 0 over `releaseTime` and a NOTE_END event
+    // frees the voice.
     fn release_voice(&mut self, pool: &mut VoicePool, slot: usize) {
         let (phase, release_time) = match self.voices[slot].as_ref() {
-            Some(voice) => (voice.phase, voice.env.release_time as i64),
+            Some(voice) => (voice.phase, voice.envelope.release_time as i64),
             None => return,
         };
         if phase == VoicePhase::Sustain {
@@ -3220,10 +2885,10 @@ impl SeqPlayer {
         self.release_voice_at(pool, slot, release_time);
     }
 
-    /// Release a voice over `release_us` microseconds,
-    /// posting the NOTE_END at the end of the ramp. Used
-    /// by `release_voice` (envelope release time) and by
-    /// `stop()` (`KILL_TIME`).
+    // Release a voice over `release_us` microseconds,
+    // posting the NOTE_END at the end of the ramp. Used
+    // by `release_voice` (envelope release time) and by
+    // `stop()` (`KILL_TIME`).
     fn release_voice_at(&mut self, pool: &mut VoicePool, slot: usize, release_us: i64) {
         let (voice_idx, pan) = match self.voices[slot].as_ref() {
             Some(voice) => (voice.voice_idx, SeqPlayer::vs_pan(self.channels[voice.channel].pan, voice.sample_pan)),
@@ -3248,21 +2913,21 @@ impl SeqPlayer {
     fn handle_env(&mut self, pool: &mut VoicePool, slot: usize) {
         // Attack finished: volume -> decayVolume over
         // decayTime.
-        let (voice_idx, env, pan, chan_vol, velocity, sample_volume) = match self.voices[slot].as_ref() {
+        let (voice_idx, envelope, pan, chan_vol, velocity, sample_volume) = match self.voices[slot].as_ref() {
             Some(voice) => {
                 let chan = self.channels[voice.channel];
-                (voice.voice_idx, voice.env, SeqPlayer::vs_pan(chan.pan, voice.sample_pan), chan.vol, voice.velocity, voice.sample_volume)
+                (voice.voice_idx, voice.envelope, SeqPlayer::vs_pan(chan.pan, voice.sample_pan), chan.vol, voice.velocity, voice.sample_volume)
             }
             None => return,
         };
-        let vol = self.vs_vol(velocity, env.decay_volume as i32, sample_volume, chan_vol);
-        let decay_samples = SeqPlayer::us_to_samples(env.decay_time as i64);
+        let vol = self.vs_vol(velocity, envelope.decay_volume as i32, sample_volume, chan_vol);
+        let decay_samples = SeqPlayer::us_to_samples(envelope.decay_time as i64);
         if voice_idx < pool.voices.len() {
             pool.voices[voice_idx].set_volume(vol, pan, decay_samples);
         }
         if let Some(voice) = self.voices[slot].as_mut() {
-            voice.env_gain = env.decay_volume as i32;
-            voice.env_end_us = self.cur_time_us + env.decay_time as i64;
+            voice.env_gain = envelope.decay_volume as i32;
+            voice.env_end_us = self.cur_time_us + envelope.decay_time as i64;
         }
     }
 
@@ -3370,9 +3035,9 @@ impl SeqPlayer {
         }
     }
 
-    /// Recompute the volume/pan of every sounding voice on
-    /// a channel after a CC7/CC10 change (`__vsVol` /
-    /// `__vsPan`, ramped over `__vsDelta`).
+    // Recompute the volume/pan of every sounding voice on
+    // a channel after a CC7/CC10 change (`__vsVol` /
+    // `__vsPan`, ramped over `__vsDelta`).
     fn refresh_channel_voices(&mut self, pool: &mut VoicePool, channel: usize) {
         let mut s = 0usize;
         while s < self.voices.len() {
@@ -3426,68 +3091,68 @@ impl SeqPlayer {
     }
 }
 
-/// SFX player (`1A630.c`, `snd.h`).
-///
-/// `sndPlaySfx(bank1, sndId, pendingState)`: guards
-/// (`sndId == 0`; `sndId == 0xC` on frame 0; `sndId ==
-/// 0x14/0x15` on SHUTTLE_ISLAND / END_SEQUENCE); the sound
-/// is `instArray[0]->soundArray[sndId - 1]` (1-based).
-/// `sndSetupSound`: priority 0x40 (+1 if decayTime == -1,
-/// and then `unk3e |= 2`); `pitch_28 =
-/// cents2ratio(keyBase*100 + detune - 6000)` — or without
-/// the detune when `(keyMax & 0xF0) & 0x20`; `unk3e =
-/// keyMax & 0xF0`; vol 0x7FFF, pan centre, fxmix 0,
-/// `pitch_2c = 1.0`, retry counter `unk38 = 2`.
-///
-/// Chain: each link's PLAY is posted at its own
-/// `deltaLoop + 1` (`velocityMax * 33333 us + 1`), except
-/// a link with `unk3e & 0x10`, whose PLAY is posted at the
-/// accumulated `deltaTotal + 1` and which schedules a
-/// PLAY_SFX event at `deltaLoop + 1` that re-plays the
-/// same id (with post-events copying vol/pan/fxmix/pitch
-/// onto the new state) — a self-perpetuating loop until
-/// `sndDeactivate` clears 0x10. The next link id is
-/// `keyMap.velocityMin + (keyMap.keyMin & 0xC0) * 4`; the
-/// last link gets `unk3e |= 0x1`.
-///
-/// PLAY (only from the fresh/retrying states): if 8
-/// sounds are already allocated, allocation may still
-/// proceed when `unk3e & 0x50`; on allocation failure it
-/// retries after 33333 us while `unk3e & 0x52` or the
-/// retry counter lasts, else it steals the most recently
-/// allocated voice with `unk3e & 4`, not `unk3e & 0x52`
-/// and not already stopping (ending it over 1 ms), else
-/// disposes the sound. On start: `unk3e |= 4`,
-/// `delta = attackTime / pitch_2c / pitch_28`, volume
-/// `slotVol[keyMin & 0x3F] * ((attackVolume * vol *
-/// sampleVolume) / 16129) / 32767` (integer math, minus 1
-/// if positive, else 0), ramped from 0 over `delta`;
-/// pan = clamp(state.pan - 64 + samplePan); pitch =
-/// `pitch_2c * pitch_28`; fxmix =
-/// clamp((fxMix + (keyMax & 0xF)) * 8, 0, 127); DECAY
-/// posted at the attack delta.
-///
-/// DECAY (unless `unk3e & 2`, i.e. decayTime == -1): the
-/// volume is recomputed with `decayVolume` over
-/// `decayTime / pitch` and a STOP is posted at that
-/// delta; when `unk3e & 0x20` a pitch event is created
-/// (`cents2ratio(detune) * pitch_2c`, re-posted every
-/// 33333 us while playing). STOP / DEACTIVATE (and
-/// UNKNOWN_12, only when `unk3e & 2`): the DECAY event
-/// is removed, the volume ramps to 0 over
-/// `releaseTime / pitch`, and an END event frees the
-/// sound (or it is disposed at once when the release
-/// delta is 0). VOL events recompute the volume with the
-/// decay formula over 1 ms; PAN/FX events update pan /
-/// fxmix; RELEASE events set the decay-formula volume
-/// over the release delta.
-///
-/// `sndDeactivateAllSfxByFlag(flag)` deactivates every
-/// sound with `(unk3e & flag) == flag`; `80260A30(slot)`
-/// deactivates every sound with `(keyMin & 0x3F) ==
-/// slot`; `sndSetSfxSlotVolume(slot, vol)` sets the slot
-/// volume and posts VOL events to matching playing
-/// sounds. Slot volumes default to 0x7FFF.
+// SFX player (`1A630.c`, `snd.h`).
+//
+// `sndPlaySfx(bank1, sndId, pendingState)`: guards
+// (`sndId == 0`; `sndId == 0xC` on frame 0; `sndId ==
+// 0x14/0x15` on SHUTTLE_ISLAND / END_SEQUENCE); the sound
+// is `instArray[0]->soundArray[sndId - 1]` (1-based).
+// `sndSetupSound`: priority 0x40 (+1 if decayTime == -1,
+// and then `unk3e |= 2`); `pitch_28 =
+// cents2ratio(keyBase*100 + detune - 6000)` — or without
+// the detune when `(keyMax & 0xF0) & 0x20`; `unk3e =
+// keyMax & 0xF0`; vol 0x7FFF, pan centre, fxmix 0,
+// `pitch_2c = 1.0`, retry counter `unk38 = 2`.
+//
+// Chain: each link's PLAY is posted at its own
+// `deltaLoop + 1` (`velocityMax * 33333 us + 1`), except
+// a link with `unk3e & 0x10`, whose PLAY is posted at the
+// accumulated `deltaTotal + 1` and which schedules a
+// PLAY_SFX event at `deltaLoop + 1` that re-plays the
+// same id (with post-events copying vol/pan/fxmix/pitch
+// onto the new state) — a self-perpetuating loop until
+// `sndDeactivate` clears 0x10. The next link id is
+// `keyMap.velocityMin + (keyMap.keyMin & 0xC0) * 4`; the
+// last link gets `unk3e |= 0x1`.
+//
+// PLAY (only from the fresh/retrying states): if 8
+// sounds are already allocated, allocation may still
+// proceed when `unk3e & 0x50`; on allocation failure it
+// retries after 33333 us while `unk3e & 0x52` or the
+// retry counter lasts, else it steals the most recently
+// allocated voice with `unk3e & 4`, not `unk3e & 0x52`
+// and not already stopping (ending it over 1 ms), else
+// disposes the sound. On start: `unk3e |= 4`,
+// `delta = attackTime / pitch_2c / pitch_28`, volume
+// `slotVol[keyMin & 0x3F] * ((attackVolume * vol *
+// sampleVolume) / 16129) / 32767` (integer math, minus 1
+// if positive, else 0), ramped from 0 over `delta`;
+// pan = clamp(state.pan - 64 + samplePan); pitch =
+// `pitch_2c * pitch_28`; fxmix =
+// clamp((fxMix + (keyMax & 0xF)) * 8, 0, 127); DECAY
+// posted at the attack delta.
+//
+// DECAY (unless `unk3e & 2`, i.e. decayTime == -1): the
+// volume is recomputed with `decayVolume` over
+// `decayTime / pitch` and a STOP is posted at that
+// delta; when `unk3e & 0x20` a pitch event is created
+// (`cents2ratio(detune) * pitch_2c`, re-posted every
+// 33333 us while playing). STOP / DEACTIVATE (and
+// UNKNOWN_12, only when `unk3e & 2`): the DECAY event
+// is removed, the volume ramps to 0 over
+// `releaseTime / pitch`, and an END event frees the
+// sound (or it is disposed at once when the release
+// delta is 0). VOL events recompute the volume with the
+// decay formula over 1 ms; PAN/FX events update pan /
+// fxmix; RELEASE events set the decay-formula volume
+// over the release delta.
+//
+// `sndDeactivateAllSfxByFlag(flag)` deactivates every
+// sound with `(unk3e & flag) == flag`; `80260A30(slot)`
+// deactivates every sound with `(keyMin & 0x3F) ==
+// slot`; `sndSetSfxSlotVolume(slot, vol)` sets the slot
+// volume and posts VOL events to matching playing
+// sounds. Slot volumes default to 0x7FFF.
 
 pub enum SfxPlayingState {
     Stopped,
@@ -3511,17 +3176,6 @@ impl Clone for SfxPlayingState {
     }
 }
 impl Copy for SfxPlayingState {}
-impl core::fmt::Debug for SfxPlayingState {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Self::Stopped => f.write_str("Stopped"),
-            Self::Playing => f.write_str("Playing"),
-            Self::Stopping => f.write_str("Stopping"),
-            Self::Retrying => f.write_str("Retrying"),
-            Self::Fresh => f.write_str("Fresh"),
-        }
-    }
-}
 impl PartialEq for SfxPlayingState {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
@@ -3550,11 +3204,11 @@ pub struct SfxState {
     pub fxmix: i32,
     pub voice_idx: Option<usize>,
     pub sound: Sound,
-    /// The caller's persistent state this sound belongs to
-    /// (`sndPlaySfx` `pendingState`): the engine-loop sound
-    /// passes its own state here so `sndDeactivate` can
-    /// find it again. The port tracks it as an index into
-    /// the caller's table (0 = none).
+    // The caller's persistent state this sound belongs to
+    // (`sndPlaySfx` `pendingState`): the engine-loop sound
+    // passes its own state here so `sndDeactivate` can
+    // find it again. The port tracks it as an index into
+    // the caller's table (0 = none).
     pub pending: usize,
 }
 
@@ -3578,26 +3232,6 @@ impl Clone for SfxState {
             sound: self.sound.clone(),
             pending: self.pending.clone(),
         }
-    }
-}
-impl core::fmt::Debug for SfxState {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("SfxState")
-            .field("active", &self.active)
-            .field("snd_id", &self.snd_id)
-            .field("playing_state", &self.playing_state)
-            .field("priority", &self.priority)
-            .field("unk3e", &self.unk3e)
-            .field("retry", &self.retry)
-            .field("pitch_2c", &self.pitch_2c)
-            .field("pitch_28", &self.pitch_28)
-            .field("vol", &self.vol)
-            .field("pan", &self.pan)
-            .field("fxmix", &self.fxmix)
-            .field("voice_idx", &self.voice_idx)
-            .field("sound", &self.sound)
-            .field("pending", &self.pending)
-            .finish()
     }
 }
 
@@ -3635,50 +3269,6 @@ impl Clone for SfxEventKind {
     }
 }
 impl Copy for SfxEventKind {}
-impl core::fmt::Debug for SfxEventKind {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Self::Play { state } => f.debug_struct("Play")
-                .field("state", state)
-                .finish(),
-            Self::Decay { state } => f.debug_struct("Decay")
-                .field("state", state)
-                .finish(),
-            Self::Stop { state } => f.debug_struct("Stop")
-                .field("state", state)
-                .finish(),
-            Self::Deactivate { state } => f.debug_struct("Deactivate")
-                .field("state", state)
-                .finish(),
-            Self::End { state } => f.debug_struct("End")
-                .field("state", state)
-                .finish(),
-            Self::PlaySfx { state, snd_id } => f.debug_struct("PlaySfx")
-                .field("state", state)
-                .field("snd_id", snd_id)
-                .finish(),
-            Self::Pitch { state, pitch } => f.debug_struct("Pitch")
-                .field("state", state)
-                .field("pitch", pitch)
-                .finish(),
-            Self::Pan { state, pan } => f.debug_struct("Pan")
-                .field("state", state)
-                .field("pan", pan)
-                .finish(),
-            Self::Fx { state, fxmix } => f.debug_struct("Fx")
-                .field("state", state)
-                .field("fxmix", fxmix)
-                .finish(),
-            Self::Vol { state, vol } => f.debug_struct("Vol")
-                .field("state", state)
-                .field("vol", vol)
-                .finish(),
-            Self::Release { state } => f.debug_struct("Release")
-                .field("state", state)
-                .finish(),
-        }
-    }
-}
 
 pub struct SfxEvent {
     pub time_us: i64,
@@ -3696,14 +3286,6 @@ impl Clone for SfxEvent {
     }
 }
 impl Copy for SfxEvent {}
-impl core::fmt::Debug for SfxEvent {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("SfxEvent")
-            .field("time_us", &self.time_us)
-            .field("kind", &self.kind)
-            .finish()
-    }
-}
 
 pub struct SfxPlayer {
     pub states: Vec<SfxState>,
@@ -3712,9 +3294,9 @@ pub struct SfxPlayer {
     pub cur_time_us: i64,
     pub wave_cache: Vec<(u32, Vec<i16>)>,
     pub allocated_voices: usize,
-    /// Current game frame / level, for the `sndPlaySfx`
-    /// guards when a looping sound replays itself. Kept
-    /// current by `play_sfx` and by the engine each tick.
+    // Current game frame / level, for the `sndPlaySfx`
+    // guards when a looping sound replays itself. Kept
+    // current by `play_sfx` and by the engine each tick.
     pub frame: u64,
     pub level: u8,
     pub played: u64,
@@ -3725,24 +3307,6 @@ pub struct SfxPlayer {
 
 // Manual trait impls: the GamePKG source scanner rejects
 // derive attributes, so these replace the derived impls.
-impl core::fmt::Debug for SfxPlayer {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("SfxPlayer")
-            .field("states", &self.states)
-            .field("slot_vol", &self.slot_vol)
-            .field("events", &self.events)
-            .field("cur_time_us", &self.cur_time_us)
-            .field("wave_cache", &self.wave_cache)
-            .field("allocated_voices", &self.allocated_voices)
-            .field("frame", &self.frame)
-            .field("level", &self.level)
-            .field("played", &self.played)
-            .field("dropped", &self.dropped)
-            .field("retried", &self.retried)
-            .field("stolen", &self.stolen)
-            .finish()
-    }
-}
 
 impl SfxPlayer {
     pub fn new() -> SfxPlayer {
@@ -3762,9 +3326,9 @@ impl SfxPlayer {
         }
     }
 
-    /// SFX volume (`1A630.c` PLAY/DECAY/VOL formula):
-    /// `slotVol[slot] * ((envVolume * vol * sampleVolume) /
-    /// 16129) / 32767`, minus 1 if positive, else 0.
+    // SFX volume (`1A630.c` PLAY/DECAY/VOL formula):
+    // `slotVol[slot] * ((envVolume * vol * sampleVolume) /
+    // 16129) / 32767`, minus 1 if positive, else 0.
     pub fn sfx_vol(&self, slot: usize, env_volume: u8, vol: i32, sample_volume: u8) -> i32 {
         let slot_vol = self.slot_vol[slot % SFX_SLOT_COUNT];
         let inner = (env_volume as i32 * vol * sample_volume as i32) / 16129;
@@ -3851,13 +3415,13 @@ impl SfxPlayer {
         None
     }
 
-    /// `sndPlaySfx(bank1, sndId, pendingState)`. Returns
-    /// the last chained state index, or `None` when the
-    /// guards refuse the sound. `frame` and `level` feed
-    /// the guards (`sndId == 0xC` on frame 0;
-    /// `0x14/0x15` on SHUTTLE_ISLAND / END_SEQUENCE).
-    /// `pending` is the caller's persistent-state index
-    /// (0 = none); the returned state links to it.
+    // `sndPlaySfx(bank1, sndId, pendingState)`. Returns
+    // the last chained state index, or `None` when the
+    // guards refuse the sound. `frame` and `level` feed
+    // the guards (`sndId == 0xC` on frame 0;
+    // `0x14/0x15` on SHUTTLE_ISLAND / END_SEQUENCE).
+    // `pending` is the caller's persistent-state index
+    // (0 = none); the returned state links to it.
     pub fn play_sfx(&mut self, bank: &Bank, snd_id: u16, frame: u64, level: u8, pending: usize) -> Option<usize> {
         self.frame = frame;
         self.level = level;
@@ -3916,8 +3480,8 @@ impl SfxPlayer {
         next_state
     }
 
-    /// `802619D0(effectId)`: the effect map (`802E8E7C`)
-    /// translates an effect id to a sound id (0 = none).
+    // `802619D0(effectId)`: the effect map (`802E8E7C`)
+    // translates an effect id to a sound id (0 = none).
     pub fn play_effect(&mut self, bank: &Bank, effect_id: usize, frame: u64, level: u8) -> Option<usize> {
         if effect_id >= SFX_EFFECT_MAP.len() {
             return None;
@@ -3929,8 +3493,8 @@ impl SfxPlayer {
         self.play_sfx(bank, snd_id, frame, level, 0)
     }
 
-    /// `sndDeactivate(state)`: clear the loop flag and post
-    /// a DEACTIVATE at delta 0.
+    // `sndDeactivate(state)`: clear the loop flag and post
+    // a DEACTIVATE at delta 0.
     pub fn deactivate(&mut self, state: usize) {
         if state >= self.states.len() || !self.states[state].active {
             return;
@@ -3939,7 +3503,7 @@ impl SfxPlayer {
         self.events.extend([SfxEvent { time_us: self.cur_time_us, kind: SfxEventKind::Deactivate { state } }]);
     }
 
-    /// `sndDeactivateAllSfxByFlag(flag)`.
+    // `sndDeactivateAllSfxByFlag(flag)`.
     pub fn deactivate_all_by_flag(&mut self, flag: u8) {
         let mut i = 0usize;
         while i < self.states.len() {
@@ -3950,8 +3514,8 @@ impl SfxPlayer {
         }
     }
 
-    /// `80260A30(slot)`: deactivate every sound whose
-    /// `keyMin & 0x3F` is the slot.
+    // `80260A30(slot)`: deactivate every sound whose
+    // `keyMin & 0x3F` is the slot.
     pub fn deactivate_all_by_slot(&mut self, slot: u8) {
         let mut i = 0usize;
         while i < self.states.len() {
@@ -3962,9 +3526,9 @@ impl SfxPlayer {
         }
     }
 
-    /// `sndSetSfxSlotVolume(slot, vol)`: set the slot
-    /// volume and post VOL events to matching playing
-    /// sounds.
+    // `sndSetSfxSlotVolume(slot, vol)`: set the slot
+    // volume and post VOL events to matching playing
+    // sounds.
     pub fn set_slot_volume(&mut self, slot: usize, vol: i32) {
         if slot >= SFX_SLOT_COUNT {
             return;
@@ -3985,8 +3549,8 @@ impl SfxPlayer {
         }
     }
 
-    /// Advance the SFX player to `end_us`, processing
-    /// every event due by then in time order.
+    // Advance the SFX player to `end_us`, processing
+    // every event due by then in time order.
     pub fn advance(&mut self, bank: &Bank, wave: &[u8], pool: &mut VoicePool, end_us: i64) {
         loop {
             let mut best: Option<usize> = None;
@@ -4206,9 +3770,9 @@ impl SfxPlayer {
         }
     }
 
-    /// `sndCreatePitchEvent`: pitch =
-    /// `cents2ratio(detune) * pitch_2c`, posted 33333 us
-    /// out; the PITCH handler re-posts it while playing.
+    // `sndCreatePitchEvent`: pitch =
+    // `cents2ratio(detune) * pitch_2c`, posted 33333 us
+    // out; the PITCH handler re-posts it while playing.
     fn create_pitch_event(&mut self, state: usize) {
         if state >= self.states.len() || !self.states[state].active {
             return;
@@ -4312,12 +3876,12 @@ impl SfxPlayer {
         }
     }
 
-    /// STOP / DEACTIVATE: remove the DECAY event, ramp to
-    /// 0 over `releaseTime / pitch`, END at that delta (or
-    /// dispose at once when the delta is 0). Fresh/retrying
-    /// states are disposed at once. UNKNOWN_12 is modelled
-    /// by the `deactivate` flag: it only acts when
-    /// `unk3e & 2`.
+    // STOP / DEACTIVATE: remove the DECAY event, ramp to
+    // 0 over `releaseTime / pitch`, END at that delta (or
+    // dispose at once when the delta is 0). Fresh/retrying
+    // states are disposed at once. UNKNOWN_12 is modelled
+    // by the `deactivate` flag: it only acts when
+    // `unk3e & 2`.
     fn handle_stop(&mut self, pool: &mut VoicePool, state: usize, is_deactivate: bool) {
         if state >= self.states.len() || !self.states[state].active {
             return;
@@ -4383,8 +3947,8 @@ impl SfxPlayer {
         }
     }
 
-    /// `sndDisposeSound`: stop + free the voice, unlink
-    /// the state, remove all its events.
+    // `sndDisposeSound`: stop + free the voice, unlink
+    // the state, remove all its events.
     pub fn dispose(&mut self, state: usize, pool: &mut VoicePool) {
         if state >= self.states.len() || !self.states[state].active {
             return;
@@ -4422,7 +3986,7 @@ impl SfxPlayer {
         });
     }
 
-    /// Number of sounds currently sounding.
+    // Number of sounds currently sounding.
     pub fn playing_count(&self) -> usize {
         let mut n = 0usize;
         let mut i = 0usize;
@@ -4436,25 +4000,25 @@ impl SfxPlayer {
     }
 }
 
-/// Music director (`music.c`).
-///
-/// `80367708` current tune, `8036770C` target volume,
-/// `802E8D88` master volume, `8036772A` ramp flag,
-/// `80367728` pop state, `80367729` push state,
-/// `80367730` auto-pop flag, `8036772C` saved tempo,
-/// `80367714` pop volume, `80367710` default volume
-/// (1.0, 0.7 for SHUTTLE_ISLAND entry), stack
-/// `80366C30[4]` with pointer `80367400`.
-///
-/// Per audio frame (`amMain`, after the synth):
-/// ramp `802613C8` when the flag is set; pop machine
-/// `80261068`; push machine `80261284`; auto-pop
-/// `802611F0`; tempo restore `80261528`.
-///
-/// The ramp moves the player volume toward
-/// `SEQ_VOLUME[cur] * master * target` by 7.5% of the
-/// remaining distance per frame, snapping (and clearing
-/// the flag) when within 10.
+// Music director (`music.c`).
+//
+// `80367708` current tune, `8036770C` target volume,
+// `802E8D88` master volume, `8036772A` ramp flag,
+// `80367728` pop state, `80367729` push state,
+// `80367730` auto-pop flag, `8036772C` saved tempo,
+// `80367714` pop volume, `80367710` default volume
+// (1.0, 0.7 for SHUTTLE_ISLAND entry), stack
+// `80366C30[4]` with pointer `80367400`.
+//
+// Per audio frame (`amMain`, after the synth):
+// ramp `802613C8` when the flag is set; pop machine
+// `80261068`; push machine `80261284`; auto-pop
+// `802611F0`; tempo restore `80261528`.
+//
+// The ramp moves the player volume toward
+// `SEQ_VOLUME[cur] * master * target` by 7.5% of the
+// remaining distance per frame, snapping (and clearing
+// the flag) when within 10.
 pub struct StackEntry {
     pub tune: u8,
     pub marker: Option<SeqMarker>,
@@ -4474,16 +4038,6 @@ impl Clone for StackEntry {
         }
     }
 }
-impl core::fmt::Debug for StackEntry {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("StackEntry")
-            .field("tune", &self.tune)
-            .field("marker", &self.marker)
-            .field("tempo_us_per_quarter", &self.tempo_us_per_quarter)
-            .field("chan_state", &self.chan_state)
-            .finish()
-    }
-}
 
 pub struct MusicDirector {
     pub current_tune: u8,
@@ -4497,31 +4051,13 @@ pub struct MusicDirector {
     pub pop_volume: f32,
     pub default_volume: f32,
     pub stack: Vec<StackEntry>,
-    /// The entry most recently popped by `pop_tune`,
-    /// held for the pop machine's case 1 restore.
+    // The entry most recently popped by `pop_tune`,
+    // held for the pop machine's case 1 restore.
     pub pop_entry: Option<StackEntry>,
 }
 
 // Manual trait impls: the GamePKG source scanner rejects
 // derive attributes, so these replace the derived impls.
-impl core::fmt::Debug for MusicDirector {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("MusicDirector")
-            .field("current_tune", &self.current_tune)
-            .field("target_volume", &self.target_volume)
-            .field("master_volume", &self.master_volume)
-            .field("ramp_active", &self.ramp_active)
-            .field("pop_state", &self.pop_state)
-            .field("push_state", &self.push_state)
-            .field("auto_pop", &self.auto_pop)
-            .field("saved_tempo", &self.saved_tempo)
-            .field("pop_volume", &self.pop_volume)
-            .field("default_volume", &self.default_volume)
-            .field("stack", &self.stack)
-            .field("pop_entry", &self.pop_entry)
-            .finish()
-    }
-}
 
 impl MusicDirector {
     pub fn new() -> MusicDirector {
@@ -4541,25 +4077,25 @@ impl MusicDirector {
         }
     }
 
-    /// `80261570(vol)`: set the target volume and arm the
-    /// ramp.
+    // `80261570(vol)`: set the target volume and arm the
+    // ramp.
     pub fn set_target_volume(&mut self, vol: f32) {
         self.target_volume = vol;
         self.ramp_active = true;
     }
 
-    /// `musicSetMasterVolume`: set the master volume and
-    /// apply it to the player at once.
+    // `musicSetMasterVolume`: set the master volume and
+    // apply it to the player at once.
     pub fn set_master_volume(&mut self, vol: f32, player: &mut SeqPlayer, pool: &mut VoicePool) {
         self.master_volume = vol;
         let target = SEQ_VOLUME[self.current_tune as usize] as f32 * self.target_volume * vol;
         player.set_vol(target as i16, pool);
     }
 
-    /// `musicPlayTune(seq, vol)`: stop the player, ramp
-    /// off, set the target volume and current tune, load
-    /// the sequence, play it, set the player volume at
-    /// once to `SEQ_VOLUME[seq] * vol * master`.
+    // `musicPlayTune(seq, vol)`: stop the player, ramp
+    // off, set the target volume and current tune, load
+    // the sequence, play it, set the player volume at
+    // once to `SEQ_VOLUME[seq] * vol * master`.
     pub fn play_tune(&mut self, seq_id: u8, vol: f32, seq_bytes: Vec<u8>, bank: &Bank, player: &mut SeqPlayer, pool: &mut VoicePool) {
         self.ramp_active = false;
         self.target_volume = vol;
@@ -4573,9 +4109,9 @@ impl MusicDirector {
         player.set_vol(target as i16, pool);
     }
 
-    /// `80261FB0(seq)`: reset pop/push states and the
-    /// stack, auto-pop on, play the tune at the default
-    /// volume.
+    // `80261FB0(seq)`: reset pop/push states and the
+    // stack, auto-pop on, play the tune at the default
+    // volume.
     pub fn play_tune_direct(&mut self, seq_id: u8, seq_bytes: Vec<u8>, bank: &Bank, player: &mut SeqPlayer, pool: &mut VoicePool) {
         self.pop_state = 0;
         self.push_state = 0;
@@ -4585,18 +4121,18 @@ impl MusicDirector {
         self.play_tune(seq_id, vol, seq_bytes, bank, player, pool);
     }
 
-    /// `80262008(seq, vol)`: reset the stack, auto-pop on,
-    /// play the tune at the given volume (pop/push states
-    /// are NOT reset, unlike `80261FB0`).
+    // `80262008(seq, vol)`: reset the stack, auto-pop on,
+    // play the tune at the given volume (pop/push states
+    // are NOT reset, unlike `80261FB0`).
     pub fn play_tune_volume(&mut self, seq_id: u8, vol: f32, seq_bytes: Vec<u8>, bank: &Bank, player: &mut SeqPlayer, pool: &mut VoicePool) {
         self.stack.clear();
         self.auto_pop = true;
         self.play_tune(seq_id, vol, seq_bytes, bank, player, pool);
     }
 
-    /// `80260EE0(arg0)` push: refuse while popping; else
-    /// save the current tune into the stack entry, make
-    /// arg0 current, auto-pop off, push state 1.
+    // `80260EE0(arg0)` push: refuse while popping; else
+    // save the current tune into the stack entry, make
+    // arg0 current, auto-pop off, push state 1.
     pub fn push_tune(&mut self, seq_id: u8) {
         if self.pop_state != 0 {
             return;
@@ -4615,10 +4151,10 @@ impl MusicDirector {
         self.push_state = 1;
     }
 
-    /// `80260F60(arg0)` pop: if the stack is empty return;
-    /// pop the entry, auto-pop on when the stack empties,
-    /// current = saved tune, stop the player, pop state 2,
-    /// pop volume = arg0.
+    // `80260F60(arg0)` pop: if the stack is empty return;
+    // pop the entry, auto-pop on when the stack empties,
+    // current = saved tune, stop the player, pop state 2,
+    // pop volume = arg0.
     pub fn pop_tune(&mut self, vol: f32, player: &mut SeqPlayer, pool: &mut VoicePool) {
         if self.stack.is_empty() {
             return;
@@ -4634,15 +4170,15 @@ impl MusicDirector {
         self.pop_volume = vol;
     }
 
-    /// `80260DFC`: push the level's push tune.
+    // `80260DFC`: push the level's push tune.
     pub fn push_level_tune(&mut self, level: usize) {
         if level < LEVEL_PUSH_TUNE.len() {
             self.push_tune(LEVEL_PUSH_TUNE[level]);
         }
     }
 
-    /// `80260E2C`: save the tempo, play the level's tempo
-    /// tune A.
+    // `80260E2C`: save the tempo, play the level's tempo
+    // tune A.
     pub fn tempo_tune_a(&mut self, level: usize, seq_bytes: Vec<u8>, bank: &Bank, player: &mut SeqPlayer, pool: &mut VoicePool) {
         self.saved_tempo = player.tempo_us_per_quarter();
         if level < LEVEL_TEMPO_TUNE_A.len() {
@@ -4651,7 +4187,7 @@ impl MusicDirector {
         }
     }
 
-    /// `80260E80`: play the level's tempo tune B.
+    // `80260E80`: play the level's tempo tune B.
     pub fn tempo_tune_b(&mut self, level: usize, seq_bytes: Vec<u8>, bank: &Bank, player: &mut SeqPlayer, pool: &mut VoicePool) {
         if level < LEVEL_TEMPO_TUNE_B.len() {
             let seq_id = LEVEL_TEMPO_TUNE_B[level];
@@ -4659,14 +4195,14 @@ impl MusicDirector {
         }
     }
 
-    /// `8026205C(set)`: a random entry from the set. The C
-    /// indexes with `osGetCount() % count` (the retrace
-    /// count); the port uses the frame counter as the
-    /// stand-in. NOTE: every caller passes the result to
-    /// `sndPlaySfx` (`17E10.c:486`, `1D990.c:1271`,
-    /// `80277EDC`), so these are bank-1 SFX sound ids, NOT
-    /// music sequence ids — play them with `play_sfx`, never
-    /// push them as tunes.
+    // `8026205C(set)`: a random entry from the set. The C
+    // indexes with `osGetCount() % count` (the retrace
+    // count); the port uses the frame counter as the
+    // stand-in. NOTE: every caller passes the result to
+    // `sndPlaySfx` (`17E10.c:486`, `1D990.c:1271`,
+    // `80277EDC`), so these are bank-1 SFX sound ids, NOT
+    // music sequence ids — play them with `play_sfx`, never
+    // push them as tunes.
     pub fn random_tune(set: usize, frame: u64) -> u8 {
         if set >= RANDOM_TUNES.len() {
             return 0;
@@ -4682,11 +4218,11 @@ impl MusicDirector {
         tunes[(frame as usize) % count] as u8
     }
 
-    /// The per-frame director step (`amMain`, after the
-    /// synth): ramp, pop machine, push machine, auto-pop,
-    /// tempo restore. The sequence bytes are looked up
-    /// from the sequence-file data (no closures: the
-    /// packaged guest forbids them).
+    // The per-frame director step (`amMain`, after the
+    // synth): ramp, pop machine, push machine, auto-pop,
+    // tempo restore. The sequence bytes are looked up
+    // from the sequence-file data (no closures: the
+    // packaged guest forbids them).
     pub fn step_frame(&mut self, seq_data: &[u8], seq_file: &SeqFile, bank: &Bank, player: &mut SeqPlayer, pool: &mut VoicePool) {
         if self.ramp_active {
             self.step_ramp(player, pool);
@@ -4697,7 +4233,7 @@ impl MusicDirector {
         self.step_tempo_restore(player);
     }
 
-    /// `802613C8` ramp step.
+    // `802613C8` ramp step.
     fn step_ramp(&mut self, player: &mut SeqPlayer, pool: &mut VoicePool) {
         let cur = player.vol as f32;
         let base = SEQ_VOLUME[self.current_tune as usize] as f32 * self.master_volume;
@@ -4710,7 +4246,7 @@ impl MusicDirector {
         player.set_vol(next as i16, pool);
     }
 
-    /// `80261068` pop machine.
+    // `80261068` pop machine.
     fn step_pop(&mut self, seq_data: &[u8], seq_file: &SeqFile, bank: &Bank, player: &mut SeqPlayer, pool: &mut VoicePool) {
         match self.pop_state {
             2 => {
@@ -4746,7 +4282,7 @@ impl MusicDirector {
         }
     }
 
-    /// `80261284` push machine.
+    // `80261284` push machine.
     fn step_push(&mut self, seq_data: &[u8], seq_file: &SeqFile, bank: &Bank, player: &mut SeqPlayer, pool: &mut VoicePool) {
         match self.push_state {
             1 => {
@@ -4772,9 +4308,9 @@ impl MusicDirector {
         }
     }
 
-    /// `802611F0` auto-pop: when nothing is pushing or
-    /// popping, the player is stopped, and the current
-    /// tune advanced past tick 0, pop with volume 0.
+    // `802611F0` auto-pop: when nothing is pushing or
+    // popping, the player is stopped, and the current
+    // tune advanced past tick 0, pop with volume 0.
     fn step_auto_pop(&mut self, player: &mut SeqPlayer, pool: &mut VoicePool) {
         if self.push_state == 0
             && self.pop_state == 0
@@ -4786,7 +4322,7 @@ impl MusicDirector {
         }
     }
 
-    /// `80261528` tempo restore.
+    // `80261528` tempo restore.
     fn step_tempo_restore(&mut self, player: &mut SeqPlayer) {
         if self.saved_tempo != 0 && player.state == PlayerState::Playing {
             player.set_tempo_us_per_quarter(self.saved_tempo);
@@ -4795,7 +4331,7 @@ impl MusicDirector {
     }
 }
 
-/// Audio statistics (for `--audio` / stats overlay).
+// Audio statistics (for `--audio` / stats overlay).
 pub struct AudioStats {
     pub frames_mixed: u64,
     pub samples_produced: u64,
@@ -4835,26 +4371,6 @@ impl Clone for AudioStats {
         }
     }
 }
-impl core::fmt::Debug for AudioStats {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("AudioStats")
-            .field("frames_mixed", &self.frames_mixed)
-            .field("samples_produced", &self.samples_produced)
-            .field("notes_started", &self.notes_started)
-            .field("notes_dropped_no_voice", &self.notes_dropped_no_voice)
-            .field("notes_dropped_no_sound", &self.notes_dropped_no_sound)
-            .field("sfx_played", &self.sfx_played)
-            .field("sfx_dropped", &self.sfx_dropped)
-            .field("sfx_retried", &self.sfx_retried)
-            .field("sfx_stolen", &self.sfx_stolen)
-            .field("voices_peak", &self.voices_peak)
-            .field("peak_sample", &self.peak_sample)
-            .field("seq_events", &self.seq_events)
-            .field("tempo_changes", &self.tempo_changes)
-            .field("underruns", &self.underruns)
-            .finish()
-    }
-}
 impl Default for AudioStats {
     fn default() -> Self {
         Self {
@@ -4876,17 +4392,17 @@ impl Default for AudioStats {
     }
 }
 
-/// The audio engine: banks + waves, sequence file, the
-/// sequence player, the SFX player, the FX unit, the music
-/// director and the shared voice pool. One `tick_frame`
-/// advances the director and both players to the end of
-/// the field and mixes the field's samples at 22,050 Hz.
-///
-/// Ordering note: the C runs the synth first and the
-/// director machines after it (`amMain`); the port runs
-/// the director first and then the players. The
-/// difference is at most one field (16 ms) in when a
-/// tune change or ramp step takes effect.
+// The audio engine: banks + waves, sequence file, the
+// sequence player, the SFX player, the FX unit, the music
+// director and the shared voice pool. One `tick_frame`
+// advances the director and both players to the end of
+// the field and mixes the field's samples at 22,050 Hz.
+//
+// Ordering note: the C runs the synth first and the
+// director machines after it (`amMain`); the port runs
+// the director first and then the players. The
+// difference is at most one field (16 ms) in when a
+// tune change or ramp step takes effect.
 pub struct AudioEngine {
     pub bank0: Option<Bank>,
     pub wave0: Vec<u8>,
@@ -4903,38 +4419,15 @@ pub struct AudioEngine {
     pub remainder: u32,
     pub cur_time_us: i64,
     pub loaded: bool,
-    /// Capped log of recent SFX plays (id, frame) for
-    /// `--level`/`--menu` verification.
+    // Capped log of recent SFX plays (id, frame) for
+    // `--level`/`--menu` verification.
     pub sfx_log: Vec<(u16, u64)>,
-    /// Capped log of recent sequence events (kind, tick).
+    // Capped log of recent sequence events (kind, tick).
     pub seq_log: Vec<(u8, u32)>,
 }
 
 // Manual trait impls: the GamePKG source scanner rejects
 // derive attributes, so these replace the derived impls.
-impl core::fmt::Debug for AudioEngine {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("AudioEngine")
-            .field("bank0", &self.bank0)
-            .field("wave0", &self.wave0)
-            .field("bank1", &self.bank1)
-            .field("wave1", &self.wave1)
-            .field("seq_file", &self.seq_file)
-            .field("seq_bytes", &self.seq_bytes)
-            .field("player", &self.player)
-            .field("sfx", &self.sfx)
-            .field("fx", &self.fx)
-            .field("pool", &self.pool)
-            .field("director", &self.director)
-            .field("stats", &self.stats)
-            .field("remainder", &self.remainder)
-            .field("cur_time_us", &self.cur_time_us)
-            .field("loaded", &self.loaded)
-            .field("sfx_log", &self.sfx_log)
-            .field("seq_log", &self.seq_log)
-            .finish()
-    }
-}
 
 impl AudioEngine {
     pub fn new() -> AudioEngine {
@@ -4959,7 +4452,7 @@ impl AudioEngine {
         }
     }
 
-    /// Load banks + sequence file out of a ROM image.
+    // Load banks + sequence file out of a ROM image.
     pub fn load_from_rom(&mut self, rom: &[u8]) -> Result<(), &'static str> {
         let (bank0_file, wave0) = load_bank_from_rom(rom, 0)?;
         let (bank1_file, wave1) = load_bank_from_rom(rom, 1)?;
@@ -4975,17 +4468,17 @@ impl AudioEngine {
         Ok(())
     }
 
-    /// The raw bytes of one sequence.
+    // The raw bytes of one sequence.
     pub fn seq_bytes_for(&self, seq_id: u8) -> Option<Vec<u8>> {
         let seq_file = self.seq_file.as_ref()?;
         seq_bytes(&self.seq_bytes, seq_file, seq_id as usize).ok()
     }
 
-    /// `80261A44` entry side effects for a new game state:
-    /// deactivate SFX by flag 3 unless the state is 4,
-    /// always deactivate by flag 0x11, set the slot
-    /// volumes (`80261E9C`), and deactivate slots 0 and 5
-    /// when the state matches `0xC9FD8FE7FBFFC0B0`.
+    // `80261A44` entry side effects for a new game state:
+    // deactivate SFX by flag 3 unless the state is 4,
+    // always deactivate by flag 0x11, set the slot
+    // volumes (`80261E9C`), and deactivate slots 0 and 5
+    // when the state matches `0xC9FD8FE7FBFFC0B0`.
     pub fn apply_selector_side_effects(&mut self, state: u64) {
         if state != 4 {
             self.sfx.deactivate_all_by_flag(3);
@@ -5018,15 +4511,15 @@ impl AudioEngine {
         }
     }
 
-    /// Keep the SFX guards current (`sndPlaySfx`
-    /// reads the frame count and the current level).
+    // Keep the SFX guards current (`sndPlaySfx`
+    // reads the frame count and the current level).
     pub fn set_frame_level(&mut self, frame: u64, level: u8) {
         self.sfx.frame = frame;
         self.sfx.level = level;
     }
 
-    /// Play a sound effect by direct sound id
-    /// (`sndPlaySfx(bank1, id, ...)`).
+    // Play a sound effect by direct sound id
+    // (`sndPlaySfx(bank1, id, ...)`).
     pub fn play_sfx(&mut self, snd_id: u16, frame: u64, level: u8) -> Option<usize> {
         let bank1 = self.bank1.as_ref()?;
         let state = self.sfx.play_sfx(bank1, snd_id, frame, level, 0);
@@ -5039,20 +4532,20 @@ impl AudioEngine {
         state
     }
 
-    /// Play a sound effect by effect id (`802619D0`).
+    // Play a sound effect by effect id (`802619D0`).
     pub fn play_effect(&mut self, effect_id: usize, frame: u64, level: u8) -> Option<usize> {
         let bank1 = self.bank1.as_ref()?;
         self.sfx.play_effect(bank1, effect_id, frame, level)
     }
 
-    /// Engine-loop sound (sound 7, persistent):
-    /// `4B5E0.c:512` starts it when the vehicle is active
-    /// and deactivates it when stopped. The pitch follows
-    /// the speed — grounded in `func_802C4584`
-    /// (`port/engine/7F8B0.c`): `0.5 + |speed| * scale`
-    /// with the per-vehicle pre-scaling (see
-    /// `vehicles::engine_pitch`); retail range ~0.5-0.9,
-    /// so the old modelled [1.0, 2.0] clamp is removed.
+    // Engine-loop sound (sound 7, persistent):
+    // `4B5E0.c:512` starts it when the vehicle is active
+    // and deactivates it when stopped. The pitch follows
+    // the speed — grounded in `func_802C4584`
+    // (`port/engine/7F8B0.c`): `0.5 + |speed| * scale`
+    // with the per-vehicle pre-scaling (see
+    // `vehicles::engine_pitch`); retail range ~0.5-0.9,
+    // so the old modelled [1.0, 2.0] clamp is removed.
     pub fn engine_sound_update(&mut self, active: bool, vehicle_type: u8, speed: f32, frame: u64, level: u8) {
         // The persistent state is tracked by its `pending`
         // index 1; find the playing engine-loop state.
@@ -5092,9 +4585,9 @@ impl AudioEngine {
         }
     }
 
-    /// Mix one field of audio at the game's cadence.
-    /// `ntsc` selects 367/368 vs 441 samples per field.
-    /// Returns the interleaved stereo PCM16 for the field.
+    // Mix one field of audio at the game's cadence.
+    // `ntsc` selects 367/368 vs 441 samples per field.
+    // Returns the interleaved stereo PCM16 for the field.
     pub fn tick_frame(&mut self, frame: u64, ntsc: bool) -> Vec<i16> {
         let (samples, remainder) = samples_for_field(ntsc, self.remainder);
         self.remainder = remainder;

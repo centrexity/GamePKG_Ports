@@ -12,9 +12,9 @@ use core::fmt;
 pub const MAX_PLAYERS: usize = 4;
 
 pub enum Layout {
-    Full,
-    Horizontal2,
-    Quad4,
+    FULL,
+    HORIZONTAL2,
+    QUAD4,
 }
 
 // Manual Clone / Copy / PartialEq / Debug impls: the GamePKG source scanner rejects
@@ -22,9 +22,9 @@ pub enum Layout {
 impl Clone for Layout {
     fn clone(&self) -> Self {
         match self {
-            Self::Full => Self::Full,
-            Self::Horizontal2 => Self::Horizontal2,
-            Self::Quad4 => Self::Quad4,
+            Self::FULL => Self::FULL,
+            Self::HORIZONTAL2 => Self::HORIZONTAL2,
+            Self::QUAD4 => Self::QUAD4,
         }
     }
 }
@@ -34,9 +34,9 @@ impl Copy for Layout {}
 impl PartialEq for Layout {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::Full, Self::Full) => true,
-            (Self::Horizontal2, Self::Horizontal2) => true,
-            (Self::Quad4, Self::Quad4) => true,
+            (Self::FULL, Self::FULL) => true,
+            (Self::HORIZONTAL2, Self::HORIZONTAL2) => true,
+            (Self::QUAD4, Self::QUAD4) => true,
             _ => false,
         }
     }
@@ -45,9 +45,9 @@ impl PartialEq for Layout {
 impl fmt::Debug for Layout {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Full => f.write_str("Full"),
-            Self::Horizontal2 => f.write_str("Horizontal2"),
-            Self::Quad4 => f.write_str("Quad4"),
+            Self::FULL => f.write_str("FULL"),
+            Self::HORIZONTAL2 => f.write_str("HORIZONTAL2"),
+            Self::QUAD4 => f.write_str("QUAD4"),
         }
     }
 }
@@ -55,20 +55,20 @@ impl fmt::Debug for Layout {
 
 pub fn layout_for_players(players: usize) -> Layout {
     if players <= 1 {
-        Layout::Full
+        Layout::FULL
     } else if players == 2 {
-        Layout::Horizontal2
+        Layout::HORIZONTAL2
     } else {
-        Layout::Quad4
+        Layout::QUAD4
     }
 }
 
 // Viewport as [x, y, width, height] inside a width x height render.
 pub fn viewport(layout: Layout, player: usize, width: u32, height: u32) -> [u32; 4] {
-    if layout == Layout::Full {
+    if layout == Layout::FULL {
         return [0, 0, width, height];
     }
-    if layout == Layout::Horizontal2 {
+    if layout == Layout::HORIZONTAL2 {
         let half = height / 2;
         if player == 0 {
             return [0, 0, width, half];

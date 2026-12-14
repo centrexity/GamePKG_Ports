@@ -79,7 +79,7 @@ impl Mixer {
                 4 => "audio/explosion.wav",
                 _ => "audio/life-loss.wav",
             };
-            return crate::gamepkg::effect_play(path);
+            return crate::native_tick::nt_effect_play(path);
         }
         let at = (kind - 1) as usize;
         if !self.recording_attempted[at] {
@@ -131,7 +131,7 @@ pub fn recording_length(header: &[u8]) -> Option<u32> {
 }
 fn read_recording(path: &str, budget: u32) -> Option<std::sync::Arc<Vec<i16>>> {
     let mut header = [0u8; 44];
-    if crate::gamepkg::asset_read(path, 0, &mut header) != Some(44) {
+    if crate::native_tick::nt_asset_read(path, 0, &mut header) != Some(44) {
         return None;
     }
     let size = recording_length(&header)?;
@@ -143,7 +143,7 @@ fn read_recording(path: &str, budget: u32) -> Option<std::sync::Arc<Vec<i16>>> {
     let mut offset = 0u32;
     while offset < size {
         let count = (size - offset).min(65536);
-        if crate::gamepkg::asset_read(path, 44 + offset, &mut block[..count as usize])
+        if crate::native_tick::nt_asset_read(path, 44 + offset, &mut block[..count as usize])
             != Some(count)
         {
             return None;
@@ -154,7 +154,7 @@ fn read_recording(path: &str, budget: u32) -> Option<std::sync::Arc<Vec<i16>>> {
         offset += count;
     }
     let mut tail = [0u8; 1];
-    if crate::gamepkg::asset_read(path, 44 + size, &mut tail) != Some(0) {
+    if crate::native_tick::nt_asset_read(path, 44 + size, &mut tail) != Some(0) {
         return None;
     }
     Some(std::sync::Arc::new(pcm))

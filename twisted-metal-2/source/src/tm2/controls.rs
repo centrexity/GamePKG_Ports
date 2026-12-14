@@ -25,7 +25,7 @@ pub const EXTRA_COUNT: usize = 6;
 
 pub const ACTION_NAMES: [&str; ACTION_COUNT] = [
     "Accelerate", "Brake", "Steer left", "Steer right", "Forward", "Reverse",
-    "Tight turn", "Turbo", "Fire weapon", "Machine gun", "Previous weapon", "Next weapon",
+    "Tight turn", "TURBO", "Fire weapon", "Machine gun", "Previous weapon", "NEXT weapon",
 ];
 
 // The game's action numbers (0x18 accelerate, ...).
@@ -189,18 +189,18 @@ pub fn bind_lstick_mask(b: &Bindings) -> u32 {
 // Extra controls: next/previous song, push to talk, scoreboard,
 // quit game, in-game chat. Scoreboard defaults to the touchpad;
 // the songs and talking have no button by default.
-pub const EXTRA_NAMES: [&str; EXTRA_COUNT] = ["Next song", "Previous song", "Push to talk", "Scoreboard", "Quit game", "In-game chat"];
+pub const EXTRA_NAMES: [&str; EXTRA_COUNT] = ["NEXT song", "Previous song", "Push to talk", "Scoreboard", "Quit game", "In-game chat"];
 pub const EXTRA_DEFAULT_BUTTONS: [u8; EXTRA_COUNT] = [0, 0, 0, 25, 0, 0];
 // SDL scancodes (USB HID usage IDs): PageDown 78, PageUp 75,
 // V 25, Tab 43, Escape 41, T 23.
 pub const EXTRA_DEFAULT_KEYS: [u32; EXTRA_COUNT] = [78, 75, 25, 43, 41, 23];
 
 // Energy attacks: Freeze, Rear fire, Mines, Shield,
-// Invisibility, Jump, Napalm, Minion's volley, Rear freeze.
+// Invisibility, Jump, NAPALM, Minion's volley, Rear freeze.
 // None by default; with Easy Energy Attacks on, the first four
 // are the D-pad directions (Up freeze, Down rear fire, Left
 // mines, Right shield).
-pub const ENERGY_NAMES: [&str; ENERGY_COUNT] = ["Freeze", "Rear fire", "Mines", "Shield", "Invisibility", "Jump", "Napalm", "Minion's volley", "Rear freeze"];
+pub const ENERGY_NAMES: [&str; ENERGY_COUNT] = ["Freeze", "Rear fire", "Mines", "Shield", "Invisibility", "Jump", "NAPALM", "Minion's volley", "Rear freeze"];
 
 pub fn energy_button(button: u8, index: usize, easy: bool) -> u8 {
     if index >= ENERGY_COUNT {

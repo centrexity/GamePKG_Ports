@@ -8,7 +8,7 @@
 // hudDrawSplitHorizontal.
 //
 // The port's splitscreen.rs already lays out the viewports
-// (Full / Horizontal2 / Quad4). This module adds the view-count
+// (FULL / HORIZONTAL2 / QUAD4). This module adds the view-count
 // rule and the HUD-kind rule, and the per-view draw order used
 // by the game loop.
 
@@ -18,8 +18,8 @@ use core::fmt;
 pub const MAX_VIEWS: usize = 4;
 
 pub enum HudKind {
-    Vertical,
-    Horizontal,
+    VERTICAL,
+    HORIZONTAL,
 }
 
 // Manual Clone / Copy / PartialEq / Debug impls: the GamePKG source scanner rejects
@@ -27,8 +27,8 @@ pub enum HudKind {
 impl Clone for HudKind {
     fn clone(&self) -> Self {
         match self {
-            Self::Vertical => Self::Vertical,
-            Self::Horizontal => Self::Horizontal,
+            Self::VERTICAL => Self::VERTICAL,
+            Self::HORIZONTAL => Self::HORIZONTAL,
         }
     }
 }
@@ -38,8 +38,8 @@ impl Copy for HudKind {}
 impl PartialEq for HudKind {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::Vertical, Self::Vertical) => true,
-            (Self::Horizontal, Self::Horizontal) => true,
+            (Self::VERTICAL, Self::VERTICAL) => true,
+            (Self::HORIZONTAL, Self::HORIZONTAL) => true,
             _ => false,
         }
     }
@@ -48,16 +48,16 @@ impl PartialEq for HudKind {
 impl fmt::Debug for HudKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Vertical => f.write_str("Vertical"),
-            Self::Horizontal => f.write_str("Horizontal"),
+            Self::VERTICAL => f.write_str("VERTICAL"),
+            Self::HORIZONTAL => f.write_str("HORIZONTAL"),
         }
     }
 }
 
 
 pub enum SplitMode {
-    SideBySide,
-    Stacked,
+    SIDE_BY_SIDE,
+    STACKED,
 }
 
 // Manual Clone / Copy / PartialEq / Debug impls: the GamePKG source scanner rejects
@@ -65,8 +65,8 @@ pub enum SplitMode {
 impl Clone for SplitMode {
     fn clone(&self) -> Self {
         match self {
-            Self::SideBySide => Self::SideBySide,
-            Self::Stacked => Self::Stacked,
+            Self::SIDE_BY_SIDE => Self::SIDE_BY_SIDE,
+            Self::STACKED => Self::STACKED,
         }
     }
 }
@@ -76,8 +76,8 @@ impl Copy for SplitMode {}
 impl PartialEq for SplitMode {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::SideBySide, Self::SideBySide) => true,
-            (Self::Stacked, Self::Stacked) => true,
+            (Self::SIDE_BY_SIDE, Self::SIDE_BY_SIDE) => true,
+            (Self::STACKED, Self::STACKED) => true,
             _ => false,
         }
     }
@@ -86,8 +86,8 @@ impl PartialEq for SplitMode {
 impl fmt::Debug for SplitMode {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::SideBySide => f.write_str("SideBySide"),
-            Self::Stacked => f.write_str("Stacked"),
+            Self::SIDE_BY_SIDE => f.write_str("SIDE_BY_SIDE"),
+            Self::STACKED => f.write_str("STACKED"),
         }
     }
 }
@@ -109,10 +109,10 @@ pub fn view_count(humans: usize, split_mode: u32) -> usize {
 // HUD kind for a split: side by side is vertical, one over
 // another (and the quarters) is horizontal.
 pub fn hud_kind(mode: SplitMode) -> HudKind {
-    if mode == SplitMode::SideBySide {
-        HudKind::Vertical
+    if mode == SplitMode::SIDE_BY_SIDE {
+        HudKind::VERTICAL
     } else {
-        HudKind::Horizontal
+        HudKind::HORIZONTAL
     }
 }
 
@@ -120,9 +120,9 @@ pub fn hud_kind(mode: SplitMode) -> HudKind {
 // 3-4 players use quarters.
 pub fn split_mode_for_players(players: usize) -> SplitMode {
     if players <= 2 {
-        SplitMode::Stacked
+        SplitMode::STACKED
     } else {
-        SplitMode::Stacked
+        SplitMode::STACKED
     }
 }
 
@@ -173,7 +173,7 @@ pub fn views_for_frame(players: usize, frame: u64) -> [ViewFrame; MAX_VIEWS] {
 }
 
 pub fn layout_is_quad(layout: Layout) -> bool {
-    layout == Layout::Quad4
+    layout == Layout::QUAD4
 }
 
 

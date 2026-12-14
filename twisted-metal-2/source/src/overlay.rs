@@ -16,7 +16,7 @@
 // about 600 rects, well under the host's 4096-draw cap.
 //
 // Lines shown (the dev harness's numbers, same units):
-//   "<ms>MS <fps>FPS"   frame time from gamepkg::frame_time_us()
+//   "<ms>MS <fps>FPS"   frame time from crate::native_tick::nt_frame_time_us()
 //                        (host tick clock) and fps = 1e6 / frame us
 //   "TRIS <n> CULL <n>" triangles drawn / culled this frame
 //                        (SceneStats from draw_viewport_ex, summed
@@ -146,7 +146,7 @@ fn draw_text(x: f32, y: f32, text: &[u8]) {
             let mut c: usize = 0;
             while c < 3 {
                 if rows[r] & (0b100 >> c) != 0 {
-                    let _ = crate::gamepkg::draw_rect(
+                    let _ = crate::native_tick::nt_draw_rect(
                         cx + (c as f32) * PIXEL,
                         y + (r as f32) * PIXEL,
                         PIXEL,
@@ -163,7 +163,7 @@ fn draw_text(x: f32, y: f32, text: &[u8]) {
 }
 
 pub fn draw_overlay(stats: &OverlayStats) {
-    let _ = crate::gamepkg::draw_rect(PANEL_X, PANEL_Y, PANEL_W, PANEL_H, PANEL_RGBA);
+    let _ = crate::native_tick::nt_draw_rect(PANEL_X, PANEL_Y, PANEL_W, PANEL_H, PANEL_RGBA);
     // Line 1: "<ms>.<tenths>MS <fps>FPS"
     let mut line = [0u8; 64];
     let mut len: usize = 0;

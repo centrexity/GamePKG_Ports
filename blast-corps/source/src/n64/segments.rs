@@ -1,22 +1,25 @@
-//! Decompressed game-blob segment table (generated).
-//!
-//! Generated from reference/blastcorps/game/game.us.v11.yaml
-//! (SlaveOfIDO/blastcorps commit 482714c) - the splat layout of
-//! the decompressed game blob (game.us.v11.decompressed.bin).
-//! Addresses are offsets into the decompressed blob, NOT ROM
-//! file offsets. rzip entries are gzip-compressed in the ROM;
-//! bin entries are stored raw. Regenerate from the yaml if
-//! the decomp moves; do not hand-edit entries.
-//!
-//! The ROM-side compressed locations of the blast segments
-//! are resolved through the offsets table at ROM 0x4CE0 (see
-//! rom::OffsetsEntry); the mapping from table entry to ROM
-//! file offset is still open (Phase 3).
+// Decompressed game-blob segment table (generated).
+//
+// Generated from reference/blastcorps/game/game.us.v11.yaml
+// (SlaveOfIDO/blastcorps commit 482714c) - the splat layout of
+// the decompressed game blob (game.us.v11.decompressed.bin).
+// Addresses are offsets into the decompressed blob, NOT ROM
+// file offsets. rzip entries are gzip-compressed in the ROM;
+// bin entries are stored raw. Regenerate from the yaml if
+// the decomp moves; do not hand-edit entries.
+//
+// The ROM-side compressed locations of the blast segments
+// are resolved through the offsets table at ROM 0x4CE0 (see
+// rom::OffsetsEntry); the mapping from table entry to ROM
+// file offset is still open (Phase 3).
 
 use crate::n64::rom::Segment;
 
-/// Segments of the decompressed game blob, in address order.
-pub const GAME_SEGMENTS: &[Segment] = &[
+// Segments of the decompressed game blob, in address order.
+// Split into fixed chunks so each literal stays inside the source
+// expression-complexity budget.
+pub const GAME_SEGMENTS_LEN: usize = 745;
+static GAME_SEGMENTS_0: [Segment; 100] = [
     Segment { name: "blast_offsets", start: 0x0, compressed: false },
     Segment { name: "blast_textures", start: 0x8000, compressed: false },
     Segment { name: "blast_textures2", start: 0x1D600, compressed: false },
@@ -117,6 +120,8 @@ pub const GAME_SEGMENTS: &[Segment] = &[
     Segment { name: "level21_dl", start: 0x55F9EB, compressed: false },
     Segment { name: "level22", start: 0x5605F0, compressed: false },
     Segment { name: "level22_dl", start: 0x569417, compressed: false },
+];
+static GAME_SEGMENTS_1: [Segment; 100] = [
     Segment { name: "level23", start: 0x56A710, compressed: false },
     Segment { name: "level23_dl", start: 0x56D1A8, compressed: false },
     Segment { name: "level24", start: 0x56D500, compressed: false },
@@ -217,6 +222,8 @@ pub const GAME_SEGMENTS: &[Segment] = &[
     Segment { name: "lashop2_dl", start: 0x6E9E2C, compressed: false },
     Segment { name: "lamisc2", start: 0x6E9FEB, compressed: false },
     Segment { name: "lamisc2_dl", start: 0x6EA211, compressed: false },
+];
+static GAME_SEGMENTS_2: [Segment; 100] = [
     Segment { name: "lagrage4", start: 0x6EA308, compressed: false },
     Segment { name: "lagrage4_dl", start: 0x6EA879, compressed: false },
     Segment { name: "lamisc4", start: 0x6EAAF5, compressed: false },
@@ -317,6 +324,8 @@ pub const GAME_SEGMENTS: &[Segment] = &[
     Segment { name: "moiron1_dl", start: 0x703521, compressed: false },
     Segment { name: "truck4", start: 0x70364E, compressed: false },
     Segment { name: "truck4_dl", start: 0x7044BA, compressed: false },
+];
+static GAME_SEGMENTS_3: [Segment; 100] = [
     Segment { name: "trucker3US", start: 0x704932, compressed: false },
     Segment { name: "trucker3US_dl", start: 0x7056BE, compressed: false },
     Segment { name: "chgun16", start: 0x705AAE, compressed: false },
@@ -417,6 +426,8 @@ pub const GAME_SEGMENTS: &[Segment] = &[
     Segment { name: "mogas1_dl", start: 0x71BE51, compressed: false },
     Segment { name: "mogas2", start: 0x71C046, compressed: false },
     Segment { name: "mogas2_dl", start: 0x71C752, compressed: false },
+];
+static GAME_SEGMENTS_4: [Segment; 100] = [
     Segment { name: "moconr2", start: 0x71CA54, compressed: false },
     Segment { name: "moconr2_dl", start: 0x71CBF0, compressed: false },
     Segment { name: "moconb2", start: 0x71CD12, compressed: false },
@@ -517,6 +528,8 @@ pub const GAME_SEGMENTS: &[Segment] = &[
     Segment { name: "mocons5_dl", start: 0x73B234, compressed: false },
     Segment { name: "mocons6", start: 0x73B54D, compressed: false },
     Segment { name: "mocons6_dl", start: 0x73BE76, compressed: false },
+];
+static GAME_SEGMENTS_5: [Segment; 100] = [
     Segment { name: "moboat1", start: 0x73C131, compressed: false },
     Segment { name: "moboat1_dl", start: 0x73CBB0, compressed: false },
     Segment { name: "mosid2t", start: 0x73CF10, compressed: false },
@@ -617,6 +630,8 @@ pub const GAME_SEGMENTS: &[Segment] = &[
     Segment { name: "lafire3_dl", start: 0x75C7DF, compressed: false },
     Segment { name: "lafire4", start: 0x75CB76, compressed: false },
     Segment { name: "lafire4_dl", start: 0x75D24D, compressed: false },
+];
+static GAME_SEGMENTS_6: [Segment; 100] = [
     Segment { name: "lanewf3", start: 0x75D545, compressed: false },
     Segment { name: "lanewf3_dl", start: 0x75DF41, compressed: false },
     Segment { name: "lasky1", start: 0x75E39C, compressed: false },
@@ -717,6 +732,8 @@ pub const GAME_SEGMENTS: &[Segment] = &[
     Segment { name: "spbox1_dl", start: 0x778DF0, compressed: false },
     Segment { name: "spsola1", start: 0x77911B, compressed: false },
     Segment { name: "spsola1_dl", start: 0x779421, compressed: false },
+];
+static GAME_SEGMENTS_7: [Segment; 45] = [
     Segment { name: "spsola2", start: 0x779598, compressed: false },
     Segment { name: "spsola2_dl", start: 0x7798A9, compressed: false },
     Segment { name: "spsola3", start: 0x779A21, compressed: false },
@@ -763,3 +780,16 @@ pub const GAME_SEGMENTS: &[Segment] = &[
     Segment { name: "endsid5_dl", start: 0x78308F, compressed: false },
     Segment { name: "trailer", start: 0x7F4F00, compressed: false },
 ];
+pub fn game_segment(index: usize) -> Option<&'static Segment> {
+    match index {
+        0..=99 => GAME_SEGMENTS_0.get(index),
+        100..=199 => GAME_SEGMENTS_1.get(index - 100),
+        200..=299 => GAME_SEGMENTS_2.get(index - 200),
+        300..=399 => GAME_SEGMENTS_3.get(index - 300),
+        400..=499 => GAME_SEGMENTS_4.get(index - 400),
+        500..=599 => GAME_SEGMENTS_5.get(index - 500),
+        600..=699 => GAME_SEGMENTS_6.get(index - 600),
+        700..=744 => GAME_SEGMENTS_7.get(index - 700),
+        _ => None,
+    }
+}

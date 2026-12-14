@@ -1,13 +1,13 @@
-//! SHA-1 (FIPS 180-1), pure Rust, no dependencies.
-//!
-//! The port needs hashes to prove decompression is byte-exact: the
-//! ROM SHA-1, the init segment SHA-1, and the four decompressed
-//! overlay members are all checked against values measured from the
-//! user's ROM and the decomp's own `.sha1` files. This module is the
-//! only hash in the port; it runs on the dev machine (tests and the
-//! `--boot` run mode), never in the packaged guest tick path.
+// SHA-1 (FIPS 180-1), pure Rust, no dependencies.
+//
+// The port needs hashes to prove decompression is byte-exact: the
+// ROM SHA-1, the init segment SHA-1, and the four decompressed
+// overlay members are all checked against values measured from the
+// user's ROM and the decomp's own `.sha1` files. This module is the
+// only hash in the port; it runs on the dev machine (tests and the
+// `--boot` run mode), never in the packaged guest tick path.
 
-/// SHA-1 digest of `data`.
+// SHA-1 digest of `data`.
 pub fn sha1(data: &[u8]) -> [u8; 20] {
     let mut h: [u32; 5] = [0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0];
     let bit_len = (data.len() as u64).wrapping_mul(8);
@@ -40,12 +40,12 @@ pub fn sha1(data: &[u8]) -> [u8; 20] {
         block[tail_len] = 0;
         tail_len += 1;
     }
-    block[56..64].copy_from_slice(&bit_len.to_be_bytes());
+    block[56..64].copy_from_slice(&u64::to_be_bytes(bit_len));
     compress(&mut h, &block);
     let mut out = [0u8; 20];
     let mut i = 0usize;
     while i < 5 {
-        out[i * 4..i * 4 + 4].copy_from_slice(&h[i].to_be_bytes());
+        out[i * 4..i * 4 + 4].copy_from_slice(&u32::to_be_bytes(h[i]));
         i += 1;
     }
     out
@@ -98,7 +98,7 @@ fn compress(h: &mut [u32; 5], block: &[u8; 64]) {
     h[4] = h[4].wrapping_add(e);
 }
 
-/// Lowercase hex of a digest, for printing and test comparisons.
+// Lowercase hex of a digest, for printing and test comparisons.
 pub fn hex_digest(digest: &[u8; 20]) -> String {
     let mut out = String::new();
     let mut i = 0usize;

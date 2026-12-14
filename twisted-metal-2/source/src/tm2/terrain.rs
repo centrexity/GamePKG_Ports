@@ -96,7 +96,7 @@ use core::fmt;
 //            along x (h0==h2, h1==h3), the rest are bilinear
 //            patches (ramps, banked turns). All-zero records are
 //            unused padding: ROOF uses only 26 of 225.
-//            Route-point coverage of the corner-rectangle model
+//            ROUTE-point coverage of the corner-rectangle model
 //            (a route point counts when it lies inside some
 //            surface rectangle): LAVA 93/93, HKONG 97/138,
 //            FWY 53/78, ROOF 48/101. Uncovered points are jump

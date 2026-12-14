@@ -1,62 +1,62 @@
-//! Vehicle table, model segments, and vehicle physics.
-//!
-//! Vehicle ids are resolved by the load-chain switch in
-//! `proc_802A396C` (`docs/blast_corps_vehicles.txt`): the switch
-//! code IS the vehicle id, and each case loads a model/DL pair
-//! from `game/game.us.v11.yaml`. That resolution supersedes the
-//! decomp's `game/src/vehicles.h`, which still labels ids
-//! 6/8/11/12/14/15/17/18 `VEHICLE_UNKNOWN_*` with the comment
-//! "Missing (known vehicle, id not identified): Starsky & Hutch
-//! Car, The Dukes of Hazard Car, The A-Team Van, Ferry, Crane"
-//! — the switch shows which model each of those ids loads:
-//!   0 Driver/Player (driver), 1 Sideswipe, 2 Thunderfist
-//!   (magoo), 3 Skyfall (buggy), 4 Ramdozer (bulldozer),
-//!   5 Backlash (truck), 6 Crane, 7 Train, 8 Hotrod /
-//!   American Dream, 9 J-Bomb (jetpack), 10 Ballista (bike),
-//!   11 Barge, 12 UNKNOWN (no switch case 0x0C), 13 Police
-//!   Car, 14 A-Team Van, 15 Starsky & Hutch Car, 16 Cyclone
-//!   Suit (minimagoo), 17 Barge, 18 Barge, 19 UNKNOWN (no
-//!   switch case 0x13). Non-id object types: chopper 0xFE,
-//!   cmo (missile carrier) 0xFF, shuttle 0xFD, commpoint 0x96,
-//!   scientist 0x98. Load chain: Thread3/`proc_80285814` ->
-//!   `proc_80256A34` -> `proc_802A1674` -> `proc_802A1D54` ->
-//!   `proc_802A396C`.
-//!
-//! Model/DL spans below are ROM addresses (yaml blob offset +
-//! 0x4CE0); each model runs to the next segment's start.
-//! NOTE: the yaml `shuttle` model span (ROM 0x4A4120..0x4A4F6D)
-//! coincides exactly with the `shuttle.raw` level span from
-//! `gen_level_table.c` — recorded as found, not resolved.
-//!
-//! Physics: the per-frame vehicle step is grounded in the
-//! retail per-module frames (DozerEncore `port/engine/*.c`,
-//! read as text only) and the shared helpers in `62740.c`
-//! (`802A6F00`–`802AC1A0`): per-vehicle gear tables, brake,
-//! turn rate, slope divisor, gravity factor, bounce shape,
-//! steer divisors and wheel offsets (see `VEHICLE_PARAMS`).
-//! The step runs the retail frame order (steer+throttle,
-//! turn chase, slope ratio, slope, move, wheels) at 60 Hz
-//! with the /64 speed scaling (stored units per game frame
-//! -> world units per port frame). The in-level update calls
-//! `802B899C` (a dispatcher in `72B80.c` that calls
-//! `802B8D04` - a state machine on the byte at `0x803FF32C` -
-//! `802B98E0`, `8029E558`, `802B9B4C`, `802ABC88(254, 1)` and
-//! `802B8C18`), and the player position is written only through
-//! the `VehicleSlot` pointer at `g_vehicles` (`0x80364460`).
-//! Grounded inputs: the level header gravity (-4 normal, -2
-//! planets; doc 0x18), the terrain-type traction table (doc
-//! 0x30), the heading convention (doc 0x50), the terrain-height
-//! sampling, and - new in Phase A - the per-vehicle physics
-//! tables, the stick steering model `8028B734` / `8028BA1C` /
-//! `8028BBF4` in `46F60.c` (dead zone, turn-rate window,
-//! camera-relative bearing, turn lock), the D_80367C10
-//! gear-doubling levels (40/43/44/45/46, `1D990.c`), and the
-//! J-Bomb jetpack mode machine (`80280.c`).
+// Vehicle table, model segments, and vehicle physics.
+//
+// Vehicle ids are resolved by the load-chain switch in
+// `proc_802A396C` (`docs/blast_corps_vehicles.txt`): the switch
+// code IS the vehicle id, and each case loads a model/DL pair
+// from `game/game.us.v11.yaml`. That resolution supersedes the
+// decomp's `game/src/vehicles.h`, which still labels ids
+// 6/8/11/12/14/15/17/18 `VEHICLE_UNKNOWN_*` with the comment
+// "Missing (known vehicle, id not identified): Starsky & Hutch
+// Car, The Dukes of Hazard Car, The A-Team Van, Ferry, Crane"
+// — the switch shows which model each of those ids loads:
+//   0 Driver/Player (driver), 1 Sideswipe, 2 Thunderfist
+//   (magoo), 3 Skyfall (buggy), 4 Ramdozer (bulldozer),
+//   5 Backlash (truck), 6 Crane, 7 Train, 8 Hotrod /
+//   American Dream, 9 J-Bomb (jetpack), 10 Ballista (bike),
+//   11 Barge, 12 UNKNOWN (no switch case 0x0C), 13 Police
+//   Car, 14 A-Team Van, 15 Starsky & Hutch Car, 16 Cyclone
+//   Suit (minimagoo), 17 Barge, 18 Barge, 19 UNKNOWN (no
+//   switch case 0x13). Non-id object types: chopper 0xFE,
+//   cmo (missile carrier) 0xFF, shuttle 0xFD, commpoint 0x96,
+//   scientist 0x98. Load chain: Thread3/`proc_80285814` ->
+//   `proc_80256A34` -> `proc_802A1674` -> `proc_802A1D54` ->
+//   `proc_802A396C`.
+//
+// Model/DL spans below are ROM addresses (yaml blob offset +
+// 0x4CE0); each model runs to the next segment's start.
+// NOTE: the yaml `shuttle` model span (ROM 0x4A4120..0x4A4F6D)
+// coincides exactly with the `shuttle.raw` level span from
+// `gen_level_table.c` — recorded as found, not resolved.
+//
+// Physics: the per-frame vehicle step is grounded in the
+// retail per-module frames (DozerEncore `port/engine/*.c`,
+// read as text only) and the shared helpers in `62740.c`
+// (`802A6F00`–`802AC1A0`): per-vehicle gear tables, brake,
+// turn rate, slope divisor, gravity factor, bounce shape,
+// steer divisors and wheel offsets (see `VEHICLE_PARAMS`).
+// The step runs the retail frame order (steer+throttle,
+// turn chase, slope ratio, slope, move, wheels) at 60 Hz
+// with the /64 speed scaling (stored units per game frame
+// -> world units per port frame). The in-level update calls
+// `802B899C` (a dispatcher in `72B80.c` that calls
+// `802B8D04` - a state machine on the byte at `0x803FF32C` -
+// `802B98E0`, `8029E558`, `802B9B4C`, `802ABC88(254, 1)` and
+// `802B8C18`), and the player position is written only through
+// the `VehicleSlot` pointer at `g_vehicles` (`0x80364460`).
+// Grounded inputs: the level header gravity (-4 normal, -2
+// planets; doc 0x18), the terrain-type traction table (doc
+// 0x30), the heading convention (doc 0x50), the terrain-height
+// sampling, and - new in Phase A - the per-vehicle physics
+// tables, the stick steering model `8028B734` / `8028BA1C` /
+// `8028BBF4` in `46F60.c` (dead zone, turn-rate window,
+// camera-relative bearing, turn lock), the D_80367C10
+// gear-doubling levels (40/43/44/45/46, `1D990.c`), and the
+// J-Bomb jetpack mode machine (`80280.c`).
 
 use crate::n64::level::{TerrainTri, VehicleSpawn, TERRAIN_DIRT, TERRAIN_GRASS, TERRAIN_GRAVEL, TERRAIN_POND, TERRAIN_ROAD};
 use core::f32::consts::PI;
 
-/// One vehicle type: id, display name, model/DL ROM spans.
+// One vehicle type: id, display name, model/DL ROM spans.
 pub struct VehicleInfo {
     pub id: u8,
     pub name: &'static str,
@@ -81,18 +81,6 @@ impl Clone for VehicleInfo {
     }
 }
 impl Copy for VehicleInfo {}
-impl core::fmt::Debug for VehicleInfo {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("VehicleInfo")
-            .field("id", &self.id)
-            .field("name", &self.name)
-            .field("model_rom_start", &self.model_rom_start)
-            .field("model_rom_end", &self.model_rom_end)
-            .field("dl_rom_start", &self.dl_rom_start)
-            .field("dl_rom_end", &self.dl_rom_end)
-            .finish()
-    }
-}
 impl PartialEq for VehicleInfo {
     fn eq(&self, other: &Self) -> bool {
         self.id == other.id && self.name == other.name && self.model_rom_start == other.model_rom_start && self.model_rom_end == other.model_rom_end && self.dl_rom_start == other.dl_rom_start && self.dl_rom_end == other.dl_rom_end
@@ -100,38 +88,104 @@ impl PartialEq for VehicleInfo {
 }
 impl Eq for VehicleInfo {}
 
-/// The 20 vehicle ids, in switch order.
-pub const VEHICLES: [VehicleInfo; 20] = [
+// The 20 vehicle ids, in switch order.
+// Split into fixed chunks so each literal stays inside the source
+// expression-complexity budget.
+pub const VEHICLES_LEN: usize = 20;
+static VEHICLES_0: [VehicleInfo; 1] = [
     VehicleInfo { id: 0, name: "Driver", model_rom_start: 0x491E00, model_rom_end: 0x4926D8, dl_rom_start: 0x4926D8, dl_rom_end: 0x4929D0 },
+];
+static VEHICLES_1: [VehicleInfo; 1] = [
     VehicleInfo { id: 1, name: "Sideswipe", model_rom_start: 0x4929D0, model_rom_end: 0x493CE8, dl_rom_start: 0x493CE8, dl_rom_end: 0x494390 },
+];
+static VEHICLES_2: [VehicleInfo; 1] = [
     VehicleInfo { id: 2, name: "Thunderfist", model_rom_start: 0x494390, model_rom_end: 0x4962CC, dl_rom_start: 0x4962CC, dl_rom_end: 0x496AD0 },
+];
+static VEHICLES_3: [VehicleInfo; 1] = [
     VehicleInfo { id: 3, name: "Skyfall", model_rom_start: 0x490AC0, model_rom_end: 0x49181C, dl_rom_start: 0x49181C, dl_rom_end: 0x491E00 },
+];
+static VEHICLES_4: [VehicleInfo; 1] = [
     VehicleInfo { id: 4, name: "Ramdozer", model_rom_start: 0x496AD0, model_rom_end: 0x49763A, dl_rom_start: 0x49763A, dl_rom_end: 0x497AF0 },
+];
+static VEHICLES_5: [VehicleInfo; 1] = [
     VehicleInfo { id: 5, name: "Backlash", model_rom_start: 0x497AF0, model_rom_end: 0x498553, dl_rom_start: 0x498553, dl_rom_end: 0x4989E0 },
+];
+static VEHICLES_6: [VehicleInfo; 1] = [
     VehicleInfo { id: 6, name: "Crane", model_rom_start: 0x49AD20, model_rom_end: 0x49B375, dl_rom_start: 0x49B375, dl_rom_end: 0x49B630 },
+];
+static VEHICLES_7: [VehicleInfo; 1] = [
     VehicleInfo { id: 7, name: "Train", model_rom_start: 0x49B630, model_rom_end: 0x49BAE1, dl_rom_start: 0x49BAE1, dl_rom_end: 0x49BCE0 },
+];
+static VEHICLES_8: [VehicleInfo; 1] = [
     VehicleInfo { id: 8, name: "Hotrod", model_rom_start: 0x49BCE0, model_rom_end: 0x49C1A0, dl_rom_start: 0x49C1A0, dl_rom_end: 0x49C480 },
+];
+static VEHICLES_9: [VehicleInfo; 1] = [
     VehicleInfo { id: 9, name: "J-Bomb", model_rom_start: 0x49C480, model_rom_end: 0x49E06C, dl_rom_start: 0x49E06C, dl_rom_end: 0x49E8E0 },
+];
+static VEHICLES_10: [VehicleInfo; 1] = [
     VehicleInfo { id: 10, name: "Ballista", model_rom_start: 0x49E8E0, model_rom_end: 0x49F314, dl_rom_start: 0x49F314, dl_rom_end: 0x49F7A0 },
+];
+static VEHICLES_11: [VehicleInfo; 1] = [
     VehicleInfo { id: 11, name: "Barge", model_rom_start: 0x49F7A0, model_rom_end: 0x49FCA5, dl_rom_start: 0x49FCA5, dl_rom_end: 0x49FF70 },
+];
+static VEHICLES_12: [VehicleInfo; 1] = [
     VehicleInfo { id: 12, name: "Unknown", model_rom_start: 0, model_rom_end: 0, dl_rom_start: 0, dl_rom_end: 0 },
+];
+static VEHICLES_13: [VehicleInfo; 1] = [
     VehicleInfo { id: 13, name: "Police Car", model_rom_start: 0x49FF70, model_rom_end: 0x4A0406, dl_rom_start: 0x4A0406, dl_rom_end: 0x4A0720 },
+];
+static VEHICLES_14: [VehicleInfo; 1] = [
     VehicleInfo { id: 14, name: "A-Team Van", model_rom_start: 0x4A0720, model_rom_end: 0x4A0CEF, dl_rom_start: 0x4A0CEF, dl_rom_end: 0x4A1000 },
+];
+static VEHICLES_15: [VehicleInfo; 1] = [
     VehicleInfo { id: 15, name: "Starsky & Hutch Car", model_rom_start: 0x4A1000, model_rom_end: 0x4A13D6, dl_rom_start: 0x4A13D6, dl_rom_end: 0x4A1690 },
+];
+static VEHICLES_16: [VehicleInfo; 1] = [
     VehicleInfo { id: 16, name: "Cyclone Suit", model_rom_start: 0x4A1690, model_rom_end: 0x4A37E2, dl_rom_start: 0x4A37E2, dl_rom_end: 0x4A4120 },
+];
+static VEHICLES_17: [VehicleInfo; 1] = [
     VehicleInfo { id: 17, name: "Barge", model_rom_start: 0x49F7A0, model_rom_end: 0x49FCA5, dl_rom_start: 0x49FCA5, dl_rom_end: 0x49FF70 },
+];
+static VEHICLES_18: [VehicleInfo; 1] = [
     VehicleInfo { id: 18, name: "Barge", model_rom_start: 0x49F7A0, model_rom_end: 0x49FCA5, dl_rom_start: 0x49FCA5, dl_rom_end: 0x49FF70 },
+];
+static VEHICLES_19: [VehicleInfo; 1] = [
     VehicleInfo { id: 19, name: "Unknown", model_rom_start: 0, model_rom_end: 0, dl_rom_start: 0, dl_rom_end: 0 },
 ];
+pub fn vehicle_table_entry(index: usize) -> Option<&'static VehicleInfo> {
+    match index {
+        0 => VEHICLES_0.first(),
+        1 => VEHICLES_1.first(),
+        2 => VEHICLES_2.first(),
+        3 => VEHICLES_3.first(),
+        4 => VEHICLES_4.first(),
+        5 => VEHICLES_5.first(),
+        6 => VEHICLES_6.first(),
+        7 => VEHICLES_7.first(),
+        8 => VEHICLES_8.first(),
+        9 => VEHICLES_9.first(),
+        10 => VEHICLES_10.first(),
+        11 => VEHICLES_11.first(),
+        12 => VEHICLES_12.first(),
+        13 => VEHICLES_13.first(),
+        14 => VEHICLES_14.first(),
+        15 => VEHICLES_15.first(),
+        16 => VEHICLES_16.first(),
+        17 => VEHICLES_17.first(),
+        18 => VEHICLES_18.first(),
+        19 => VEHICLES_19.first(),
+        _ => None,
+    }
+}
 
-/// Non-id object types (load-chain codes, not vehicle ids).
+// Non-id object types (load-chain codes, not vehicle ids).
 pub const OBJ_CHOPPER: u8 = 0xFE;
 pub const OBJ_CMO: u8 = 0xFF;
 pub const OBJ_SHUTTLE: u8 = 0xFD;
 pub const OBJ_COMMPOINT: u8 = 0x96;
 pub const OBJ_SCIENTIST: u8 = 0x98;
 
-/// Extra object model/DL ROM spans (yaml blob + 0x4CE0).
+// Extra object model/DL ROM spans (yaml blob + 0x4CE0).
 pub const CHOPPER_MODEL: (usize, usize) = (0x4989E0, 0x4992A1);
 pub const CHOPPER_DL: (usize, usize) = (0x4992A1, 0x499690);
 pub const CMO_MODEL: (usize, usize) = (0x499690, 0x49A65F);
@@ -143,26 +197,26 @@ pub const COMMPOINT_DL: (usize, usize) = (0x49084A, 0x490AC0);
 pub const SCIENTIST_MODEL: (usize, usize) = (0x48FE90, 0x4903C0);
 
 pub fn vehicle_info(id: u8) -> Option<&'static VehicleInfo> {
-    if (id as usize) < VEHICLES.len() {
-        Some(&VEHICLES[id as usize])
+    if (id as usize) < VEHICLES_LEN {
+        vehicle_table_entry(id as usize)
     } else {
         None
     }
 }
 
-/// Heading file units -> radians (0 = +Z north, 0x400 = +X
-/// west, 0x800 = -Z south, 0xC00 = -X east).
+// Heading file units -> radians (0 = +Z north, 0x400 = +X
+// west, 0x800 = -Z south, 0xC00 = -X east).
 pub fn heading_to_radians(heading: u16) -> f32 {
     heading as f32 * core::f32::consts::PI * 2.0 / 4096.0
 }
 
-/// Forward direction for a heading, in file units.
+// Forward direction for a heading, in file units.
 pub fn heading_forward(heading: f32) -> [f32; 3] {
     [heading.sin(), 0.0, heading.cos()]
 }
 
-/// Traction multiplier for a terrain type (doc 0x30).
-/// MODELLED: the doc gives only the qualitative ranking.
+// Traction multiplier for a terrain type (doc 0x30).
+// MODELLED: the doc gives only the qualitative ranking.
 pub fn terrain_speed_factor(terrain_type: u8) -> f32 {
     if terrain_type == TERRAIN_ROAD || terrain_type == TERRAIN_GRAVEL {
         1.0
@@ -181,31 +235,31 @@ pub fn terrain_speed_factor(terrain_type: u8) -> f32 {
 // 1. Shared retail constants, in port units
 // ---------------------------------------------------------------------------
 
-/// Stick range: |stick| <= 80 is full deflection (vehicle.h STICK_RANGE).
+// Stick range: |stick| <= 80 is full deflection (vehicle.h STICK_RANGE).
 pub const STICK_RANGE: i32 = 80;
-/// Game frames run at 30 Hz; the port runs at 60 Hz, so one retail game
-/// frame is two port frames. Speeds are stored units per game frame.
+// Game frames run at 30 Hz; the port runs at 60 Hz, so one retail game
+// frame is two port frames. Speeds are stored units per game frame.
 pub const SPEED_DIV: f32 = 64.0;
-/// Radians per 12-bit angle unit, per port frame (halved for 60 Hz).
+// Radians per 12-bit angle unit, per port frame (halved for 60 Hz).
 pub const RAD_PER_UNIT_PER_PORT_FRAME: f32 = (2.0 * PI / 4096.0) / 2.0;
-/// Slope push scale in port units: push = (nearer_diff_world / div) * -2.0.
+// Slope push scale in port units: push = (nearer_diff_world / div) * -2.0.
 pub const SLOPE_PUSH: f32 = -2.0;
-/// Wheel rise cap: WHEEL_RISE_MAX 0x240 stored = 9.0 world/port-frame.
+// Wheel rise cap: WHEEL_RISE_MAX 0x240 stored = 9.0 world/port-frame.
 pub const WHEEL_RISE_MAX_PORT: f32 = 0x240 as f32 / 32.0;
-/// Landing slack: WHEEL_LAND_SLACK 0x1E stored = 0.9375 world units.
+// Landing slack: WHEEL_LAND_SLACK 0x1E stored = 0.9375 world units.
 pub const WHEEL_LAND_SLACK_PORT: f32 = 0x1E as f32 / 32.0;
-/// Turn snap: TURN_SNAP 0x156 12-bit units.
+// Turn snap: TURN_SNAP 0x156 12-bit units.
 pub const TURN_SNAP_UNITS: i32 = 0x156;
-/// Rate override window: RATE_OVERRIDE_FRAMES 10 game frames -> 20 port.
+// Rate override window: RATE_OVERRIDE_FRAMES 10 game frames -> 20 port.
 pub const RATE_OVERRIDE_FRAMES_PORT: u32 = 20;
-/// Skerries (level 11) turn-rate override: rate 0xB3B0 for the first
-/// 5 game frames after (re)start -> 10 port frames.
-/// (RateOverride table D_80305C58 = {11, 0xB3B0, 5, 0, 0, 0}, SlaveOfIDO
-/// 62740.c data; func_802A8314.)
+// Skerries (level 11) turn-rate override: rate 0xB3B0 for the first
+// 5 game frames after (re)start -> 10 port frames.
+// (RateOverride table D_80305C58 = {11, 0xB3B0, 5, 0, 0, 0}, SlaveOfIDO
+// 62740.c data; func_802A8314.)
 pub const RATE_OVERRIDE_LEVEL: u8 = 11;
 pub const RATE_OVERRIDE_RATE: i32 = 0xB3B0;
 pub const RATE_OVERRIDE_LEN_PORT: u32 = 10;
-/// J-Bomb pass-above: JETPACK_PASS_ABOVE 0x6A5 stored = 53.15625 world.
+// J-Bomb pass-above: JETPACK_PASS_ABOVE 0x6A5 stored = 53.15625 world.
 pub const JB_PASS_ABOVE_PORT: f32 = 0x6A5 as f32 / 32.0;
 
 // ---------------------------------------------------------------------------
@@ -215,8 +269,8 @@ pub const JB_PASS_ABOVE_PORT: f32 = 0x6A5 as f32 / 32.0;
 //    verified verbatim this session (see PHASE_A_PLAN.md §2).
 // ---------------------------------------------------------------------------
 
-/// One gear row: [lo, hi] speed range (stored units/game frame) and the
-/// accel applied while the speed is inside it.
+// One gear row: [lo, hi] speed range (stored units/game frame) and the
+// accel applied while the speed is inside it.
 pub struct GearRow {
     pub lo: i32,
     pub hi: i32,
@@ -235,15 +289,6 @@ impl Clone for GearRow {
     }
 }
 impl Copy for GearRow {}
-impl core::fmt::Debug for GearRow {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("GearRow")
-            .field("lo", &self.lo)
-            .field("hi", &self.hi)
-            .field("accel", &self.accel)
-            .finish()
-    }
-}
 impl PartialEq for GearRow {
     fn eq(&self, other: &Self) -> bool {
         self.lo == other.lo && self.hi == other.hi && self.accel == other.accel
@@ -252,51 +297,51 @@ impl PartialEq for GearRow {
 impl Eq for GearRow {}
 
 pub struct VehicleParams {
-    /// Vehicle id (matches VEHICLES table: 0 Driver, 1 Sideswipe, ...).
+    // Vehicle id (matches VEHICLES table: 0 Driver, 1 Sideswipe, ...).
     pub id: u8,
-    /// Gears, 5 rows. Row 0 is the reverse row (lo < 0 <= hi).
+    // Gears, 5 rows. Row 0 is the reverse row (lo < 0 <= hi).
     pub gears: [GearRow; 5],
-    /// Brake: speed lost per game frame when braking / against the stick.
+    // Brake: speed lost per game frame when braking / against the stick.
     pub brake: i32,
-    /// Turn rate for the move-heading chase (func_802A7FD8), 12-bit/frame.
-    /// None for vehicles with no chase (J-Bomb: move heading = heading;
-    /// Train/Barges/CMO: no steering at all).
+    // Turn rate for the move-heading chase (func_802A7FD8), 12-bit/frame.
+    // None for vehicles with no chase (J-Bomb: move heading = heading;
+    // Train/Barges/CMO: no steering at all).
     pub turn_rate: i32,
-    /// Slope divisor (func_802A843C).
+    // Slope divisor (func_802A843C).
     pub slope_div: f32,
-    /// Slope cap flag: 1 = cap speed at 1.5x top gear row, 0 = no cap.
+    // Slope cap flag: 1 = cap speed at 1.5x top gear row, 0 = no cap.
     pub slope_limit: i32,
-    /// Gravity factor (times the level gravity).
+    // Gravity factor (times the level gravity).
     pub gravity: f32,
-    /// Landing bounce: bounce if the landing speed exceeds min (stored),
-    /// at speed/div.
+    // Landing bounce: bounce if the landing speed exceeds min (stored),
+    // at speed/div.
     pub bounce_min: i32,
     pub bounce_div: i32,
-    /// Wheel offsets (stored units): (x0,z0, x1,z1, x2,z2). Wheel 0/1 are
-    /// front (+z), wheel 2 is back (-z). One-point vehicles: all zero.
+    // Wheel offsets (stored units): (x0,z0, x1,z1, x2,z2). Wheel 0/1 are
+    // front (+z), wheel 2 is back (-z). One-point vehicles: all zero.
     pub wheels: [i32; 6],
-    /// Drive mode for func_802A7D68 (0,1,2,3,4). Mode 3 = 4 if any wheel
-    /// down else 0; mode 4 = always 4.
+    // Drive mode for func_802A7D68 (0,1,2,3,4). Mode 3 = 4 if any wheel
+    // down else 0; mode 4 = always 4.
     pub drive_mode: i32,
-    /// Steering divisor (ground) — steer rate = speed / div. None for
-    /// fixed-steer vehicles (see steer_fixed below).
+    // Steering divisor (ground) — steer rate = speed / div. None for
+    // fixed-steer vehicles (see steer_fixed below).
     pub steer_div: f32,
-    /// Steering divisor with a wheel in the air.
+    // Steering divisor with a wheel in the air.
     pub steer_div_air: f32,
-    /// Fixed steer rate (Driver 0x8C, Ramdozer 0x4B, Magoo/Suit walk/roll).
-    /// Used when steer_div is 0.0.
+    // Fixed steer rate (Driver 0x8C, Ramdozer 0x4B, Magoo/Suit walk/roll).
+    // Used when steer_div is 0.0.
     pub steer_fixed: i32,
-    /// Fixed steer rate with a wheel in the air (Ramdozer 0x16).
+    // Fixed steer rate with a wheel in the air (Ramdozer 0x16).
     pub steer_fixed_air: i32,
-    /// Hit-bounce shape (see apply_hit_bounce).
+    // Hit-bounce shape (see apply_hit_bounce).
     pub bounce: BounceKind,
-    /// Hit frames without the throttle after a hit (game frames).
+    // Hit frames without the throttle after a hit (game frames).
     pub hit_frames: i32,
-    /// Minimum speed clamped before a bounce (stored units).
+    // Minimum speed clamped before a bounce (stored units).
     pub hit_min: i32,
-    /// Roll friction class: 3 for Driver/Magoo/MiniMagoo/J-Bomb, else 1.
+    // Roll friction class: 3 for Driver/Magoo/MiniMagoo/J-Bomb, else 1.
     pub roll_heavy: bool,
-    /// Span along / across (stored units) for the wheel placement.
+    // Span along / across (stored units) for the wheel placement.
     pub span_along: i32,
     pub span_across: i32,
 }
@@ -331,46 +376,19 @@ impl Clone for VehicleParams {
     }
 }
 impl Copy for VehicleParams {}
-impl core::fmt::Debug for VehicleParams {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("VehicleParams")
-            .field("id", &self.id)
-            .field("gears", &self.gears)
-            .field("brake", &self.brake)
-            .field("turn_rate", &self.turn_rate)
-            .field("slope_div", &self.slope_div)
-            .field("slope_limit", &self.slope_limit)
-            .field("gravity", &self.gravity)
-            .field("bounce_min", &self.bounce_min)
-            .field("bounce_div", &self.bounce_div)
-            .field("wheels", &self.wheels)
-            .field("drive_mode", &self.drive_mode)
-            .field("steer_div", &self.steer_div)
-            .field("steer_div_air", &self.steer_div_air)
-            .field("steer_fixed", &self.steer_fixed)
-            .field("steer_fixed_air", &self.steer_fixed_air)
-            .field("bounce", &self.bounce)
-            .field("hit_frames", &self.hit_frames)
-            .field("hit_min", &self.hit_min)
-            .field("roll_heavy", &self.roll_heavy)
-            .field("span_along", &self.span_along)
-            .field("span_across", &self.span_across)
-            .finish()
-    }
-}
 
 pub enum BounceKind {
-    /// No bounce fn in the module frame (Sideswipe: wall flag only).
+    // No bounce fn in the module frame (Sideswipe: wall flag only).
     None,
-    /// Restore, throttle off, speed clamped >= min then reversed+halved.
+    // Restore, throttle off, speed clamped >= min then reversed+halved.
     ReverseHalve,
-    /// Ballista: bounded ranges, reversed NOT halved.
+    // Ballista: bounded ranges, reversed NOT halved.
     BoundedNoHalve,
-    /// Ramdozer: bounded ranges 0x3E..0x7D fwd / 0x2D..0x5A back, reversed.
+    // Ramdozer: bounded ranges 0x3E..0x7D fwd / 0x2D..0x5A back, reversed.
     Ramdozer,
-    /// Barges: speed clamped >= 0x50 either way, reversed+halved.
+    // Barges: speed clamped >= 0x50 either way, reversed+halved.
     Barge,
-    /// Magoo/Suit: roll-crash instead (speed >>= 1, state CRASH).
+    // Magoo/Suit: roll-crash instead (speed >>= 1, state CRASH).
     RollCrash,
 }
 
@@ -389,18 +407,6 @@ impl Clone for BounceKind {
     }
 }
 impl Copy for BounceKind {}
-impl core::fmt::Debug for BounceKind {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Self::None => f.write_str("None"),
-            Self::ReverseHalve => f.write_str("ReverseHalve"),
-            Self::BoundedNoHalve => f.write_str("BoundedNoHalve"),
-            Self::Ramdozer => f.write_str("Ramdozer"),
-            Self::Barge => f.write_str("Barge"),
-            Self::RollCrash => f.write_str("RollCrash"),
-        }
-    }
-}
 impl PartialEq for BounceKind {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
@@ -420,12 +426,15 @@ const fn gear(lo: i32, hi: i32, accel: i32) -> GearRow {
     GearRow { lo, hi, accel }
 }
 
-/// The per-vehicle table. Index = vehicle id. Ids 11/17/18 are the three
-/// barges (same table); 12/19 are Unknown (reuse the barge table — they
-/// are not drivable in the port; record if one ever appears).
-/// Crane (6) is static, CMO (0xFF) has no gears (see cmo_params below),
-/// chopper (0xFE) and shuttle (0xFD) are not drivable in the port.
-pub static VEHICLE_PARAMS: [VehicleParams; 20] = [
+// The per-vehicle table. Index = vehicle id. Ids 11/17/18 are the three
+// barges (same table); 12/19 are Unknown (reuse the barge table — they
+// are not drivable in the port; record if one ever appears).
+// Crane (6) is static, CMO (0xFF) has no gears (see cmo_params below),
+// chopper (0xFE) and shuttle (0xFD) are not drivable in the port.
+// Split into fixed chunks so each literal stays inside the source
+// expression-complexity budget.
+pub const VEHICLE_PARAMS_LEN: usize = 20;
+static VEHICLE_PARAMS_0: [VehicleParams; 2] = [
     // 0 Driver on foot — 69BB0.c func_802AE370. Scale 0x4E20, span 0x3C,
     // brake 6, turn 0x2328, slope div 60, steer 0x8C fixed, wall 1.0,
     // gravity 4.0, bounce 0x28/3. One point (wheels all 0).
@@ -492,6 +501,8 @@ pub static VEHICLE_PARAMS: [VehicleParams; 20] = [
         span_along: 0x2D0,
         span_across: 0x2D0,
     },
+];
+static VEHICLE_PARAMS_1: [VehicleParams; 2] = [
     // 2 Thunderfist/Magoo — 6C5E0.c func_802B0DA0. Scale 0x6590,
     // span 0x78, brake 0xC, turn 0x59D8, slope div 120, steer 0x78 walk /
     // 0x32 roll, wall 0.25, gravity 4.0, bounce 0x28/3. One point.
@@ -561,6 +572,8 @@ pub static VEHICLE_PARAMS: [VehicleParams; 20] = [
         span_along: 0x2D4,
         span_across: 0x260,
     },
+];
+static VEHICLE_PARAMS_2: [VehicleParams; 2] = [
     // 4 Ramdozer/Bulldozer — 6E200.c func_802B4100. Scale 0x2710,
     // span 0x258/0x190, brake 0x14, turn 0x2328 (slow 0x7D0 w/ B/Z),
     // slope div 600, steer 0x4B fixed (0x16 air), wall 0.16, gravity 2.0,
@@ -627,6 +640,8 @@ pub static VEHICLE_PARAMS: [VehicleParams; 20] = [
         span_along: 0x2D0,
         span_across: 0x2D0,
     },
+];
+static VEHICLE_PARAMS_3: [VehicleParams; 2] = [
     // 6 Crane — 75490.c func_802BAD80: static, not drivable. The table
     // below is a placeholder (train gears) so vehicle_params(6) never
     // panics; the engine must never step a crane as the player vehicle.
@@ -693,6 +708,8 @@ pub static VEHICLE_PARAMS: [VehicleParams; 20] = [
         span_along: 0xA0,
         span_across: 0xA0,
     },
+];
+static VEHICLE_PARAMS_4: [VehicleParams; 2] = [
     // 8 Hotrod/American Dream — 72B80.c func_802B7340. Scale 0x32C8,
     // span 0x2BC/0x190, brake 0x10, turn 0x1770, slope div 700,
     // steer speed/3.6 (air /11.0), wall 0.16, gravity 4.0, bounce 0x3C/3.
@@ -761,6 +778,8 @@ pub static VEHICLE_PARAMS: [VehicleParams; 20] = [
         span_along: 0x78,
         span_across: 0x78,
     },
+];
+static VEHICLE_PARAMS_5: [VehicleParams; 2] = [
     // 10 Ballista/Bike — 853D0.c func_802C9B90. Scale 0x3E80,
     // span 0x280/0x208, brake 0x10, turn 0x3E80, slope div 640,
     // steer speed/2.2 (air /6.0), wall 0.36, gravity 4.0, bounce 0x3C/2.
@@ -826,6 +845,8 @@ pub static VEHICLE_PARAMS: [VehicleParams; 20] = [
         span_along: 0xA0,
         span_across: 0xA0,
     },
+];
+static VEHICLE_PARAMS_6: [VehicleParams; 2] = [
     // 12 Unknown — reuse the barge table (not drivable in the port).
     VehicleParams {
         id: 12,
@@ -888,6 +909,8 @@ pub static VEHICLE_PARAMS: [VehicleParams; 20] = [
         span_along: 0x2BC,
         span_across: 0x190,
     },
+];
+static VEHICLE_PARAMS_7: [VehicleParams; 2] = [
     // 14 A-Team van — 88160.c func_802CC920. Scale 0x55F0,
     // span 0x320/0x1F4, brake 0x19, turn 0x4E20, slope div 800,
     // steer speed/3.6 (air /11.0), wall 0.16, gravity 4.0, bounce 0x3C/3.
@@ -952,6 +975,8 @@ pub static VEHICLE_PARAMS: [VehicleParams; 20] = [
         span_along: 0x1F4,
         span_across: 0x15E,
     },
+];
+static VEHICLE_PARAMS_8: [VehicleParams; 2] = [
     // 16 Cyclone Suit/MiniMagoo — 8AEE0.c func_802D07E0. Scale 0x2134,
     // span 0x78, brake 0xC, turn 0x59D8, slope div 120, steer 0x6E walk /
     // 5 roll, wall 0.25, gravity 4.0, bounce 0x28/3. One point.
@@ -1015,6 +1040,8 @@ pub static VEHICLE_PARAMS: [VehicleParams; 20] = [
         span_along: 0xA0,
         span_across: 0xA0,
     },
+];
+static VEHICLE_PARAMS_9: [VehicleParams; 2] = [
     // 18 Barge (same as 11).
     VehicleParams {
         id: 18,
@@ -1076,25 +1103,40 @@ pub static VEHICLE_PARAMS: [VehicleParams; 20] = [
         span_across: 0xA0,
     },
 ];
-
-/// Accessor (replaces the old shared-set `vehicle_params`).
-pub fn vehicle_params(id: u8) -> VehicleParams {
-    VEHICLE_PARAMS[(id as usize) % VEHICLE_PARAMS.len()]
+pub fn vehicle_params_entry(index: usize) -> &'static VehicleParams {
+    match index {
+        0..=1 => &VEHICLE_PARAMS_0[index % 2],
+        2..=3 => &VEHICLE_PARAMS_1[index % 2],
+        4..=5 => &VEHICLE_PARAMS_2[index % 2],
+        6..=7 => &VEHICLE_PARAMS_3[index % 2],
+        8..=9 => &VEHICLE_PARAMS_4[index % 2],
+        10..=11 => &VEHICLE_PARAMS_5[index % 2],
+        12..=13 => &VEHICLE_PARAMS_6[index % 2],
+        14..=15 => &VEHICLE_PARAMS_7[index % 2],
+        16..=17 => &VEHICLE_PARAMS_8[index % 2],
+        18..=19 => &VEHICLE_PARAMS_9[index % 2],
+        _ => &VEHICLE_PARAMS_0[0],
+    }
 }
 
-/// CMO / missile carrier (0xFF) — 75490.c func_802B9C50. No gears:
-/// accel 8/game-frame up to the CarrierSpeed table top. Span 0x960/0x320,
-/// slope div 2400, gravity 2.0, bounce 0x3C/0xA. The CarrierSpeed table
-/// (D_80305D62, "last record past by z") is NOT yet read in detail —
-/// record the top speed as modelled (0xFA, the train/barge top) until
-/// the table is grounded. The CMO is not a player vehicle in the sweep.
+// Accessor (replaces the old shared-set `vehicle_params`).
+pub fn vehicle_params(id: u8) -> VehicleParams {
+    *vehicle_params_entry((id as usize) % VEHICLE_PARAMS_LEN)
+}
+
+// CMO / missile carrier (0xFF) — 75490.c func_802B9C50. No gears:
+// accel 8/game-frame up to the CarrierSpeed table top. Span 0x960/0x320,
+// slope div 2400, gravity 2.0, bounce 0x3C/0xA. The CarrierSpeed table
+// (D_80305D62, "last record past by z") is NOT yet read in detail —
+// record the top speed as modelled (0xFA, the train/barge top) until
+// the table is grounded. The CMO is not a player vehicle in the sweep.
 pub const CMO_ACCEL_STORED: i32 = 8;
 pub const CMO_TOP_SPEED_STORED: i32 = 0xFA; // MODELLED — ground D_80305D62
 pub const CMO_SLOPE_DIV: f32 = 2400.0;
 
-/// Skyfall boost constants (6E200.c func_802B37B0, per game frame;
-/// port-frame values are halved where they are rates, doubled where
-/// they are frame counts — see skyfall_boost_step).
+// Skyfall boost constants (6E200.c func_802B37B0, per game frame;
+// port-frame values are halved where they are rates, doubled where
+// they are frame counts — see skyfall_boost_step).
 pub const SKYFALL_BOOST_TOP_STORED: i32 = 0x190; // 400
 pub const SKYFALL_BOOST_ACCEL_STORED: i32 = 0x28; // 40 / game frame
 pub const SKYFALL_BOOST_SLOW_STORED: i32 = 0x19; // 25 / game frame
@@ -1102,7 +1144,7 @@ pub const SKYFALL_FUEL_MAX: f32 = 100.0;
 pub const SKYFALL_FUEL_BURN_PER_PORT_FRAME: f32 = 2.0; // 4 / game frame
 pub const SKYFALL_FUEL_REFILL_PER_PORT_FRAME: f32 = 0.5; // 1 / game frame
 
-/// J-Bomb constants (80280.c, stored units unless noted).
+// J-Bomb constants (80280.c, stored units unless noted).
 pub const JB_WALK_GEARS: [GearRow; 5] = [
     gear(-0x64, 0, 4),
     gear(0, 0x96, 4),
@@ -1124,12 +1166,12 @@ pub const JB_AIR_STICK: i32 = 0x32; // |stick_x| > 50 grows the air steer
 pub const JB_AIR_DRAG_STORED: i32 = 8; // toward 0 unless throttle held
 pub const JB_SLAM_PUSH_PORT: f32 = -0x4B0 as f32 / SPEED_DIV;
 
-/// Gear doubling (func_802A6F00): on D_80367C10 levels, lo/hi are doubled
-/// at setup (accel NOT doubled). Which levels set D_80367C10 is NOT yet
-/// resolved (resume item — grep the SlaveOfIDO level loader). Sideswipe
-/// does NOT call 6F00 (verified 6B4A0.c), Skyfall/Ramdozer/Backlash do.
-/// The flag defaults to false; Engine::load_from_rom must set it from the
-/// level table once the field is identified.
+// Gear doubling (func_802A6F00): on D_80367C10 levels, lo/hi are doubled
+// at setup (accel NOT doubled). Which levels set D_80367C10 is NOT yet
+// resolved (resume item — grep the SlaveOfIDO level loader). Sideswipe
+// does NOT call 6F00 (verified 6B4A0.c), Skyfall/Ramdozer/Backlash do.
+// The flag defaults to false; Engine::load_from_rom must set it from the
+// level table once the field is identified.
 pub fn doubled_gears(gears: [GearRow; 5]) -> [GearRow; 5] {
     let mut out = gears;
     for row in out.iter_mut() {
@@ -1199,18 +1241,6 @@ impl Clone for JbMode {
     }
 }
 impl Copy for JbMode {}
-impl core::fmt::Debug for JbMode {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Self::Walk => f.write_str("Walk"),
-            Self::Fly => f.write_str("Fly"),
-            Self::Fall => f.write_str("Fall"),
-            Self::Drop => f.write_str("Drop"),
-            Self::Slam => f.write_str("Slam"),
-            Self::Landed => f.write_str("Landed"),
-        }
-    }
-}
 impl PartialEq for JbMode {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
@@ -1235,16 +1265,16 @@ impl Default for JbMode {
 // 4. Terrain sampling (one scan, height + material)
 // ---------------------------------------------------------------------------
 
-/// Sample the terrain under (x, z): the first matching triangle's height
-/// (barycentric, same scan order as terrain_height_at) plus its material
-/// byte. Returns None when no triangle covers the point (off the map).
-/// Mirrors level.rs terrain_height_at; the material is the raw byte at
-/// record offset +18 (DIRT 1, ROAD 2, GRASS 3, POND 5, GRAVEL 0x67).
-/// Sample the terrain under (x, z): the first matching triangle's height
-/// (barycentric, same scan order as `LevelData::terrain_height_at`) plus
-/// its material byte. Returns None when no triangle covers the point.
-/// Mirrors level.rs `terrain_height_at`; the material is the raw byte
-/// at record offset +18 (DIRT 1, ROAD 2, GRASS 3, POND 5, GRAVEL 0x67).
+// Sample the terrain under (x, z): the first matching triangle's height
+// (barycentric, same scan order as terrain_height_at) plus its material
+// byte. Returns None when no triangle covers the point (off the map).
+// Mirrors level.rs terrain_height_at; the material is the raw byte at
+// record offset +18 (DIRT 1, ROAD 2, GRASS 3, POND 5, GRAVEL 0x67).
+// Sample the terrain under (x, z): the first matching triangle's height
+// (barycentric, same scan order as `LevelData::terrain_height_at`) plus
+// its material byte. Returns None when no triangle covers the point.
+// Mirrors level.rs `terrain_height_at`; the material is the raw byte
+// at record offset +18 (DIRT 1, ROAD 2, GRASS 3, POND 5, GRAVEL 0x67).
 pub fn terrain_sample(terrain: &[TerrainTri], x: f32, z: f32) -> Option<(f32, u8)> {
     let mut i = 0usize;
     while i < terrain.len() {
@@ -1267,76 +1297,76 @@ pub fn terrain_sample(terrain: &[TerrainTri], x: f32, z: f32) -> Option<(f32, u8
     None
 }
 
-/// Stick steering, grounded in `46F60.c`.
-///
-/// `func_hd_code_8028B734` reads the analog stick and writes the
-/// steer/throttle outputs the vehicle step consumes:
-/// - `*pStickY` = the stick magnitude `sqrt(x*x + y*y)` (the
-///   throttle magnitude; the C casts it to s8, so it wraps past
-///   127 - out of range for a real N64 stick, which reports
-///   about +/-80).
-/// - `*pStickX` = 0, `+0x50` (steer right) or `-0x50` (steer
-///   left), from `8028BA1C`.
-/// - Dead zone: no steering while the magnitude is below 0xB.
-/// - The stick angle is the compass bearing of the stick
-///   (`8028BBF4`: 0 deg = stick up, 90 = right, 180 = down,
-///   270 = left, clockwise), measured against the camera yaw
-///   (`D_hd_code_80364414`, degrees) and the camera heading
-///   reference `sp30 = (-80370C70 * 16) + 0x7FF0` (s16 angle
-///   units, 65536 = 360 deg).
-/// - `8028BA1C`: the turn-rate window `spA` slides from 0x78
-///   (120) down to 0x5A (90) as `|803ED400|` grows to 200, and
-///   the deadband `spC = 0x8000 - (max(spA, 0x5A) << 16) / 720`
-///   (s16 angle units). If the angle error exceeds the deadband
-///   while the camera turn rate `8036443C` is below 0x28, the
-///   flip flag `80370C74` toggles and no steer is returned; a
-///   set flip plus a slow camera turn latches the turn lock
-///   (`80370C75` = 1, angle stored in `80370C76`), which forces
-///   steer left until the heading error falls inside
-///   `|80370C72 * 16|`. If the aligned flag `803ED40A` is set
-///   (angle error inside `|80370C72 * 16|`), the stick returns 0
-///   and the aligned heading `803ED408 = 0x7FF - angle / 16` is
-///   recorded. `803ED40A` is cleared by `8028B720` when the C
-///   resets the controller state; the port caller clears
-///   `aligned` the same way (stick back to centre).
-/// - `8028BBF4` itself is an atan2 in degrees implemented in C
-///   with an arcsin table (`8028BD88` / `802AD7D4`, GLOBAL_ASM);
-///   the port uses `f32::atan2`, which agrees to well under a
-///   degree (the table step is 360/65536 deg).
-/// The globals become fields of `SteerState` so the model is a
-/// pure function over explicit state.
+// Stick steering, grounded in `46F60.c`.
+//
+// `func_hd_code_8028B734` reads the analog stick and writes the
+// steer/throttle outputs the vehicle step consumes:
+// - `*pStickY` = the stick magnitude `sqrt(x*x + y*y)` (the
+//   throttle magnitude; the C casts it to s8, so it wraps past
+//   127 - out of range for a real N64 stick, which reports
+//   about +/-80).
+// - `*pStickX` = 0, `+0x50` (steer right) or `-0x50` (steer
+//   left), from `8028BA1C`.
+// - Dead zone: no steering while the magnitude is below 0xB.
+// - The stick angle is the compass bearing of the stick
+//   (`8028BBF4`: 0 deg = stick up, 90 = right, 180 = down,
+//   270 = left, clockwise), measured against the camera yaw
+//   (`D_hd_code_80364414`, degrees) and the camera heading
+//   reference `sp30 = (-80370C70 * 16) + 0x7FF0` (s16 angle
+//   units, 65536 = 360 deg).
+// - `8028BA1C`: the turn-rate window `spA` slides from 0x78
+//   (120) down to 0x5A (90) as `|803ED400|` grows to 200, and
+//   the deadband `spC = 0x8000 - (max(spA, 0x5A) << 16) / 720`
+//   (s16 angle units). If the angle error exceeds the deadband
+//   while the camera turn rate `8036443C` is below 0x28, the
+//   flip flag `80370C74` toggles and no steer is returned; a
+//   set flip plus a slow camera turn latches the turn lock
+//   (`80370C75` = 1, angle stored in `80370C76`), which forces
+//   steer left until the heading error falls inside
+//   `|80370C72 * 16|`. If the aligned flag `803ED40A` is set
+//   (angle error inside `|80370C72 * 16|`), the stick returns 0
+//   and the aligned heading `803ED408 = 0x7FF - angle / 16` is
+//   recorded. `803ED40A` is cleared by `8028B720` when the C
+//   resets the controller state; the port caller clears
+//   `aligned` the same way (stick back to centre).
+// - `8028BBF4` itself is an atan2 in degrees implemented in C
+//   with an arcsin table (`8028BD88` / `802AD7D4`, GLOBAL_ASM);
+//   the port uses `f32::atan2`, which agrees to well under a
+//   degree (the table step is 360/65536 deg).
+// The globals become fields of `SteerState` so the model is a
+// pure function over explicit state.
 
-/// Stick dead zone (magnitude below 0xB does not steer).
+// Stick dead zone (magnitude below 0xB does not steer).
 pub const STEER_DEAD_ZONE: i16 = 0xB;
-/// Steer output magnitude (`*pStickX` = +/-0x50).
+// Steer output magnitude (`*pStickX` = +/-0x50).
 pub const STEER_OUTPUT: i8 = 0x50;
-/// Turn-rate window bounds (`8028BA1C` spA: 0x78 down to 0x5A).
+// Turn-rate window bounds (`8028BA1C` spA: 0x78 down to 0x5A).
 pub const STEER_TURN_RATE_MAX: i16 = 0x78;
 pub const STEER_TURN_RATE_MIN: i16 = 0x5A;
-/// `|803ED400|` range the turn-rate window slides over.
+// `|803ED400|` range the turn-rate window slides over.
 pub const STEER_SPEED_RANGE: i16 = 200;
-/// Deadband divisor (`spC = 0x8000 - (spA << 16) / 720`).
+// Deadband divisor (`spC = 0x8000 - (spA << 16) / 720`).
 pub const STEER_DEADBAND_DIVISOR: i32 = 720;
-/// Camera turn-rate limit (`8036443C < 0x28` gates the flip/lock).
+// Camera turn-rate limit (`8036443C < 0x28` gates the flip/lock).
 pub const STEER_CAM_RATE_LIMIT: i16 = 0x28;
 
-/// Mutable steering state (the `46F60.c` globals).
+// Mutable steering state (the `46F60.c` globals).
 pub struct SteerState {
-    /// Camera heading reference (`80370C70`, u16 angle units).
+    // Camera heading reference (`80370C70`, u16 angle units).
     pub cam_heading_units: u16,
-    /// Turn lock latched (`80370C75`).
+    // Turn lock latched (`80370C75`).
     pub turn_lock: bool,
-    /// Latched lock angle (`80370C76`).
+    // Latched lock angle (`80370C76`).
     pub lock_angle: i16,
-    /// Flip flag (`80370C74`): 0 or -1.
+    // Flip flag (`80370C74`): 0 or -1.
     pub flip: i8,
-    /// Turn sign / tolerance base (`80370C72`).
+    // Turn sign / tolerance base (`80370C72`).
     pub turn_sign: i16,
-    /// Aligned flag (`803ED40A`).
+    // Aligned flag (`803ED40A`).
     pub aligned: bool,
-    /// Recorded aligned heading (`803ED408`).
+    // Recorded aligned heading (`803ED408`).
     pub aligned_angle: i16,
-    /// Speed factor the turn-rate window slides on (`803ED400`).
+    // Speed factor the turn-rate window slides on (`803ED400`).
     pub speed_factor: i16,
 }
 
@@ -1357,20 +1387,6 @@ impl Clone for SteerState {
     }
 }
 impl Copy for SteerState {}
-impl core::fmt::Debug for SteerState {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("SteerState")
-            .field("cam_heading_units", &self.cam_heading_units)
-            .field("turn_lock", &self.turn_lock)
-            .field("lock_angle", &self.lock_angle)
-            .field("flip", &self.flip)
-            .field("turn_sign", &self.turn_sign)
-            .field("aligned", &self.aligned)
-            .field("aligned_angle", &self.aligned_angle)
-            .field("speed_factor", &self.speed_factor)
-            .finish()
-    }
-}
 impl Default for SteerState {
     fn default() -> Self {
         Self {
@@ -1386,8 +1402,8 @@ impl Default for SteerState {
     }
 }
 
-/// Output of one `stick_steer` call: steer in {-80, 0, 80} and
-/// the stick magnitude (throttle), as the C writes them.
+// Output of one `stick_steer` call: steer in {-80, 0, 80} and
+// the stick magnitude (throttle), as the C writes them.
 pub struct StickOutput {
     pub steer_x: i8,
     pub throttle_mag: i8,
@@ -1404,14 +1420,6 @@ impl Clone for StickOutput {
     }
 }
 impl Copy for StickOutput {}
-impl core::fmt::Debug for StickOutput {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("StickOutput")
-            .field("steer_x", &self.steer_x)
-            .field("throttle_mag", &self.throttle_mag)
-            .finish()
-    }
-}
 impl PartialEq for StickOutput {
     fn eq(&self, other: &Self) -> bool {
         self.steer_x == other.steer_x && self.throttle_mag == other.throttle_mag
@@ -1419,8 +1427,8 @@ impl PartialEq for StickOutput {
 }
 impl Eq for StickOutput {}
 
-/// Compass bearing of a 2D offset, in degrees: `8028BBF4`
-/// (0 = +Y, 90 = +X, 180 = -Y, 270 = -X, clockwise).
+// Compass bearing of a 2D offset, in degrees: `8028BBF4`
+// (0 = +Y, 90 = +X, 180 = -Y, 270 = -X, clockwise).
 pub fn bearing_degrees(dx: i16, dy: i16) -> f32 {
     let b = (dx as f32).atan2(-(dy as f32)).to_degrees();
     if b < 0.0 {
@@ -1430,8 +1438,8 @@ pub fn bearing_degrees(dx: i16, dy: i16) -> f32 {
     }
 }
 
-/// Stick angle in s16 units: `8028B734` angle computation.
-/// `cam_yaw_deg` is `D_hd_code_80364414` (degrees).
+// Stick angle in s16 units: `8028B734` angle computation.
+// `cam_yaw_deg` is `D_hd_code_80364414` (degrees).
 pub fn stick_angle_units(stick_x: i8, stick_y: i8, cam_yaw_deg: f32) -> i16 {
     let bearing = bearing_degrees(stick_x as i16, (-stick_y) as i16);
     let cam_term = ((360.0 - (cam_yaw_deg + 180.0)) / 360.0 * 65536.0) as i32 as i16;
@@ -1439,14 +1447,14 @@ pub fn stick_angle_units(stick_x: i8, stick_y: i8, cam_yaw_deg: f32) -> i16 {
     v as i32 as i16
 }
 
-/// Camera heading reference `sp30 = (-80370C70 * 16) + 0x7FF0`.
+// Camera heading reference `sp30 = (-80370C70 * 16) + 0x7FF0`.
 pub fn steer_reference(cam_heading_units: u16) -> i16 {
     ((-(cam_heading_units as i32)) * 16 + 0x7FF0) as i16
 }
 
-/// `func_hd_code_8028BA1C`: angle error -> steer code
-/// (0x100 right, 0x200 left, 0 none). Mutates the flip and
-/// aligned flags in `state` exactly as the C does.
+// `func_hd_code_8028BA1C`: angle error -> steer code
+// (0x100 right, 0x200 left, 0 none). Mutates the flip and
+// aligned flags in `state` exactly as the C does.
 fn steer_decide(state: &mut SteerState, sp30: i16, angle: i16, cam_turn: i16) -> u16 {
     let sp_a = STEER_TURN_RATE_MAX as i32 - (state.speed_factor as i32).abs() * (STEER_TURN_RATE_MAX - STEER_TURN_RATE_MIN) as i32 / STEER_SPEED_RANGE as i32;
     let sp_a = sp_a as i16;
@@ -1476,22 +1484,22 @@ fn steer_decide(state: &mut SteerState, sp30: i16, angle: i16, cam_turn: i16) ->
     }
 }
 
-/// Synthesize the stick + camera inputs for a scripted driver
-/// that wants to steer toward `desired` (world bearing, radians)
-/// from `heading` (radians). Returns
-/// `(stick_x, stick_y, cam_heading_units, cam_yaw_deg)`.
-///
-/// The two camera inputs must satisfy the retail relation
-/// `sp30 = -cam_yaw` in s16 angle units (derived from `46F60.c`:
-/// `angle = (rel - cam_yaw) * 182` and `sp30 = -cam * 16 + 0x7FF0`,
-/// so `sp_e = angle - sp30 = rel * 182` only when
-/// `cam = (0x7FF0 + heading_units) / 16`). The minus-sign
-/// derivation (`(0x7FF0 - heading_units) / 16`, which makes
-/// `sp30 = +heading`) gives `sp_e = (rel - 2 * heading) * 182`:
-/// the model then reports ~zero error when the target is ~42
-/// degrees off-axis and the steer output chatters +80/-80 every
-/// frame with no net turn (observed in the level 11 lap run:
-/// the vehicle drove straight off the map).
+// Synthesize the stick + camera inputs for a scripted driver
+// that wants to steer toward `desired` (world bearing, radians)
+// from `heading` (radians). Returns
+// `(stick_x, stick_y, cam_heading_units, cam_yaw_deg)`.
+//
+// The two camera inputs must satisfy the retail relation
+// `sp30 = -cam_yaw` in s16 angle units (derived from `46F60.c`:
+// `angle = (rel - cam_yaw) * 182` and `sp30 = -cam * 16 + 0x7FF0`,
+// so `sp_e = angle - sp30 = rel * 182` only when
+// `cam = (0x7FF0 + heading_units) / 16`). The minus-sign
+// derivation (`(0x7FF0 - heading_units) / 16`, which makes
+// `sp30 = +heading`) gives `sp_e = (rel - 2 * heading) * 182`:
+// the model then reports ~zero error when the target is ~42
+// degrees off-axis and the steer output chatters +80/-80 every
+// frame with no net turn (observed in the level 11 lap run:
+// the vehicle drove straight off the map).
 pub fn driver_stick_inputs(heading: f32, desired: f32) -> (i8, i8, u16, f32) {
     let mut rel = desired - heading;
     while rel > core::f32::consts::PI {
@@ -1508,9 +1516,9 @@ pub fn driver_stick_inputs(heading: f32, desired: f32) -> (i8, i8, u16, f32) {
     (stick_x, stick_y, cam_heading_units, cam_yaw_deg)
 }
 
-/// `func_hd_code_8028B734`: stick + camera state -> steer/throttle.
-/// `cam_yaw_deg` is `D_hd_code_80364414`; `cam_turn` is
-/// `D_hd_code_8036443C`.
+// `func_hd_code_8028B734`: stick + camera state -> steer/throttle.
+// `cam_yaw_deg` is `D_hd_code_80364414`; `cam_turn` is
+// `D_hd_code_8036443C`.
 pub fn stick_steer(state: &mut SteerState, stick_x: i8, stick_y: i8, cam_yaw_deg: f32, cam_turn: i16) -> StickOutput {
     let angle = stick_angle_units(stick_x, stick_y, cam_yaw_deg);
     let mag = ((stick_x as i32 * stick_x as i32 + stick_y as i32 * stick_y as i32) as f32).sqrt() as i16;
@@ -1549,12 +1557,12 @@ pub fn stick_steer(state: &mut SteerState, stick_x: i8, stick_y: i8, cam_yaw_deg
 //    All in STORED integers (speed_stored = speed_port * 64).
 // ---------------------------------------------------------------------------
 
-/// Gear selection (func_802A7C28): n = 5 rows if grip == 1, else 7 - grip
-/// rows; minus 2 more if carrying. Scan rows in order; return the accel
-/// of the first row with lo <= speed <= hi, else 0. Rows pointer left
-/// past the last row looked at (not needed in the port).
-/// NOTE: grip 0 would give n = 7 (past the 5-row table) — clamp n to 5;
-/// normal materials give grip 1..5 -> n 2..5.
+// Gear selection (func_802A7C28): n = 5 rows if grip == 1, else 7 - grip
+// rows; minus 2 more if carrying. Scan rows in order; return the accel
+// of the first row with lo <= speed <= hi, else 0. Rows pointer left
+// past the last row looked at (not needed in the port).
+// NOTE: grip 0 would give n = 7 (past the 5-row table) — clamp n to 5;
+// normal materials give grip 1..5 -> n 2..5.
 pub fn gear_accel(speed_stored: i32, gears: &[GearRow; 5], grip: i32, carrying: bool) -> i32 {
     let mut n = if grip == 1 { 5 } else { 7 - grip };
     if carrying {
@@ -1574,24 +1582,24 @@ pub fn gear_accel(speed_stored: i32, gears: &[GearRow; 5], grip: i32, carrying: 
     0
 }
 
-/// Past the top (func_802A7AAC): rows[last].hi * stick_y / STICK_RANGE
-/// < speed — past the last row's highest, scaled by stick pushed forward.
+// Past the top (func_802A7AAC): rows[last].hi * stick_y / STICK_RANGE
+// < speed — past the last row's highest, scaled by stick pushed forward.
 pub fn past_top(speed_stored: i32, gears: &[GearRow; 5], stick_y: i32) -> bool {
     let last = &gears[4];
     last.hi * stick_y / STICK_RANGE < speed_stored
 }
 
-/// Past the bottom (func_802A7A1C): speed < rows[0].lo * stick_y /
-/// -STICK_RANGE — past the first row's lowest, scaled by stick pulled back.
+// Past the bottom (func_802A7A1C): speed < rows[0].lo * stick_y /
+// -STICK_RANGE — past the first row's lowest, scaled by stick pulled back.
 pub fn past_bottom(speed_stored: i32, gears: &[GearRow; 5], stick_y: i32) -> bool {
     let first = &gears[0];
     speed_stored < first.lo * stick_y / -STICK_RANGE
 }
 
-/// Drive factor (func_802A7D68): mode 0 -> wheels 0,1 driven (2 each if
-/// down); mode 1 -> wheel 2 (4 if down); mode 2 -> all three (wheel 2
-/// double: 1+1+2); mode 4 -> always 4; else (mode 3) -> 4 if any wheel
-/// down else 0. `air` is [wheel0, wheel1, wheel2] airborne.
+// Drive factor (func_802A7D68): mode 0 -> wheels 0,1 driven (2 each if
+// down); mode 1 -> wheel 2 (4 if down); mode 2 -> all three (wheel 2
+// double: 1+1+2); mode 4 -> always 4; else (mode 3) -> 4 if any wheel
+// down else 0. `air` is [wheel0, wheel1, wheel2] airborne.
 pub fn drive_factor(mode: i32, air: [bool; 3]) -> i32 {
     let down = |i: usize| if air[i] { 0 } else { 1 };
     match mode {
@@ -1609,11 +1617,11 @@ pub fn drive_factor(mode: i32, air: [bool; 3]) -> i32 {
     }
 }
 
-/// Brake toward zero by `brake` (stored units / port frame — the caller
-/// passes brake/2, because the retail brake is per game frame and the
-/// port applies it twice as often; see throttle_step). Returns the new
-/// speed. (func_802A785C's brake_to_zero; SPEED_STOP_STEP 8 is the
-/// coast rate, handled by coast_step.)
+// Brake toward zero by `brake` (stored units / port frame — the caller
+// passes brake/2, because the retail brake is per game frame and the
+// port applies it twice as often; see throttle_step). Returns the new
+// speed. (func_802A785C's brake_to_zero; SPEED_STOP_STEP 8 is the
+// coast rate, handled by coast_step.)
 pub fn brake_toward_zero(speed_stored: i32, brake_per_port_frame: i32) -> i32 {
     if speed_stored > 0 {
         (speed_stored - brake_per_port_frame).max(0)
@@ -1624,16 +1632,16 @@ pub fn brake_toward_zero(speed_stored: i32, brake_per_port_frame: i32) -> i32 {
     }
 }
 
-/// Throttle (func_802A785C), one port frame, in stored integers.
-/// `stick_y` in -80..80 (+ forward). `brake_z` = PAD_Z held.
-/// `carrying` = D_803ED40C (the port never carries in Phase A: false).
-/// Returns the new stored speed. The caller converts back to port units
-/// (/64) and stores it.
-/// Per-port-frame scaling: every stored-unit delta is HALVED (the retail
-/// value is per game frame; the port applies it twice per game frame),
-/// i.e. accel*step/2, brake/2, SPEED_OVER_GEARS_STEP 6 -> 3.
-/// Carrying clamp (half top gear row) is a VALUE clamp, not a delta, so
-/// it is applied unhalved.
+// Throttle (func_802A785C), one port frame, in stored integers.
+// `stick_y` in -80..80 (+ forward). `brake_z` = PAD_Z held.
+// `carrying` = D_803ED40C (the port never carries in Phase A: false).
+// Returns the new stored speed. The caller converts back to port units
+// (/64) and stores it.
+// Per-port-frame scaling: every stored-unit delta is HALVED (the retail
+// value is per game frame; the port applies it twice per game frame),
+// i.e. accel*step/2, brake/2, SPEED_OVER_GEARS_STEP 6 -> 3.
+// Carrying clamp (half top gear row) is a VALUE clamp, not a delta, so
+// it is applied unhalved.
 pub fn throttle_step(
     speed_stored: i32,
     stick_y: i32,
@@ -1692,8 +1700,8 @@ pub fn throttle_step(
     speed
 }
 
-/// Coast (func_802A77D0): only when STICK_Y == 0: speed toward 0 by
-/// SPEED_STOP_STEP 8/game-frame -> 4/port-frame, not past 0.
+// Coast (func_802A77D0): only when STICK_Y == 0: speed toward 0 by
+// SPEED_STOP_STEP 8/game-frame -> 4/port-frame, not past 0.
 pub fn coast_step(speed_stored: i32) -> i32 {
     brake_toward_zero(speed_stored, 4)
 }
@@ -1702,10 +1710,10 @@ pub fn coast_step(speed_stored: i32) -> i32 {
 // 6. Steering rate + turn chase (func_802A7E70 / 802A7FD8 / 802A8314)
 // ---------------------------------------------------------------------------
 
-/// Steering rate (per-module steer fns): speed/div (ground) or
-/// speed/div_air (a wheel in the air), or the fixed rate. The result is
-/// in stored units per game frame; the caller halves it for the port
-/// frame. `speed_stored` is the signed stored speed.
+// Steering rate (per-module steer fns): speed/div (ground) or
+// speed/div_air (a wheel in the air), or the fixed rate. The result is
+// in stored units per game frame; the caller halves it for the port
+// frame. `speed_stored` is the signed stored speed.
 pub fn steer_rate(params: &VehicleParams, speed_stored: i32, any_air: bool) -> i32 {
     if params.steer_div > 0.0 {
         let div = if any_air {
@@ -1724,9 +1732,9 @@ pub fn steer_rate(params: &VehicleParams, speed_stored: i32, any_air: bool) -> i
     }
 }
 
-/// Turn-rate override (func_802A8314): within RATE_OVERRIDE_FRAMES after
-/// the level start, level 11 (Skerries) uses rate 0xB3B0. `frames` is the
-/// port-frame count since the level (re)started.
+// Turn-rate override (func_802A8314): within RATE_OVERRIDE_FRAMES after
+// the level start, level 11 (Skerries) uses rate 0xB3B0. `frames` is the
+// port-frame count since the level (re)started.
 pub fn rate_override(level_id: u8, frames_since_start: u32, base_rate: i32) -> i32 {
     if level_id == RATE_OVERRIDE_LEVEL && frames_since_start < RATE_OVERRIDE_LEN_PORT {
         RATE_OVERRIDE_RATE
@@ -1735,9 +1743,9 @@ pub fn rate_override(level_id: u8, frames_since_start: u32, base_rate: i32) -> i
     }
 }
 
-/// Turn toward a target heading (12-bit units), the short way, not past
-/// it. Returns (new_heading_units, still_turning): still_turning is false
-/// exactly when the new heading EQUALS the target (it arrived).
+// Turn toward a target heading (12-bit units), the short way, not past
+// it. Returns (new_heading_units, still_turning): still_turning is false
+// exactly when the new heading EQUALS the target (it arrived).
 pub fn turn_toward_units(from: i32, target: i32, max_step: i32) -> (i32, bool) {
     let target = target.rem_euclid(0x1000);
     let mut diff = (target - from) % 0x1000;
@@ -1754,24 +1762,24 @@ pub fn turn_toward_units(from: i32, target: i32, max_step: i32) -> (i32, bool) {
     (new, new != target)
 }
 
-/// Turn chase (func_802A7FD8): step = rate * grip / speed (signed s32
-/// division of the unsigned product by the speed; negative speed gives a
-/// negative step, then |step| is used); turn the TURN heading toward the
-/// HEADING by |step|; if not turning and within TURN_SNAP, the MOVE
-/// heading snaps to the target directly. Operates on 12-bit-unit
-/// headings; the port converts radians <-> units at the boundary
-/// (units = heading_rad * 4096 / 2*PI).
-/// Returns (new_turn_units, new_move_units, turning).
-///
-/// READING NOTE (re-check verbatim 7FD8 on resume): the summary of the
-/// verbatim function says the MOVE heading is set to the target only on
-/// the snap, and otherwise `*turning = 1`. Read literally, the MOVE
-/// heading would never move when far from the target — so the port
-/// ALSO turns the MOVE heading toward the TURN heading by |step| each
-/// frame (the standard two-stage chase: HEADING <- TURN <- MOVE), with
-/// the snap when within TURN_SNAP. This converges and matches the
-/// physical intent (velocity direction lags facing). If the turning
-/// behaviour looks wrong, re-read 7FD8 verbatim in 62740.c and correct.
+// Turn chase (func_802A7FD8): step = rate * grip / speed (signed s32
+// division of the unsigned product by the speed; negative speed gives a
+// negative step, then |step| is used); turn the TURN heading toward the
+// HEADING by |step|; if not turning and within TURN_SNAP, the MOVE
+// heading snaps to the target directly. Operates on 12-bit-unit
+// headings; the port converts radians <-> units at the boundary
+// (units = heading_rad * 4096 / 2*PI).
+// Returns (new_turn_units, new_move_units, turning).
+//
+// READING NOTE (re-check verbatim 7FD8 on resume): the summary of the
+// verbatim function says the MOVE heading is set to the target only on
+// the snap, and otherwise `*turning = 1`. Read literally, the MOVE
+// heading would never move when far from the target — so the port
+// ALSO turns the MOVE heading toward the TURN heading by |step| each
+// frame (the standard two-stage chase: HEADING <- TURN <- MOVE), with
+// the snap when within TURN_SNAP. This converges and matches the
+// physical intent (velocity direction lags facing). If the turning
+// behaviour looks wrong, re-read 7FD8 verbatim in 62740.c and correct.
 pub fn turn_chase_units(
     rate: i32,
     speed_stored: i32,
@@ -1808,11 +1816,11 @@ pub fn turn_chase_units(
 // 7. Slope (func_802A83B8 / 802A843C / 802A8590)
 // ---------------------------------------------------------------------------
 
-/// Slope ratio (func_802A83B8): (wheel0 height now - wheel0 height last
-/// frame) / speed, in stored units. Dimensionless. In port units:
-/// ratio = dH_world / (2 * speed_port). Returns the previous ratio when
-/// all wheels are down but the speed is 0, or when a wheel is airborne
-/// the caller passes 0 (the JB sets ratio 0 when wheel 0 is up).
+// Slope ratio (func_802A83B8): (wheel0 height now - wheel0 height last
+// frame) / speed, in stored units. Dimensionless. In port units:
+// ratio = dH_world / (2 * speed_port). Returns the previous ratio when
+// all wheels are down but the speed is 0, or when a wheel is airborne
+// the caller passes 0 (the JB sets ratio 0 when wheel 0 is up).
 pub fn slope_ratio_port(dh_world: f32, speed_port: f32, prev: f32) -> f32 {
     if speed_port == 0.0 {
         prev
@@ -1821,10 +1829,10 @@ pub fn slope_ratio_port(dh_world: f32, speed_port: f32, prev: f32) -> f32 {
     }
 }
 
-/// Nearer-to-zero of the two height diffs (func_802A8590): a = h[0]-h[6],
-/// b = h[3]-h[6] (wheel 0/1 now minus wheel 2 now, stored units). In the
-/// port the heights are world units; the diff is passed in world units
-/// and the /div scaling happens in slope_step_port.
+// Nearer-to-zero of the two height diffs (func_802A8590): a = h[0]-h[6],
+// b = h[3]-h[6] (wheel 0/1 now minus wheel 2 now, stored units). In the
+// port the heights are world units; the diff is passed in world units
+// and the /div scaling happens in slope_step_port.
 pub fn nearer_diff(a: f32, b: f32) -> f32 {
     if a.abs() < b.abs() {
         a
@@ -1833,19 +1841,19 @@ pub fn nearer_diff(a: f32, b: f32) -> f32 {
     }
 }
 
-/// Slope (func_802A843C), one port frame. `speed_stored` in/out.
-/// limit: cap speed at 1.5x top gear row when limit != 0 (hi + hi>>1
-/// forward; lo + lo>>1 reverse — a VALUE clamp, unhalved).
-/// Any wheel airborne -> no change (return speed, flag 1).
-/// Else speed += (nearer_diff_world / div) * (-2.0), converted to stored
-/// (x64) and halved per port frame: the push per port frame is
-/// (diff_world / div) * -2.0 / 2 in port units = diff*64/div * -1 in
-/// stored units... CAREFUL: push_port_per_game_frame = diff/div * -2.0.
-/// Per port frame that is /2: diff/div * -1.0 port units = diff*64/div * -1
-/// stored units. Implemented in stored integers as below.
-/// Rolling friction toward 0: 3/game-frame (heavy) or 1 (light) -> /2.
-/// Returns (new_speed_stored, airborne_flag) where airborne_flag = 1
-/// means "any wheel airborne, no change applied".
+// Slope (func_802A843C), one port frame. `speed_stored` in/out.
+// limit: cap speed at 1.5x top gear row when limit != 0 (hi + hi>>1
+// forward; lo + lo>>1 reverse — a VALUE clamp, unhalved).
+// Any wheel airborne -> no change (return speed, flag 1).
+// Else speed += (nearer_diff_world / div) * (-2.0), converted to stored
+// (x64) and halved per port frame: the push per port frame is
+// (diff_world / div) * -2.0 / 2 in port units = diff*64/div * -1 in
+// stored units... CAREFUL: push_port_per_game_frame = diff/div * -2.0.
+// Per port frame that is /2: diff/div * -1.0 port units = diff*64/div * -1
+// stored units. Implemented in stored integers as below.
+// Rolling friction toward 0: 3/game-frame (heavy) or 1 (light) -> /2.
+// Returns (new_speed_stored, airborne_flag) where airborne_flag = 1
+// means "any wheel airborne, no change applied".
 pub fn slope_step(
     speed_stored: i32,
     limit: i32,
@@ -1885,10 +1893,10 @@ pub fn slope_step(
     (speed, 0)
 }
 
-/// Phased version of the friction part: call with friction = 2 then 1
-/// (heavy, alternating) or 1 then 0 (light, alternating) on successive
-/// port frames. `friction_phase` flips each call; the caller stores it
-/// on the VehicleState (add `pub friction_phase: bool`).
+// Phased version of the friction part: call with friction = 2 then 1
+// (heavy, alternating) or 1 then 0 (light, alternating) on successive
+// port frames. `friction_phase` flips each call; the caller stores it
+// on the VehicleState (add `pub friction_phase: bool`).
 pub fn friction_toward_zero(speed_stored: i32, friction: i32) -> i32 {
     brake_toward_zero(speed_stored, friction)
 }
@@ -1897,10 +1905,10 @@ pub fn friction_toward_zero(speed_stored: i32, friction: i32) -> i32 {
 // 8. Move (func_802A860C)
 // ---------------------------------------------------------------------------
 
-/// Move (func_802A860C): slope slows the speed: |rate| < 1 ->
-/// v * (1 - |rate|/2); >= 1 -> v / (|rate| * 2). The adjusted v is a
-/// LOCAL copy (not stored back). Forward = (sin, cos) of the move
-/// heading. Returns (dx, dz) in world units for this port frame.
+// Move (func_802A860C): slope slows the speed: |rate| < 1 ->
+// v * (1 - |rate|/2); >= 1 -> v / (|rate| * 2). The adjusted v is a
+// LOCAL copy (not stored back). Forward = (sin, cos) of the move
+// heading. Returns (dx, dz) in world units for this port frame.
 pub fn move_delta(move_heading_rad: f32, speed_port: f32, slope_ratio: f32) -> (f32, f32) {
     let r = slope_ratio.abs();
     let v = if r < 1.0 {
@@ -1916,20 +1924,20 @@ pub fn move_delta(move_heading_rad: f32, speed_port: f32, slope_ratio: f32) -> (
 //    802A9164 / 802A9B1C). Heights in world units; speeds in port units.
 // ---------------------------------------------------------------------------
 
-/// Fall drop: rise*t + GRAVITY*t^2 (port units). `gravity_port` =
-/// level_gravity * vehicle_factor / 128.
+// Fall drop: rise*t + GRAVITY*t^2 (port units). `gravity_port` =
+// level_gravity * vehicle_factor / 128.
 pub fn fall_drop(rise_port: f32, t: i32, gravity_port: f32) -> f32 {
     let tf = t as f32;
     rise_port * tf + gravity_port * tf * tf
 }
 
-/// Grip (func_802A9164): grip_part(m) = m if m < 100 else 2; grip =
-/// (g0+g1+g2)/3 integer division. Top material = max of the three.
-/// Materials: the raw terrain byte (DIRT 1, ROAD 2, GRASS 3, POND 5,
-/// GRAVEL 0x67=103 -> part 2). DEADLY 0x64 / DEADLY_ALWAYS 0x66: the
-/// port has no such materials in its terrain data (level 0 asserts only
-/// the 5 above), so the lose-level hook is dormant — the function still
-/// returns the top material so the caller can check.
+// Grip (func_802A9164): grip_part(m) = m if m < 100 else 2; grip =
+// (g0+g1+g2)/3 integer division. Top material = max of the three.
+// Materials: the raw terrain byte (DIRT 1, ROAD 2, GRASS 3, POND 5,
+// GRAVEL 0x67=103 -> part 2). DEADLY 0x64 / DEADLY_ALWAYS 0x66: the
+// port has no such materials in its terrain data (level 0 asserts only
+// the 5 above), so the lose-level hook is dormant — the function still
+// returns the top material so the caller can check.
 pub fn grip_from_materials(materials: [u8; 3]) -> (i32, u8) {
     let part = |m: u8| -> i32 {
         if (m as i32) < 100 {
@@ -1943,12 +1951,12 @@ pub fn grip_from_materials(materials: [u8; 3]) -> (i32, u8) {
     (grip, top)
 }
 
-/// One wheel's ground step (func_802A93B0), port units.
-/// `now` = wheel height last frame, `last` = height the frame before,
-/// `gravity_port` = level gravity * factor / 128.
-/// Returns (height, airborne, fall_rise, fall_ground, fall_frames).
-/// If there is no ground under the wheel (no triangle), the wheel is
-/// treated as having left the ground (fall starts from `now`).
+// One wheel's ground step (func_802A93B0), port units.
+// `now` = wheel height last frame, `last` = height the frame before,
+// `gravity_port` = level gravity * factor / 128.
+// Returns (height, airborne, fall_rise, fall_ground, fall_frames).
+// If there is no ground under the wheel (no triangle), the wheel is
+// treated as having left the ground (fall starts from `now`).
 pub fn wheel_ground_step(
     now: f32,
     last: f32,
@@ -1970,19 +1978,19 @@ pub fn wheel_ground_step(
     }
 }
 
-/// One wheel's air step (func_802A95A4 + 802A9710), port units.
-/// `fall_rise`/`fall_ground`/`fall_frames` are the wheel's fall state.
-/// `ground` = ground height under the wheel now (None = no ground).
-/// `jb_flying` = J-Bomb in FLY mode (pass-above rule applies).
-/// Returns (height, airborne, new_fall_rise, new_fall_ground,
-/// new_fall_frames, landed_hard). On landing, if the per-frame fall
-/// speed exceeds bounce_min (port units), the wheel bounces: it stays
-/// airborne with a fresh fall whose rise = speed/div (func_802A9710).
-/// NOTE on the landing speed: the verbatim 9710 computes
-/// y = |y - fall_drop(h, state-2)|, i.e. the drop difference over the
-/// last frame (the summary's reading mixes the ground height in; the
-/// port uses the dimensionally clean per-frame drop difference).
-/// Re-check verbatim 9710 on resume if bounce behaviour looks wrong.
+// One wheel's air step (func_802A95A4 + 802A9710), port units.
+// `fall_rise`/`fall_ground`/`fall_frames` are the wheel's fall state.
+// `ground` = ground height under the wheel now (None = no ground).
+// `jb_flying` = J-Bomb in FLY mode (pass-above rule applies).
+// Returns (height, airborne, new_fall_rise, new_fall_ground,
+// new_fall_frames, landed_hard). On landing, if the per-frame fall
+// speed exceeds bounce_min (port units), the wheel bounces: it stays
+// airborne with a fresh fall whose rise = speed/div (func_802A9710).
+// NOTE on the landing speed: the verbatim 9710 computes
+// y = |y - fall_drop(h, state-2)|, i.e. the drop difference over the
+// last frame (the summary's reading mixes the ground height in; the
+// port uses the dimensionally clean per-frame drop difference).
+// Re-check verbatim 9710 on resume if bounce behaviour looks wrong.
 pub fn wheel_air_step(
     fall_rise: f32,
     fall_ground: f32,
@@ -2026,7 +2034,7 @@ pub fn wheel_air_step(
 //     the new stored speed + the hit-frames counter (port frames).
 // ---------------------------------------------------------------------------
 
-/// Shared pattern: speed clamped to >= min first, then reversed+halved.
+// Shared pattern: speed clamped to >= min first, then reversed+halved.
 pub fn bounce_reverse_halve(speed_stored: i32, min: i32) -> i32 {
     let v = if speed_stored >= 0 {
         speed_stored.max(min)
@@ -2036,8 +2044,8 @@ pub fn bounce_reverse_halve(speed_stored: i32, min: i32) -> i32 {
     -v >> 1
 }
 
-/// Ballista: fwd clamped to 0x41..0x82, back to -0x4B..-0x25, reversed
-/// NOT halved.
+// Ballista: fwd clamped to 0x41..0x82, back to -0x4B..-0x25, reversed
+// NOT halved.
 pub fn bounce_ballista(speed_stored: i32) -> i32 {
     let v = if speed_stored >= 0 {
         speed_stored.clamp(0x41, 0x82)
@@ -2047,7 +2055,7 @@ pub fn bounce_ballista(speed_stored: i32) -> i32 {
     -v
 }
 
-/// Ramdozer: fwd 0x3E..0x7D, back -0x5A..-0x2D, reversed NOT halved.
+// Ramdozer: fwd 0x3E..0x7D, back -0x5A..-0x2D, reversed NOT halved.
 pub fn bounce_ramdozer(speed_stored: i32) -> i32 {
     let v = if speed_stored >= 0 {
         speed_stored.clamp(0x3E, 0x7D)
@@ -2057,13 +2065,13 @@ pub fn bounce_ramdozer(speed_stored: i32) -> i32 {
     -v
 }
 
-/// Barges: speed clamped >= 0x50 either way, then reversed+halved.
+// Barges: speed clamped >= 0x50 either way, then reversed+halved.
 pub fn bounce_barge(speed_stored: i32) -> i32 {
     bounce_reverse_halve(speed_stored, 0x50)
 }
 
-/// Apply the vehicle's bounce kind. Returns (new_speed_stored,
-/// hit_frames_port). hit_frames are doubled for the 60 Hz port.
+// Apply the vehicle's bounce kind. Returns (new_speed_stored,
+// hit_frames_port). hit_frames are doubled for the 60 Hz port.
 pub fn apply_hit_bounce(params: &VehicleParams, speed_stored: i32) -> (i32, u32) {
     let frames = (params.hit_frames * 2).max(0) as u32;
     let speed = match params.bounce {
@@ -2084,13 +2092,13 @@ pub fn apply_hit_bounce(params: &VehicleParams, speed_stored: i32) -> (i32, u32)
 //     speed in stored units. Fuel is a port-side f32 (0..100).
 // ---------------------------------------------------------------------------
 
-/// Returns (new_speed_stored, new_fuel). `boost_held` = PAD_L or PAD_R.
-/// If hit_frames_left > 0 the caller decrements it and skips the boost.
-/// Boost: fuel -= 4/game-frame (2/port), speed += 0x28 up to 0x190.
-/// Otherwise: speed above the top (0xFA) decays by 0x19/game-frame
-/// (12.5/port — integer: alternate 13/12, see note), fuel += 1/game
-/// frame (0.5/port). The caller must apply the alternating 13/12 decay;
-/// this helper takes the per-frame slow value.
+// Returns (new_speed_stored, new_fuel). `boost_held` = PAD_L or PAD_R.
+// If hit_frames_left > 0 the caller decrements it and skips the boost.
+// Boost: fuel -= 4/game-frame (2/port), speed += 0x28 up to 0x190.
+// Otherwise: speed above the top (0xFA) decays by 0x19/game-frame
+// (12.5/port — integer: alternate 13/12, see note), fuel += 1/game
+// frame (0.5/port). The caller must apply the alternating 13/12 decay;
+// this helper takes the per-frame slow value.
 pub fn skyfall_boost_step(
     speed_stored: i32,
     fuel: f32,
@@ -2146,23 +2154,23 @@ pub fn engine_pitch(vehicle_type: u8, speed_port: f32) -> f32 {
     0.5 + pre * scale
 }
 
-/// Chopper rotor pitch (func_802B98E0): 0.16 + 0.004 * speed (stored).
+// Chopper rotor pitch (func_802B98E0): 0.16 + 0.004 * speed (stored).
 pub fn chopper_rotor_pitch(speed_port: f32) -> f32 {
     0.16 + 0.004 * (speed_port * SPEED_DIV)
 }
 
-/// Carrier engine pitch (func_802BA6AC): 1.5 - 0.004 * speed (signed).
+// Carrier engine pitch (func_802BA6AC): 1.5 - 0.004 * speed (signed).
 pub fn carrier_engine_pitch(speed_port: f32) -> f32 {
     1.5 - 0.004 * (speed_port * SPEED_DIV)
 }
 
 // ---------------------------------------------------------------------------
-/// Input for one physics frame: the raw stick (-80..80, as the
-/// retail step consumes it — `46F60.c` outputs steer +/-0x50 and
-/// the throttle magnitude; the driver passes those through, the
-/// real-player path passes the scaled gamepad stick), the Z brake,
-/// the L/R boost (Skyfall boost / J-Bomb jets), and the 46F60
-/// turn-lock state (which forces the steer rate to 200).
+// Input for one physics frame: the raw stick (-80..80, as the
+// retail step consumes it — `46F60.c` outputs steer +/-0x50 and
+// the throttle magnitude; the driver passes those through, the
+// real-player path passes the scaled gamepad stick), the Z brake,
+// the L/R boost (Skyfall boost / J-Bomb jets), and the 46F60
+// turn-lock state (which forces the steer rate to 200).
 pub struct VehicleInput {
     pub stick_x: i8,
     pub stick_y: i8,
@@ -2185,17 +2193,6 @@ impl Clone for VehicleInput {
     }
 }
 impl Copy for VehicleInput {}
-impl core::fmt::Debug for VehicleInput {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("VehicleInput")
-            .field("stick_x", &self.stick_x)
-            .field("stick_y", &self.stick_y)
-            .field("brake", &self.brake)
-            .field("boost", &self.boost)
-            .field("turn_lock", &self.turn_lock)
-            .finish()
-    }
-}
 impl Default for VehicleInput {
     fn default() -> Self {
         Self {
@@ -2208,54 +2205,54 @@ impl Default for VehicleInput {
     }
 }
 
-/// Live vehicle state (positions in file units).
+// Live vehicle state (positions in file units).
 pub struct VehicleState {
     pub vehicle_type: u8,
     pub pos: [f32; 3],
     pub vel: [f32; 3],
-    /// Facing heading (radians; the retail HEADING, set by steering).
+    // Facing heading (radians; the retail HEADING, set by steering).
     pub heading: f32,
-    /// Turn heading (radians; the retail TURN heading, chased by MOVE).
+    // Turn heading (radians; the retail TURN heading, chased by MOVE).
     pub heading_turn: f32,
-    /// Move heading (radians; the retail MOVE heading — velocity direction).
+    // Move heading (radians; the retail MOVE heading — velocity direction).
     pub heading_move: f32,
-    /// True while the turn chase is still converging.
+    // True while the turn chase is still converging.
     pub turning: bool,
-    /// Signed speed along the move heading (port units / frame).
+    // Signed speed along the move heading (port units / frame).
     pub speed: f32,
     pub on_ground: bool,
     pub terrain_type: u8,
-    /// Max of the three wheel materials (grip input).
+    // Max of the three wheel materials (grip input).
     pub top_material: u8,
-    /// Level gravity (e.g. -4.0 normal, -2.0 planets).
+    // Level gravity (e.g. -4.0 normal, -2.0 planets).
     pub gravity: f32,
-    /// Grip 1..5 from the wheel materials (last frame).
+    // Grip 1..5 from the wheel materials (last frame).
     pub grip: i32,
-    /// Slope ratio (dimensionless, last frame).
+    // Slope ratio (dimensionless, last frame).
     pub slope_ratio: f32,
-    /// Wheel heights, world units (last frame).
+    // Wheel heights, world units (last frame).
     pub wheel_h: [f32; 3],
-    /// Wheel airborne flags (last frame).
+    // Wheel airborne flags (last frame).
     pub wheel_air: [bool; 3],
-    /// Wheel fall rise / ground / frame counter (last frame).
+    // Wheel fall rise / ground / frame counter (last frame).
     pub wheel_fall_rise: [f32; 3],
     pub wheel_fall_ground: [f32; 3],
     pub wheel_fall_frames: [i32; 3],
-    /// Wheel heights the frame before last.
+    // Wheel heights the frame before last.
     pub wheel_last_h: [f32; 3],
-    /// Lazy wheel init done (from_spawn has no terrain).
+    // Lazy wheel init done (from_spawn has no terrain).
     pub wheels_init: bool,
-    /// Frame-start position/speed (bounce restore point).
+    // Frame-start position/speed (bounce restore point).
     pub saved_pos: [f32; 3],
     pub saved_speed: f32,
-    /// Throttle-off frames after a hit (port frames).
+    // Throttle-off frames after a hit (port frames).
     pub hit_frames_left: u32,
-    /// D_80367C10 level: gears doubled (levels 40/43/44/45/46, the
-    /// g_levelsWithIncreasedFOV list in 1D990.c).
+    // D_80367C10 level: gears doubled (levels 40/43/44/45/46, the
+    // g_levelsWithIncreasedFOV list in 1D990.c).
     pub gear_doubled: bool,
-    /// Skyfall boost fuel (0..100).
+    // Skyfall boost fuel (0..100).
     pub sky_fuel: f32,
-    /// J-Bomb mode + state.
+    // J-Bomb mode + state.
     pub jb_mode: JbMode,
     pub jb_low: f32,
     pub jb_high: f32,
@@ -2266,9 +2263,9 @@ pub struct VehicleState {
     pub jb_air_steer: i32,
     pub jb_was_airborne: bool,
     pub jb_slam_count: u32,
-    /// Rolling-friction phase (heavy 2/1, light 1/0 alternating).
+    // Rolling-friction phase (heavy 2/1, light 1/0 alternating).
     pub friction_phase: bool,
-    /// Port frames since the level (re)started (rate override).
+    // Port frames since the level (re)started (rate override).
     pub frames_since_start: u32,
     pub level_id: u8,
 }
@@ -2321,51 +2318,6 @@ impl Clone for VehicleState {
     }
 }
 impl Copy for VehicleState {}
-impl core::fmt::Debug for VehicleState {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("VehicleState")
-            .field("vehicle_type", &self.vehicle_type)
-            .field("pos", &self.pos)
-            .field("vel", &self.vel)
-            .field("heading", &self.heading)
-            .field("heading_turn", &self.heading_turn)
-            .field("heading_move", &self.heading_move)
-            .field("turning", &self.turning)
-            .field("speed", &self.speed)
-            .field("on_ground", &self.on_ground)
-            .field("terrain_type", &self.terrain_type)
-            .field("top_material", &self.top_material)
-            .field("gravity", &self.gravity)
-            .field("grip", &self.grip)
-            .field("slope_ratio", &self.slope_ratio)
-            .field("wheel_h", &self.wheel_h)
-            .field("wheel_air", &self.wheel_air)
-            .field("wheel_fall_rise", &self.wheel_fall_rise)
-            .field("wheel_fall_ground", &self.wheel_fall_ground)
-            .field("wheel_fall_frames", &self.wheel_fall_frames)
-            .field("wheel_last_h", &self.wheel_last_h)
-            .field("wheels_init", &self.wheels_init)
-            .field("saved_pos", &self.saved_pos)
-            .field("saved_speed", &self.saved_speed)
-            .field("hit_frames_left", &self.hit_frames_left)
-            .field("gear_doubled", &self.gear_doubled)
-            .field("sky_fuel", &self.sky_fuel)
-            .field("jb_mode", &self.jb_mode)
-            .field("jb_low", &self.jb_low)
-            .field("jb_high", &self.jb_high)
-            .field("jb_climb_frames", &self.jb_climb_frames)
-            .field("jb_air_frames", &self.jb_air_frames)
-            .field("jb_slam_frames", &self.jb_slam_frames)
-            .field("jb_land_frames", &self.jb_land_frames)
-            .field("jb_air_steer", &self.jb_air_steer)
-            .field("jb_was_airborne", &self.jb_was_airborne)
-            .field("jb_slam_count", &self.jb_slam_count)
-            .field("friction_phase", &self.friction_phase)
-            .field("frames_since_start", &self.frames_since_start)
-            .field("level_id", &self.level_id)
-            .finish()
-    }
-}
 impl Default for VehicleState {
     fn default() -> Self {
         Self {
@@ -2412,20 +2364,20 @@ impl Default for VehicleState {
     }
 }
 
-/// J-Bomb gear set by mode (func_802C5120 / 802C7F28): FLY/FALL use the
-/// fly set, WALK/LANDED/DROP/SLAM use the walk set.
+// J-Bomb gear set by mode (func_802C5120 / 802C7F28): FLY/FALL use the
+// fly set, WALK/LANDED/DROP/SLAM use the walk set.
 pub fn jbomb_gears(mode: JbMode) -> ([GearRow; 5], i32) {
     match mode {
-        JbMode::Fly | JbMode::Fall => (VEHICLE_PARAMS[9].gears, VEHICLE_PARAMS[9].brake),
+        JbMode::Fly | JbMode::Fall => (vehicle_params_entry(9).gears, vehicle_params_entry(9).brake),
         _ => (JB_WALK_GEARS, JB_WALK_BRAKE),
     }
 }
 
-/// Wheel offset (stored units -> world), rotated by the facing heading.
-/// Local +z is forward, local +x is the vehicle's right: at heading 0
-/// (facing +Z) the offset is unchanged; at heading 0x400 (facing +X)
-/// local forward (0,1) maps to world (1,0) and local right (1,0) maps
-/// to world (0,-1).
+// Wheel offset (stored units -> world), rotated by the facing heading.
+// Local +z is forward, local +x is the vehicle's right: at heading 0
+// (facing +Z) the offset is unchanged; at heading 0x400 (facing +X)
+// local forward (0,1) maps to world (1,0) and local right (1,0) maps
+// to world (0,-1).
 fn wheel_offset_world(params: &VehicleParams, wheel: usize, heading: f32) -> (f32, f32) {
     let lx = params.wheels[wheel * 2] as f32 / 32.0;
     let lz = params.wheels[wheel * 2 + 1] as f32 / 32.0;
@@ -2479,8 +2431,8 @@ impl VehicleState {
         }
     }
 
-    /// J-Bomb jump: set the wheel fall state so the wheels step flies
-    /// the vehicle upward with initial rise `push` (port units/frame).
+    // J-Bomb jump: set the wheel fall state so the wheels step flies
+    // the vehicle upward with initial rise `push` (port units/frame).
     fn jbomb_jump(&mut self, push: f32) {
         let mut i = 0usize;
         while i < 3 {
@@ -2492,15 +2444,15 @@ impl VehicleState {
         }
     }
 
-    /// J-Bomb mode machine (func_802C5120 / 802C61F0 / 802C6DAC), one
-    /// port frame. `airborne` is last frame's wheel-0 state; the
-    /// gravity used for the in-air jet is passed in. Returns the
-    /// (possibly touch-down-clamped) stored speed.
-    ///
-    /// Interpretation notes (see PLAN.md): the air-frames counter
-    /// sends the JB to FALL only when boost is NOT held — while the
-    /// driver holds the jets the JB keeps flying; the WALK throttle
-    /// is coast (PHASE_A_PLAN.md §3 step 7, literal).
+    // J-Bomb mode machine (func_802C5120 / 802C61F0 / 802C6DAC), one
+    // port frame. `airborne` is last frame's wheel-0 state; the
+    // gravity used for the in-air jet is passed in. Returns the
+    // (possibly touch-down-clamped) stored speed.
+    //
+    // Interpretation notes (see PLAN.md): the air-frames counter
+    // sends the JB to FALL only when boost is NOT held — while the
+    // driver holds the jets the JB keeps flying; the WALK throttle
+    // is coast (PHASE_A_PLAN.md §3 step 7, literal).
     fn jbomb_mode_step(
         &mut self,
         input: &VehicleInput,
@@ -2568,11 +2520,11 @@ impl VehicleState {
         speed_stored
     }
 
-    /// One 60 Hz physics frame (frame order per PHASE_A_PLAN.md §3).
-    /// All speed math is in stored integers (speed * 64); grip and
-    /// airborne are last frame's values (retail calls steer/throttle
-    /// before the wheel step). `terrain` is the level's parsed
-    /// terrain triangle list.
+    // One 60 Hz physics frame (frame order per PHASE_A_PLAN.md §3).
+    // All speed math is in stored integers (speed * 64); grip and
+    // airborne are last frame's values (retail calls steer/throttle
+    // before the wheel step). `terrain` is the level's parsed
+    // terrain triangle list.
     pub fn step(&mut self, input: &VehicleInput, terrain: &[TerrainTri]) {
         let is_jb = self.vehicle_type == 9;
         let is_skyfall = self.vehicle_type == 3;

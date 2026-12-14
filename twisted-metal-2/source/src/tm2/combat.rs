@@ -3,7 +3,7 @@
 // missiles (straight), homing missiles (track a target), napalm
 // (area fire), remote bombs, power missiles (heavy), and turbo
 // (a pickup, not a weapon). Pickups on an arena are fixed slots:
-// Holland has 25 pickup slots (reference/OpenTM2
+// HOLLAND has 25 pickup slots (reference/OpenTM2
 // docs/ARENA_LOADING.md); other arenas have their own counts.
 // Collision is sphere-based in fixed-point world units: two
 // vehicles collide when their centres are within 512 units on
@@ -17,12 +17,12 @@ pub const COLLIDE_DIST: i32 = 512;
 pub const PICKUP_MAX: usize = 32;
 
 pub enum WeaponKind {
-    MachineGun,
-    Missiles,
-    Homing,
-    Napalm,
-    RemoteBomb,
-    PowerMissiles,
+    MACHINE_GUN,
+    MISSILES,
+    HOMING,
+    NAPALM,
+    REMOTE_BOMB,
+    POWER_MISSILES,
     None,
 }
 
@@ -31,12 +31,12 @@ pub enum WeaponKind {
 impl Clone for WeaponKind {
     fn clone(&self) -> Self {
         match self {
-            Self::MachineGun => Self::MachineGun,
-            Self::Missiles => Self::Missiles,
-            Self::Homing => Self::Homing,
-            Self::Napalm => Self::Napalm,
-            Self::RemoteBomb => Self::RemoteBomb,
-            Self::PowerMissiles => Self::PowerMissiles,
+            Self::MACHINE_GUN => Self::MACHINE_GUN,
+            Self::MISSILES => Self::MISSILES,
+            Self::HOMING => Self::HOMING,
+            Self::NAPALM => Self::NAPALM,
+            Self::REMOTE_BOMB => Self::REMOTE_BOMB,
+            Self::POWER_MISSILES => Self::POWER_MISSILES,
             Self::None => Self::None,
         }
     }
@@ -47,12 +47,12 @@ impl Copy for WeaponKind {}
 impl PartialEq for WeaponKind {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::MachineGun, Self::MachineGun) => true,
-            (Self::Missiles, Self::Missiles) => true,
-            (Self::Homing, Self::Homing) => true,
-            (Self::Napalm, Self::Napalm) => true,
-            (Self::RemoteBomb, Self::RemoteBomb) => true,
-            (Self::PowerMissiles, Self::PowerMissiles) => true,
+            (Self::MACHINE_GUN, Self::MACHINE_GUN) => true,
+            (Self::MISSILES, Self::MISSILES) => true,
+            (Self::HOMING, Self::HOMING) => true,
+            (Self::NAPALM, Self::NAPALM) => true,
+            (Self::REMOTE_BOMB, Self::REMOTE_BOMB) => true,
+            (Self::POWER_MISSILES, Self::POWER_MISSILES) => true,
             (Self::None, Self::None) => true,
             _ => false,
         }
@@ -62,19 +62,19 @@ impl PartialEq for WeaponKind {
 impl fmt::Debug for WeaponKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::MachineGun => f.write_str("MachineGun"),
-            Self::Missiles => f.write_str("Missiles"),
-            Self::Homing => f.write_str("Homing"),
-            Self::Napalm => f.write_str("Napalm"),
-            Self::RemoteBomb => f.write_str("RemoteBomb"),
-            Self::PowerMissiles => f.write_str("PowerMissiles"),
+            Self::MACHINE_GUN => f.write_str("MACHINE_GUN"),
+            Self::MISSILES => f.write_str("MISSILES"),
+            Self::HOMING => f.write_str("HOMING"),
+            Self::NAPALM => f.write_str("NAPALM"),
+            Self::REMOTE_BOMB => f.write_str("REMOTE_BOMB"),
+            Self::POWER_MISSILES => f.write_str("POWER_MISSILES"),
             Self::None => f.write_str("None"),
         }
     }
 }
 
 
-pub struct Weapon {
+pub struct WEAPON {
     pub kind: WeaponKind,
     pub damage: i32,
     pub range: i32,
@@ -83,47 +83,47 @@ pub struct Weapon {
 
 // Manual Clone / Copy impls: the GamePKG source scanner rejects
 // derive attributes, so these are written out by hand.
-impl Clone for Weapon {
+impl Clone for WEAPON {
     fn clone(&self) -> Self {
         Self { kind: self.kind.clone(), damage: self.damage.clone(), range: self.range.clone(), ammo: self.ammo.clone() }
     }
 }
 
-impl Copy for Weapon {}
+impl Copy for WEAPON {}
 
 
 // Base damages, retail (TM2-Decomp weapon_launch.c
 // 801052BC, `weaponLaunchProjectile`: the damage is the
-// last argument of the fire call for the kind). Missiles 7
-// / Homing 10 were already retail, grounded in
+// last argument of the fire call for the kind). MISSILES 7
+// / HOMING 10 were already retail, grounded in
 // VANILLA_PLUS.md `bal_missiles` (the swap sets missile
-// 10 / homing 7, zero bits is retail). Napalm 10 (kind 5,
-// energy kind 102), 30 for Mega Napalm (`weap->mega_napalm`,
-// set by the MEGA pickup); PowerMissiles 15 (kind 4);
+// 10 / homing 7, zero bits is retail). NAPALM 10 (kind 5,
+// energy kind 102), 30 for Mega NAPALM (`weap->mega_napalm`,
+// set by the MEGA pickup); POWER_MISSILES 15 (kind 4);
 // freeze missile 7 (energy kind 100, an energy attack with
 // no port weapon kind). Machine gun 2 is the port's
 // weak/fast value: retail is 1 per bullet (3 mega), half
 // the hits applying (AI_VS_AI.md section 3), but the port
 // fires one abstract shot per trigger pull, not per bullet.
-// RemoteBomb has no direct damage: retail places a bomb
+// REMOTE_BOMB has no direct damage: retail places a bomb
 // and detonates it with area damage (portSpecialBomb +
 // areaDamage 8010B5C4, big == 1), so weapon_stats reports
 // 0 here and fire_weapon refuses it - see fire_remote_bomb.
-pub fn weapon_stats(kind: WeaponKind) -> Weapon {
-    if kind == WeaponKind::MachineGun {
-        Weapon { kind: kind, damage: 2, range: 4096, ammo: -1 }
-    } else if kind == WeaponKind::Missiles {
-        Weapon { kind: kind, damage: 7, range: 8192, ammo: 10 }
-    } else if kind == WeaponKind::Homing {
-        Weapon { kind: kind, damage: 10, range: 8192, ammo: 5 }
-    } else if kind == WeaponKind::Napalm {
-        Weapon { kind: kind, damage: 10, range: 4096, ammo: 5 }
-    } else if kind == WeaponKind::RemoteBomb {
-        Weapon { kind: kind, damage: 0, range: 0, ammo: 3 }
-    } else if kind == WeaponKind::PowerMissiles {
-        Weapon { kind: kind, damage: 15, range: 8192, ammo: 3 }
+pub fn weapon_stats(kind: WeaponKind) -> WEAPON {
+    if kind == WeaponKind::MACHINE_GUN {
+        WEAPON { kind: kind, damage: 2, range: 4096, ammo: -1 }
+    } else if kind == WeaponKind::MISSILES {
+        WEAPON { kind: kind, damage: 7, range: 8192, ammo: 10 }
+    } else if kind == WeaponKind::HOMING {
+        WEAPON { kind: kind, damage: 10, range: 8192, ammo: 5 }
+    } else if kind == WeaponKind::NAPALM {
+        WEAPON { kind: kind, damage: 10, range: 4096, ammo: 5 }
+    } else if kind == WeaponKind::REMOTE_BOMB {
+        WEAPON { kind: kind, damage: 0, range: 0, ammo: 3 }
+    } else if kind == WeaponKind::POWER_MISSILES {
+        WEAPON { kind: kind, damage: 15, range: 8192, ammo: 3 }
     } else {
-        Weapon { kind: kind, damage: 0, range: 0, ammo: 0 }
+        WEAPON { kind: kind, damage: 0, range: 0, ammo: 0 }
     }
 }
 
@@ -195,19 +195,19 @@ pub fn ram_damage(target: &mut Vehicle, amount: i32, attacker: &Vehicle) {
 pub fn fire_weapon(attacker: &Vehicle, target: &mut Vehicle, kind: WeaponKind) -> i32 {
     // Remote bombs have no direct hit: they are placed and
     // detonated with area damage (fire_remote_bomb).
-    if kind == WeaponKind::RemoteBomb {
+    if kind == WeaponKind::REMOTE_BOMB {
         return 0;
     }
     let w = weapon_stats(kind);
     if w.damage == 0 {
         return 0;
     }
-    // Mega Napalm (weapon_launch.c 801052BC): a napalm shot
+    // Mega NAPALM (weapon_launch.c 801052BC): a napalm shot
     // fired with weap->mega_napalm set deals 30, not 10.
     // The flag is consumed by the shot; the match loop
     // clears it on the attacker's record after firing (the
     // decomp restores the flag around the launch call).
-    let base = if kind == WeaponKind::Napalm && attacker.mega_napalm { 30 } else { w.damage };
+    let base = if kind == WeaponKind::NAPALM && attacker.mega_napalm { 30 } else { w.damage };
     let dx = target.position[0] - attacker.position[0];
     let dz = target.position[2] - attacker.position[2];
     let d2 = dx * dx + dz * dz;
@@ -254,7 +254,7 @@ pub fn fire_remote_bomb(vehicles: &mut [Vehicle; MAX_CARS_IN_MATCH], count: usiz
         let pos = vehicles[slot].position;
         vehicles[slot].bomb_out = true;
         vehicles[slot].bomb_pos = pos;
-        if let Some(s) = weapon_ammo_slot(WeaponKind::RemoteBomb) {
+        if let Some(s) = weapon_ammo_slot(WeaponKind::REMOTE_BOMB) {
             vehicles[slot].ammo[s] = vehicles[slot].ammo[s] + 1;
         }
         return 0;
@@ -314,12 +314,12 @@ pub fn nearest_opponent(vehicles: &[Vehicle], count: usize, slot: usize) -> Opti
 // collect_pickup from `weapon as u32`). Anything outside the
 // table is None, which fire_weapon refuses.
 pub fn weapon_kind_from_u32(w: u32) -> WeaponKind {
-    if w == 0 { WeaponKind::MachineGun }
-    else if w == 1 { WeaponKind::Missiles }
-    else if w == 2 { WeaponKind::Homing }
-    else if w == 3 { WeaponKind::Napalm }
-    else if w == 4 { WeaponKind::RemoteBomb }
-    else if w == 5 { WeaponKind::PowerMissiles }
+    if w == 0 { WeaponKind::MACHINE_GUN }
+    else if w == 1 { WeaponKind::MISSILES }
+    else if w == 2 { WeaponKind::HOMING }
+    else if w == 3 { WeaponKind::NAPALM }
+    else if w == 4 { WeaponKind::REMOTE_BOMB }
+    else if w == 5 { WeaponKind::POWER_MISSILES }
     else { WeaponKind::None }
 }
 
@@ -558,7 +558,7 @@ pub fn shadow_splash_damage(dist_port: i32) -> i32 {
     if dmg < 0 { 0 } else { dmg }
 }
 
-// Weapon ammo tracking (weapon_tick.c 8010388C,
+// WEAPON ammo tracking (weapon_tick.c 8010388C,
 // pickup_apply.c 8010AFC8, arena_load_register.c
 // pickupSlotsReset 8010AE04). The port's ammo slots are
 // Vehicle.ammo: [0] specials, [1] missiles, [2] homing,
@@ -572,16 +572,16 @@ pub fn shadow_splash_damage(dist_port: i32) -> i32 {
 // of ammo[1..7]. The machine gun is not ammo-tracked
 // (infinite, as in retail UpdateGuns).
 pub fn weapon_ammo_slot(kind: WeaponKind) -> Option<usize> {
-    if kind == WeaponKind::Missiles { Some(1) }
-    else if kind == WeaponKind::Homing { Some(2) }
-    else if kind == WeaponKind::Napalm { Some(3) }
-    else if kind == WeaponKind::PowerMissiles { Some(4) }
-    else if kind == WeaponKind::RemoteBomb { Some(5) }
+    if kind == WeaponKind::MISSILES { Some(1) }
+    else if kind == WeaponKind::HOMING { Some(2) }
+    else if kind == WeaponKind::NAPALM { Some(3) }
+    else if kind == WeaponKind::POWER_MISSILES { Some(4) }
+    else if kind == WeaponKind::REMOTE_BOMB { Some(5) }
     else { None }
 }
 
 pub fn pickup_ammo_amount(kind: WeaponKind) -> i32 {
-    if kind == WeaponKind::Napalm { 1 } else { 2 }
+    if kind == WeaponKind::NAPALM { 1 } else { 2 }
 }
 
 pub fn ammo_capacity() -> i32 {
@@ -627,7 +627,7 @@ pub fn give_pickup_ammo(v: &mut Vehicle, kind: WeaponKind) -> bool {
 // (weapon_select.c: kind 8 or ammo[kind] <= 0 cannot fire;
 // weaponFireSelected decrements ammo[kind] on fire.)
 pub fn consume_ammo(v: &mut Vehicle, kind: WeaponKind) -> bool {
-    if kind == WeaponKind::MachineGun {
+    if kind == WeaponKind::MACHINE_GUN {
         return true;
     }
     if let Some(slot) = weapon_ammo_slot(kind) {
@@ -656,9 +656,9 @@ pub fn ai_ammo_reset(v: &mut Vehicle) {
 }
 
 pub enum PickupKind {
-    Health,
-    Turbo,
-    Weapon,
+    HEALTH,
+    TURBO,
+    WEAPON,
     None,
 }
 
@@ -667,9 +667,9 @@ pub enum PickupKind {
 impl Clone for PickupKind {
     fn clone(&self) -> Self {
         match self {
-            Self::Health => Self::Health,
-            Self::Turbo => Self::Turbo,
-            Self::Weapon => Self::Weapon,
+            Self::HEALTH => Self::HEALTH,
+            Self::TURBO => Self::TURBO,
+            Self::WEAPON => Self::WEAPON,
             Self::None => Self::None,
         }
     }
@@ -680,9 +680,9 @@ impl Copy for PickupKind {}
 impl PartialEq for PickupKind {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::Health, Self::Health) => true,
-            (Self::Turbo, Self::Turbo) => true,
-            (Self::Weapon, Self::Weapon) => true,
+            (Self::HEALTH, Self::HEALTH) => true,
+            (Self::TURBO, Self::TURBO) => true,
+            (Self::WEAPON, Self::WEAPON) => true,
             (Self::None, Self::None) => true,
             _ => false,
         }
@@ -692,9 +692,9 @@ impl PartialEq for PickupKind {
 impl fmt::Debug for PickupKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Health => f.write_str("Health"),
-            Self::Turbo => f.write_str("Turbo"),
-            Self::Weapon => f.write_str("Weapon"),
+            Self::HEALTH => f.write_str("HEALTH"),
+            Self::TURBO => f.write_str("TURBO"),
+            Self::WEAPON => f.write_str("WEAPON"),
             Self::None => f.write_str("None"),
         }
     }
@@ -735,15 +735,15 @@ pub fn collect_pickup(v: &mut Vehicle, p: &mut Pickup) -> bool {
     }
     p.taken = true;
     p.respawn_frames = 600;
-    if p.kind == PickupKind::Health {
+    if p.kind == PickupKind::HEALTH {
         v.health = v.health + 25;
         if v.health > max_health(v.car) {
             v.health = max_health(v.car);
         }
-    } else if p.kind == PickupKind::Turbo {
+    } else if p.kind == PickupKind::TURBO {
         v.turbo = v.turbo + 3;
-    } else if p.kind == PickupKind::Weapon {
-        // Weapon pickups add ammo (pickup_apply.c 8010AFC8);
+    } else if p.kind == PickupKind::WEAPON {
+        // WEAPON pickups add ammo (pickup_apply.c 8010AFC8);
         // a full car does not consume the pickup.
         if !give_pickup_ammo(v, p.weapon) {
             p.taken = false;

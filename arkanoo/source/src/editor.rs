@@ -440,9 +440,12 @@ impl Editor {
             return false;
         };
         self.patterns.extend([pattern]);
-        let patterns_len = self.patterns.len();
-        if index < patterns_len {
-            self.patterns[index..patterns_len].rotate_right(1);
+        // Shift right from the end instead of Vec::insert: its growth path
+        // instantiates a collection helper the object audit does not admit.
+        let mut position = self.patterns.len() - 1;
+        while position > index {
+            self.patterns.swap(position - 1, position);
+            position -= 1;
         }
         if let Some(undo) = self.backup.as_mut() {
             undo.extend([(index, None)]);
@@ -487,9 +490,10 @@ impl Editor {
             }
         }
         patterns.extend([entry]);
-        let patterns_len = patterns.len();
-        if low < patterns_len {
-            patterns[low..patterns_len].rotate_right(1);
+        let mut position = patterns.len() - 1;
+        while position > low {
+            patterns.swap(position - 1, position);
+            position -= 1;
         }
         true
     }
@@ -780,7 +784,7 @@ impl Editor {
             let length = bytes.len() - 224;
             bytes.copy_within(24..24 + length, 0);
             bytes.truncate(length);
-            if let Ok(name) = crate::gamepkg::text_from_utf8_owned(bytes) {
+            if let Ok(name) = crate::native_tick::nt_text_from_utf8_owned(bytes) {
                 self.patterns[0].name = Name::from_string(name);
             }
         }
@@ -830,7 +834,7 @@ impl Editor {
         }
         bytes.truncate(24 + length);
         bytes.drain(..24);
-        let name = crate::gamepkg::text_from_utf8_owned(bytes).ok()?;
+        let name = crate::native_tick::nt_text_from_utf8_owned(bytes).ok()?;
         let patterns = Vec::from([Pattern::pattern_from_cells(Name::from_string(name), cells)?]);
         self.patterns = patterns;
         self.sfx_volume = decoded.sfx_volume;

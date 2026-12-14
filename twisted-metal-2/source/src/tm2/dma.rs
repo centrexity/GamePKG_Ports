@@ -54,7 +54,7 @@ pub fn walk_chain(memory: &[u32], start: usize) -> Vec<DmaPacket> {
         if is_terminator(next) {
             break;
         }
-        // Next is a word address in RAM; in this dev representation
+        // NEXT is a word address in RAM; in this dev representation
         // the word slice is the RAM image, so the address is the index.
         let next_index = next as usize;
         if next_index <= index {

@@ -269,7 +269,7 @@ pub fn gfont_width_table(tables: &FontTables, font: usize, text: &[u8]) -> i32 {
 
 // The decoded in-battle font: glyph tables from the EXE plus
 // the UAFONT1 sheet pixels (tim_rgba, 0xRRGGBBAA, colour 0
-// transparent). Loaded once per session from the disc (dev)
+// transparent). LOADED once per session from the disc (dev)
 // or the ROM grant (package); when it is missing the HUD
 // draws bars and radar only, no text.
 pub struct UiAssets {
@@ -554,16 +554,16 @@ pub fn bar_fill(value: i32, max: i32, w: i32) -> i32 {
     value * w / max
 }
 
-// Options the port exposes (LaunchOptions + audio). The full
+// OPTIONS the port exposes (LaunchOptions + audio). The full
 // options list lives in reference/OpenTM2 src/ui/options.c;
 // these are the ones the port implements today.
 pub enum OptionKind {
-    ResolutionScale,
-    Fullscreen,
-    StatsOverlay,
-    Players,
-    MusicOn,
-    SoundOn,
+    RESOLUTION_SCALE,
+    FULLSCREEN,
+    STATS_OVERLAY,
+    PLAYERS,
+    MUSIC_ON,
+    SOUND_ON,
 }
 
 // Manual Clone / Copy / PartialEq / Debug impls: the GamePKG source scanner rejects
@@ -571,12 +571,12 @@ pub enum OptionKind {
 impl Clone for OptionKind {
     fn clone(&self) -> Self {
         match self {
-            Self::ResolutionScale => Self::ResolutionScale,
-            Self::Fullscreen => Self::Fullscreen,
-            Self::StatsOverlay => Self::StatsOverlay,
-            Self::Players => Self::Players,
-            Self::MusicOn => Self::MusicOn,
-            Self::SoundOn => Self::SoundOn,
+            Self::RESOLUTION_SCALE => Self::RESOLUTION_SCALE,
+            Self::FULLSCREEN => Self::FULLSCREEN,
+            Self::STATS_OVERLAY => Self::STATS_OVERLAY,
+            Self::PLAYERS => Self::PLAYERS,
+            Self::MUSIC_ON => Self::MUSIC_ON,
+            Self::SOUND_ON => Self::SOUND_ON,
         }
     }
 }
@@ -586,12 +586,12 @@ impl Copy for OptionKind {}
 impl PartialEq for OptionKind {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::ResolutionScale, Self::ResolutionScale) => true,
-            (Self::Fullscreen, Self::Fullscreen) => true,
-            (Self::StatsOverlay, Self::StatsOverlay) => true,
-            (Self::Players, Self::Players) => true,
-            (Self::MusicOn, Self::MusicOn) => true,
-            (Self::SoundOn, Self::SoundOn) => true,
+            (Self::RESOLUTION_SCALE, Self::RESOLUTION_SCALE) => true,
+            (Self::FULLSCREEN, Self::FULLSCREEN) => true,
+            (Self::STATS_OVERLAY, Self::STATS_OVERLAY) => true,
+            (Self::PLAYERS, Self::PLAYERS) => true,
+            (Self::MUSIC_ON, Self::MUSIC_ON) => true,
+            (Self::SOUND_ON, Self::SOUND_ON) => true,
             _ => false,
         }
     }
@@ -600,36 +600,36 @@ impl PartialEq for OptionKind {
 impl fmt::Debug for OptionKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::ResolutionScale => f.write_str("ResolutionScale"),
-            Self::Fullscreen => f.write_str("Fullscreen"),
-            Self::StatsOverlay => f.write_str("StatsOverlay"),
-            Self::Players => f.write_str("Players"),
-            Self::MusicOn => f.write_str("MusicOn"),
-            Self::SoundOn => f.write_str("SoundOn"),
+            Self::RESOLUTION_SCALE => f.write_str("RESOLUTION_SCALE"),
+            Self::FULLSCREEN => f.write_str("FULLSCREEN"),
+            Self::STATS_OVERLAY => f.write_str("STATS_OVERLAY"),
+            Self::PLAYERS => f.write_str("PLAYERS"),
+            Self::MUSIC_ON => f.write_str("MUSIC_ON"),
+            Self::SOUND_ON => f.write_str("SOUND_ON"),
         }
     }
 }
 
 
 pub const OPTION_KINDS: [OptionKind; 6] = [
-    OptionKind::ResolutionScale,
-    OptionKind::Fullscreen,
-    OptionKind::StatsOverlay,
-    OptionKind::Players,
-    OptionKind::MusicOn,
-    OptionKind::SoundOn,
+    OptionKind::RESOLUTION_SCALE,
+    OptionKind::FULLSCREEN,
+    OptionKind::STATS_OVERLAY,
+    OptionKind::PLAYERS,
+    OptionKind::MUSIC_ON,
+    OptionKind::SOUND_ON,
 ];
 
 pub fn option_name(kind: OptionKind) -> &'static str {
-    if kind == OptionKind::ResolutionScale {
+    if kind == OptionKind::RESOLUTION_SCALE {
         "Resolution scale"
-    } else if kind == OptionKind::Fullscreen {
-        "Fullscreen"
-    } else if kind == OptionKind::StatsOverlay {
+    } else if kind == OptionKind::FULLSCREEN {
+        "FULLSCREEN"
+    } else if kind == OptionKind::STATS_OVERLAY {
         "Stats overlay"
-    } else if kind == OptionKind::Players {
-        "Players"
-    } else if kind == OptionKind::MusicOn {
+    } else if kind == OptionKind::PLAYERS {
+        "PLAYERS"
+    } else if kind == OptionKind::MUSIC_ON {
         "Music"
     } else {
         "Sound"

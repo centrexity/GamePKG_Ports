@@ -10,7 +10,7 @@
 // Arena order is the tournament order (reference/OpenTM2
 // docs/CUSTOM_TOURNAMENT.md: "its 8 arenas in order", and
 // docs/CUSTOM_BATTLE.md start points): Los Angeles, Moscow,
-// Paris, Amazonia, New York, Antarctica, Holland, Hong Kong.
+// Paris, Amazonia, New York, Antarctica, HOLLAND, Hong Kong.
 // The .DA files are NOT arena data: they are CD-DA music tracks,
 // one per audio track (reference/OpenTM2 src/runtime/cd_audio.c
 // and src/music/music.c). ARENA_MUSIC_DA below is the music
@@ -53,7 +53,7 @@ pub struct Menu {
 }
 
 pub fn new_menu() -> Menu {
-    Menu { screen: Mode::Title, car: 0, arena: 0, players: 1, confirmed: false }
+    Menu { screen: Mode::TITLE, car: 0, arena: 0, players: 1, confirmed: false }
 }
 
 pub fn arena_da_file(arena: usize) -> &'static str {
@@ -70,15 +70,15 @@ pub fn arena_music_da(arena: usize) -> &'static str {
 
 // One navigation step. Returns true when the screen changed.
 pub fn navigate(menu: &mut Menu, pad: &Pad) -> bool {
-    if menu.screen == Mode::Title {
+    if menu.screen == Mode::TITLE {
         if pad.start || pad.fire_weapon {
-            menu.screen = Mode::CarSelect;
+            menu.screen = Mode::CAR_SELECT;
             menu.confirmed = false;
             return true;
         }
         return false;
     }
-    if menu.screen == Mode::CarSelect {
+    if menu.screen == Mode::CAR_SELECT {
         if pad.steer_left || pad.reverse {
             menu.car = if menu.car == 0 { CAR_COUNT - 1 } else { menu.car - 1 };
             return true;
@@ -88,17 +88,17 @@ pub fn navigate(menu: &mut Menu, pad: &Pad) -> bool {
             return true;
         }
         if pad.select {
-            menu.screen = Mode::Title;
+            menu.screen = Mode::TITLE;
             return true;
         }
         if pad.start || pad.fire_weapon {
-            menu.screen = Mode::ArenaSelect;
+            menu.screen = Mode::ARENA_SELECT;
             menu.confirmed = false;
             return true;
         }
         return false;
     }
-    if menu.screen == Mode::ArenaSelect {
+    if menu.screen == Mode::ARENA_SELECT {
         if pad.steer_left || pad.reverse {
             menu.arena = if menu.arena == 0 { ARENA_COUNT - 1 } else { menu.arena - 1 };
             return true;
@@ -108,19 +108,19 @@ pub fn navigate(menu: &mut Menu, pad: &Pad) -> bool {
             return true;
         }
         if pad.select {
-            menu.screen = Mode::CarSelect;
+            menu.screen = Mode::CAR_SELECT;
             return true;
         }
         if pad.start || pad.fire_weapon {
-            menu.screen = Mode::Battle;
+            menu.screen = Mode::BATTLE;
             menu.confirmed = true;
             return true;
         }
         return false;
     }
-    if menu.screen == Mode::Results {
+    if menu.screen == Mode::RESULTS {
         if pad.start || pad.fire_weapon {
-            menu.screen = Mode::Title;
+            menu.screen = Mode::TITLE;
             menu.confirmed = false;
             return true;
         }

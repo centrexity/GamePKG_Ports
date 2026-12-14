@@ -10,7 +10,7 @@
 //     RGB15 0x7fff -> RGBA 0xffffffff.
 //   SPU VAG: block[2]=0x10 (shift 0, filter 0, nibble 1) decodes
 //     to sample 4096.
-// Results are recorded in TESTS.md by the dev launcher's
+// RESULTS are recorded in TESTS.md by the dev launcher's
 // --fidelity command, which runs these checks against the
 // real disc.
 

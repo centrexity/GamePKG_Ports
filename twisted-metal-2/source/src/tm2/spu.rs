@@ -158,7 +158,7 @@ impl Reverb {
         }
         self.write_pos = 0;
     }
-    pub fn process(&mut self, input: i16) -> i16 {
+    pub fn process_sample(&mut self, input: i16) -> i16 {
         if !self.enabled || self.delay_samples == 0 {
             return input;
         }
@@ -203,7 +203,7 @@ impl Spu {
         }
         let v = &mut self.voices[voice];
         if v.envelope_stage == 0 {
-            // Attack: linear to 0x7fff, rate from adsr_attack (0 = instant).
+            // ATTACK: linear to 0x7fff, rate from adsr_attack (0 = instant).
             let step: i32 = if v.adsr_attack == 0 { 0x7fff } else { (0x7fff / (v.adsr_attack as i32 + 1)) + 1 };
             v.envelope = v.envelope + step;
             if v.envelope >= 0x7fff {

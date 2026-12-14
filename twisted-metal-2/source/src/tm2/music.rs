@@ -8,7 +8,7 @@ use core::fmt;
 //
 // Track table (music.c): FRWYSUB Los Angeles, DISH Moscow,
 // PARIS Paris, LAVA Amazonia, RFNEW New York, GLACIER
-// Antarctica, DNMSWP Holland, HONG Hong Kong, SWAMP Suicide
+// Antarctica, DNMSWP HOLLAND, HONG Hong Kong, SWAMP Suicide
 // Swamp, CYBURBIA Cyburbia, ROOFTOPS Roof Tops, TMLEVELS Dark
 // Tooth (boss), TMLOGO title screen and menus, SHOWDOWN a
 // battle's final moments. The secret arenas play another
@@ -32,11 +32,11 @@ use core::fmt;
 pub const MUSIC_TRACK_COUNT: usize = 14;
 
 pub enum TrackSetting {
-    Disc,
-    File,
-    Random,
-    Order,
-    Off,
+    DISC,
+    FILE,
+    RANDOM,
+    ORDER,
+    OFF,
 }
 
 // Manual Clone / Copy / PartialEq / Debug impls: the GamePKG source scanner rejects
@@ -44,11 +44,11 @@ pub enum TrackSetting {
 impl Clone for TrackSetting {
     fn clone(&self) -> Self {
         match self {
-            Self::Disc => Self::Disc,
-            Self::File => Self::File,
-            Self::Random => Self::Random,
-            Self::Order => Self::Order,
-            Self::Off => Self::Off,
+            Self::DISC => Self::DISC,
+            Self::FILE => Self::FILE,
+            Self::RANDOM => Self::RANDOM,
+            Self::ORDER => Self::ORDER,
+            Self::OFF => Self::OFF,
         }
     }
 }
@@ -58,11 +58,11 @@ impl Copy for TrackSetting {}
 impl PartialEq for TrackSetting {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::Disc, Self::Disc) => true,
-            (Self::File, Self::File) => true,
-            (Self::Random, Self::Random) => true,
-            (Self::Order, Self::Order) => true,
-            (Self::Off, Self::Off) => true,
+            (Self::DISC, Self::DISC) => true,
+            (Self::FILE, Self::FILE) => true,
+            (Self::RANDOM, Self::RANDOM) => true,
+            (Self::ORDER, Self::ORDER) => true,
+            (Self::OFF, Self::OFF) => true,
             _ => false,
         }
     }
@@ -71,11 +71,11 @@ impl PartialEq for TrackSetting {
 impl fmt::Debug for TrackSetting {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Disc => f.write_str("Disc"),
-            Self::File => f.write_str("File"),
-            Self::Random => f.write_str("Random"),
-            Self::Order => f.write_str("Order"),
-            Self::Off => f.write_str("Off"),
+            Self::DISC => f.write_str("DISC"),
+            Self::FILE => f.write_str("FILE"),
+            Self::RANDOM => f.write_str("RANDOM"),
+            Self::ORDER => f.write_str("ORDER"),
+            Self::OFF => f.write_str("OFF"),
         }
     }
 }
@@ -109,20 +109,20 @@ impl fmt::Debug for MusicTrack {
 
 
 pub const MUSIC_TRACKS: [MusicTrack; MUSIC_TRACK_COUNT] = [
-    MusicTrack { da_stem: "FRWYSUB", name: "Los Angeles", setting: TrackSetting::Disc },
-    MusicTrack { da_stem: "DISH", name: "Moscow", setting: TrackSetting::Disc },
-    MusicTrack { da_stem: "PARIS", name: "Paris", setting: TrackSetting::Disc },
-    MusicTrack { da_stem: "LAVA", name: "Amazonia", setting: TrackSetting::Disc },
-    MusicTrack { da_stem: "RFNEW", name: "New York", setting: TrackSetting::Disc },
-    MusicTrack { da_stem: "GLACIER", name: "Antarctica", setting: TrackSetting::Disc },
-    MusicTrack { da_stem: "DNMSWP", name: "Holland", setting: TrackSetting::Disc },
-    MusicTrack { da_stem: "HONG", name: "Hong Kong", setting: TrackSetting::Disc },
-    MusicTrack { da_stem: "SWAMP", name: "Suicide Swamp", setting: TrackSetting::Disc },
-    MusicTrack { da_stem: "CYBURBIA", name: "Cyburbia", setting: TrackSetting::Disc },
-    MusicTrack { da_stem: "ROOFTOPS", name: "Roof Tops", setting: TrackSetting::Disc },
-    MusicTrack { da_stem: "TMLEVELS", name: "Dark Tooth", setting: TrackSetting::Disc },
-    MusicTrack { da_stem: "TMLOGO", name: "Menus", setting: TrackSetting::Disc },
-    MusicTrack { da_stem: "SHOWDOWN", name: "Showdown", setting: TrackSetting::Off },
+    MusicTrack { da_stem: "FRWYSUB", name: "Los Angeles", setting: TrackSetting::DISC },
+    MusicTrack { da_stem: "DISH", name: "Moscow", setting: TrackSetting::DISC },
+    MusicTrack { da_stem: "PARIS", name: "Paris", setting: TrackSetting::DISC },
+    MusicTrack { da_stem: "LAVA", name: "Amazonia", setting: TrackSetting::DISC },
+    MusicTrack { da_stem: "RFNEW", name: "New York", setting: TrackSetting::DISC },
+    MusicTrack { da_stem: "GLACIER", name: "Antarctica", setting: TrackSetting::DISC },
+    MusicTrack { da_stem: "DNMSWP", name: "HOLLAND", setting: TrackSetting::DISC },
+    MusicTrack { da_stem: "HONG", name: "Hong Kong", setting: TrackSetting::DISC },
+    MusicTrack { da_stem: "SWAMP", name: "Suicide Swamp", setting: TrackSetting::DISC },
+    MusicTrack { da_stem: "CYBURBIA", name: "Cyburbia", setting: TrackSetting::DISC },
+    MusicTrack { da_stem: "ROOFTOPS", name: "Roof Tops", setting: TrackSetting::DISC },
+    MusicTrack { da_stem: "TMLEVELS", name: "Dark Tooth", setting: TrackSetting::DISC },
+    MusicTrack { da_stem: "TMLOGO", name: "Menus", setting: TrackSetting::DISC },
+    MusicTrack { da_stem: "SHOWDOWN", name: "Showdown", setting: TrackSetting::OFF },
 ];
 
 // Tournament arena index (0..7) -> music track row.
@@ -183,8 +183,8 @@ pub const BOSS_TRACK: usize = 11;
 pub const SHOWDOWN_TRACK: usize = 13;
 
 pub enum AtEnd {
-    Repeat,
-    Next,
+    REPEAT,
+    NEXT,
 }
 
 // Manual Clone / Copy / PartialEq / Debug impls: the GamePKG source scanner rejects
@@ -192,8 +192,8 @@ pub enum AtEnd {
 impl Clone for AtEnd {
     fn clone(&self) -> Self {
         match self {
-            Self::Repeat => Self::Repeat,
-            Self::Next => Self::Next,
+            Self::REPEAT => Self::REPEAT,
+            Self::NEXT => Self::NEXT,
         }
     }
 }
@@ -203,8 +203,8 @@ impl Copy for AtEnd {}
 impl PartialEq for AtEnd {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::Repeat, Self::Repeat) => true,
-            (Self::Next, Self::Next) => true,
+            (Self::REPEAT, Self::REPEAT) => true,
+            (Self::NEXT, Self::NEXT) => true,
             _ => false,
         }
     }
@@ -213,8 +213,8 @@ impl PartialEq for AtEnd {
 impl fmt::Debug for AtEnd {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Repeat => f.write_str("Repeat"),
-            Self::Next => f.write_str("Next"),
+            Self::REPEAT => f.write_str("REPEAT"),
+            Self::NEXT => f.write_str("NEXT"),
         }
     }
 }
@@ -256,7 +256,7 @@ impl fmt::Debug for MusicState {
 
 
 pub fn new_music() -> MusicState {
-    MusicState { current: MENU_TRACK, setting: TrackSetting::Disc, showdown_on: false, showdown_setting: TrackSetting::Off, minion_on: false, at_end: AtEnd::Repeat, order_position: 0 }
+    MusicState { current: MENU_TRACK, setting: TrackSetting::DISC, showdown_on: false, showdown_setting: TrackSetting::OFF, minion_on: false, at_end: AtEnd::REPEAT, order_position: 0 }
 }
 
 // Start an arena's music. Returns the track row, or None for an
@@ -283,7 +283,7 @@ pub fn play_menu(music: &mut MusicState) -> usize {
 // showdown_on stays until a new round (0).
 pub fn showdown_play(music: &mut MusicState, on: bool) {
     music.showdown_on = on;
-    if on && music.showdown_setting != TrackSetting::Off {
+    if on && music.showdown_setting != TrackSetting::OFF {
         music.current = BOSS_TRACK;
     }
 }
@@ -295,10 +295,10 @@ pub fn minion_play(music: &mut MusicState, on: bool) {
     }
 }
 
-// Next / previous song on a track set to random or order.
+// NEXT / previous song on a track set to random or order.
 // Returns the new order position for order tracks.
 pub fn skip_song(music: &mut MusicState, step: i32) -> usize {
-    if music.setting == TrackSetting::Order || music.setting == TrackSetting::Random {
+    if music.setting == TrackSetting::ORDER || music.setting == TrackSetting::RANDOM {
         if step > 0 {
             music.order_position = music.order_position + 1;
         } else if step < 0 && music.order_position > 0 {
@@ -486,7 +486,7 @@ impl CddaPlayer {
 
 // When a song ends: repeat it, or play the next one.
 pub fn at_song_end(music: &mut MusicState) -> bool {
-    if music.at_end == AtEnd::Next {
+    if music.at_end == AtEnd::NEXT {
         music.order_position = music.order_position + 1;
         return true;
     }

@@ -1,31 +1,31 @@
-//! Software rasterizer for the in-game RSP/RDP path.
-//!
-//! This is the RDP reimplemented in Rust (via GamePKG's
-//! framebuffer): a 320x240 RGBA8 colour buffer plus a z-buffer,
-//! fed by the F3D interpreter (`crate::n64::f3d`). It implements
-//! the RDP behaviours the game relies on for level geometry:
-//!   - perspective-correct texture mapping (the RDP's signature
-//!     feature: s/w, t/w and 1/w are interpolated, then divided
-//!     per pixel), affine (screen-space) Gouraud shading,
-//!   - z-buffering (less-than compare, like the RDP's default),
-//!   - texture filtering: bilinear (G_TF_BILERP, the default)
-//!     or point (G_TF_POINT),
-//!   - the colour combiner in its general form,
-//!     colour = (A - B) * C + D, over the sources the game
-//!     uses (0, TEXEL0, PRIMITIVE, SHADE, ENVIRONMENT, 1),
-//!   - fog blending toward the fog colour,
-//!   - texture formats RGBA16, RGBA32, IA8, IA16, I8, CI8/CI4
-//!     (via a loaded TLUT), in the RDP's row-major decoded
-//!     layout (the blast decoder produces un-swizzled images;
-//!     decoded size = w * h * depth / 8, verified in
-//!     `crate::n64::blast`).
-//! The RDP works in 1/4-pixel subpixels; this rasterizer works
-//! in float screen space (the interpreter has already applied
-//! the viewport transform) and snaps to pixel centres.
+// Software rasterizer for the in-game RSP/RDP path.
+//
+// This is the RDP reimplemented in Rust (via GamePKG's
+// framebuffer): a 320x240 RGBA8 colour buffer plus a z-buffer,
+// fed by the F3D interpreter (`crate::n64::f3d`). It implements
+// the RDP behaviours the game relies on for level geometry:
+//   - perspective-correct texture mapping (the RDP's signature
+//     feature: s/w, t/w and 1/w are interpolated, then divided
+//     per pixel), affine (screen-space) Gouraud shading,
+//   - z-buffering (less-than compare, like the RDP's default),
+//   - texture filtering: bilinear (G_TF_BILERP, the default)
+//     or point (G_TF_POINT),
+//   - the colour combiner in its general form,
+//     colour = (A - B) * C + D, over the sources the game
+//     uses (0, TEXEL0, PRIMITIVE, SHADE, ENVIRONMENT, 1),
+//   - fog blending toward the fog colour,
+//   - texture formats RGBA16, RGBA32, IA8, IA16, I8, CI8/CI4
+//     (via a loaded TLUT), in the RDP's row-major decoded
+//     layout (the blast decoder produces un-swizzled images;
+//     decoded size = w * h * depth / 8, verified in
+//     `crate::n64::blast`).
+// The RDP works in 1/4-pixel subpixels; this rasterizer works
+// in float screen space (the interpreter has already applied
+// the viewport transform) and snaps to pixel centres.
 
 use crate::render::{FrameBuffer, FB_HEIGHT, FB_WIDTH};
 
-/// Texture formats (RDP `G_IM_FMT` / `G_IM_SIZ`).
+// Texture formats (RDP `G_IM_FMT` / `G_IM_SIZ`).
 pub const FMT_RGBA: u8 = 0;
 pub const FMT_YUV: u8 = 1;
 pub const FMT_CI: u8 = 2;
@@ -36,12 +36,12 @@ pub const SIZE_8B: u8 = 1;
 pub const SIZE_16B: u8 = 2;
 pub const SIZE_32B: u8 = 3;
 
-/// Combiner sources (`G_CCMUX_*` / `G_ACMUX_*` values, from
-/// `include/2.0D/PR/gbi.h`). Note the "0" constant is encoded
-/// as 31 in the 5-bit C slot, 15 in the 4-bit A/B slots and 7
-/// in the 3-bit D slot (truncation of `G_CCMUX_0` = 31) — the
-/// resolver below treats those as 0, and K4/K5 as 0 (the game
-/// leaves the K registers at 0 for level geometry).
+// Combiner sources (`G_CCMUX_*` / `G_ACMUX_*` values, from
+// `include/2.0D/PR/gbi.h`). Note the "0" constant is encoded
+// as 31 in the 5-bit C slot, 15 in the 4-bit A/B slots and 7
+// in the 3-bit D slot (truncation of `G_CCMUX_0` = 31) — the
+// resolver below treats those as 0, and K4/K5 as 0 (the game
+// leaves the K registers at 0 for level geometry).
 pub const MUX_COMBINED: u8 = 0;
 pub const MUX_TEXEL0: u8 = 1;
 pub const MUX_TEXEL1: u8 = 2;
@@ -57,21 +57,21 @@ pub const MUX_SHADE_ALPHA: u8 = 11;
 pub const MUX_ENV_ALPHA: u8 = 12;
 pub const MUX_K5: u8 = 15;
 pub const MUX_ZERO_C: u8 = 31;
-/// Alpha muxes: 0 COMBINED, 1 TEXEL0, 2 TEXEL1, 3 PRIMITIVE,
-/// 4 SHADE, 5 ENVIRONMENT, 6 = 1, 7 = 0 (`G_ACMUX_*`).
+// Alpha muxes: 0 COMBINED, 1 TEXEL0, 2 TEXEL1, 3 PRIMITIVE,
+// 4 SHADE, 5 ENVIRONMENT, 6 = 1, 7 = 0 (`G_ACMUX_*`).
 pub const AMUX_ONE: u8 = 6;
 pub const AMUX_ZERO: u8 = 7;
 
-/// A decoded texture, ready to sample. `data` is row-major in
-/// the texture's native format; `width`/`height` come from the
-/// tile's SETTILESIZE (the game is authoritative there).
+// A decoded texture, ready to sample. `data` is row-major in
+// the texture's native format; `width`/`height` come from the
+// tile's SETTILESIZE (the game is authoritative there).
 pub struct Texture {
     pub fmt: u8,
     pub size: u8,
     pub width: u16,
     pub height: u16,
     pub data: Vec<u8>,
-    /// TLUT for CI textures (RGBA16 entries, big-endian).
+    // TLUT for CI textures (RGBA16 entries, big-endian).
     pub tlut: Vec<u8>,
 }
 
@@ -89,21 +89,9 @@ impl Clone for Texture {
         }
     }
 }
-impl core::fmt::Debug for Texture {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("Texture")
-            .field("fmt", &self.fmt)
-            .field("size", &self.size)
-            .field("width", &self.width)
-            .field("height", &self.height)
-            .field("data", &self.data)
-            .field("tlut", &self.tlut)
-            .finish()
-    }
-}
 
 impl Texture {
-    /// Bytes per texel for this format/size.
+    // Bytes per texel for this format/size.
     pub fn bytes_per_texel(&self) -> usize {
         if self.size == SIZE_4B {
             0
@@ -116,7 +104,7 @@ impl Texture {
         }
     }
 
-    /// Sample one texel as (r, g, b, a) in 0..255.
+    // Sample one texel as (r, g, b, a) in 0..255.
     pub fn texel(&self, s: i32, t: i32) -> (u8, u8, u8, u8) {
         let w = self.width as i32;
         let h = self.height as i32;
@@ -215,25 +203,25 @@ impl Texture {
         }
     }
 
-    /// Bilinear sample at fractional texel coords.
+    // Bilinear sample at fractional texel coords.
     pub fn sample_bilinear(&self, s: f32, t: f32) -> (u8, u8, u8, u8) {
         let s0 = s.floor() as i32;
         let t0 = t.floor() as i32;
-        let fs = s - s0 as f32;
+        let frac_s = s - s0 as f32;
         let ft = t - t0 as f32;
         let (r00, g00, b00, a00) = self.texel(s0, t0);
         let (r10, g10, b10, a10) = self.texel(s0 + 1, t0);
         let (r01, g01, b01, a01) = self.texel(s0, t0 + 1);
         let (r11, g11, b11, a11) = self.texel(s0 + 1, t0 + 1);
         let lerp = |a: u8, b: u8, f: f32| -> u8 { (a as f32 + (b as f32 - a as f32) * f) as u8 };
-        let top_r = lerp(r00, r10, fs);
-        let top_g = lerp(g00, g10, fs);
-        let top_b = lerp(b00, b10, fs);
-        let top_a = lerp(a00, a10, fs);
-        let bot_r = lerp(r01, r11, fs);
-        let bot_g = lerp(g01, g11, fs);
-        let bot_b = lerp(b01, b11, fs);
-        let bot_a = lerp(a01, a11, fs);
+        let top_r = lerp(r00, r10, frac_s);
+        let top_g = lerp(g00, g10, frac_s);
+        let top_b = lerp(b00, b10, frac_s);
+        let top_a = lerp(a00, a10, frac_s);
+        let bot_r = lerp(r01, r11, frac_s);
+        let bot_g = lerp(g01, g11, frac_s);
+        let bot_b = lerp(b01, b11, frac_s);
+        let bot_a = lerp(a01, a11, frac_s);
         (
             lerp(top_r, bot_r, ft),
             lerp(top_g, bot_g, ft),
@@ -243,7 +231,7 @@ impl Texture {
     }
 }
 
-/// One screen-space vertex for the rasterizer.
+// One screen-space vertex for the rasterizer.
 pub struct ScreenVert {
     pub x: f32,
     pub y: f32,
@@ -278,25 +266,8 @@ impl Clone for ScreenVert {
     }
 }
 impl Copy for ScreenVert {}
-impl core::fmt::Debug for ScreenVert {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("ScreenVert")
-            .field("x", &self.x)
-            .field("y", &self.y)
-            .field("z", &self.z)
-            .field("w", &self.w)
-            .field("s", &self.s)
-            .field("t", &self.t)
-            .field("r", &self.r)
-            .field("g", &self.g)
-            .field("b", &self.b)
-            .field("a", &self.a)
-            .field("fog", &self.fog)
-            .finish()
-    }
-}
 
-/// Combiner state for one draw (colour + alpha).
+// Combiner state for one draw (colour + alpha).
 pub struct Combiner {
     pub a_rgb: u8,
     pub b_rgb: u8,
@@ -325,47 +296,33 @@ impl Clone for Combiner {
     }
 }
 impl Copy for Combiner {}
-impl core::fmt::Debug for Combiner {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("Combiner")
-            .field("a_rgb", &self.a_rgb)
-            .field("b_rgb", &self.b_rgb)
-            .field("c_rgb", &self.c_rgb)
-            .field("d_rgb", &self.d_rgb)
-            .field("a_a", &self.a_a)
-            .field("b_a", &self.b_a)
-            .field("c_a", &self.c_a)
-            .field("d_a", &self.d_a)
-            .finish()
-    }
-}
 
 impl Combiner {
-    /// (0, 0, 0, SHADE): flat vertex colour. The source
-    /// must sit in the D slot: (A-B)*C+D with C = 0 gives
-    /// 0 no matter what A is.
+    // (0, 0, 0, SHADE): flat vertex colour. The source
+    // must sit in the D slot: (A-B)*C+D with C = 0 gives
+    // 0 no matter what A is.
     pub fn shade() -> Combiner {
         Combiner { a_rgb: MUX_K5, b_rgb: MUX_K5, c_rgb: MUX_ZERO_C, d_rgb: MUX_SHADE, a_a: AMUX_ZERO, b_a: AMUX_ZERO, c_a: AMUX_ZERO, d_a: MUX_SHADE }
     }
-    /// (TEXEL0, 0, SHADE, 0): modulated texture.
+    // (TEXEL0, 0, SHADE, 0): modulated texture.
     pub fn texel_shade() -> Combiner {
         Combiner { a_rgb: MUX_TEXEL0, b_rgb: MUX_K5, c_rgb: MUX_SHADE, d_rgb: MUX_K4, a_a: MUX_TEXEL0, b_a: AMUX_ZERO, c_a: MUX_SHADE, d_a: AMUX_ZERO }
     }
-    /// (0, 0, 0, TEXEL0): raw texture.
+    // (0, 0, 0, TEXEL0): raw texture.
     pub fn texel() -> Combiner {
         Combiner { a_rgb: MUX_K5, b_rgb: MUX_K5, c_rgb: MUX_ZERO_C, d_rgb: MUX_TEXEL0, a_a: AMUX_ZERO, b_a: AMUX_ZERO, c_a: AMUX_ZERO, d_a: MUX_TEXEL0 }
     }
-    /// (0, 0, 0, PRIMITIVE): flat primitive colour.
+    // (0, 0, 0, PRIMITIVE): flat primitive colour.
     pub fn primitive() -> Combiner {
         Combiner { a_rgb: MUX_K5, b_rgb: MUX_K5, c_rgb: MUX_ZERO_C, d_rgb: MUX_PRIMITIVE, a_a: AMUX_ZERO, b_a: AMUX_ZERO, c_a: AMUX_ZERO, d_a: MUX_PRIMITIVE }
     }
 }
 
-/// How a combiner source is resolved to a value. `combined`
-/// is the previous cycle's output (0 for cycle 0); `texel1`
-/// is the second texture unit's texel (unused by the game for
-/// level geometry, treated as texel0's alpha sources only).
-fn mux_value(mux: u8, texel: (u8, u8, u8, u8), texel1: (u8, u8, u8, u8), shade: (u8, u8, u8, u8), prim: (u8, u8, u8, u8), env: (u8, u8, u8, u8), combined: (u8, u8, u8, u8), chan: usize) -> u8 {
+// How a combiner source is resolved to a value. `combined`
+// is the previous cycle's output (0 for cycle 0); `texel1`
+// is the second texture unit's texel (unused by the game for
+// level geometry, treated as texel0's alpha sources only).
+fn mux_value(mux: u8, texel: (u8, u8, u8, u8), texel1: (u8, u8, u8, u8), shade: (u8, u8, u8, u8), prim: (u8, u8, u8, u8), envelope: (u8, u8, u8, u8), combined: (u8, u8, u8, u8), chan: usize) -> u8 {
     let pick = |v: (u8, u8, u8, u8)| -> u8 {
         if chan == 0 {
             v.0
@@ -392,7 +349,7 @@ fn mux_value(mux: u8, texel: (u8, u8, u8, u8), texel1: (u8, u8, u8, u8), shade: 
         } else if mux == MUX_SHADE {
             shade.3
         } else if mux == MUX_ENVIRONMENT {
-            env.3
+            envelope.3
         } else if mux == AMUX_ONE {
             255
         } else {
@@ -409,7 +366,7 @@ fn mux_value(mux: u8, texel: (u8, u8, u8, u8), texel1: (u8, u8, u8, u8), shade: 
     } else if mux == MUX_SHADE {
         pick(shade)
     } else if mux == MUX_ENVIRONMENT {
-        pick(env)
+        pick(envelope)
     } else if mux == MUX_CENTER {
         128
     } else if mux == MUX_TEXEL0_ALPHA {
@@ -421,16 +378,16 @@ fn mux_value(mux: u8, texel: (u8, u8, u8, u8), texel1: (u8, u8, u8, u8), shade: 
     } else if mux == MUX_SHADE_ALPHA {
         shade.3
     } else if mux == MUX_ENV_ALPHA {
-        env.3
+        envelope.3
     } else {
         0
     }
 }
 
-/// The RDP combiner: colour = (A - B) * C + D, per channel.
-/// `combined` is the previous cycle's output (pass (0,0,0,0)
-/// for a 1-cycle combine).
-pub fn combine(comb: &Combiner, texel: (u8, u8, u8, u8), texel1: (u8, u8, u8, u8), shade: (u8, u8, u8, u8), prim: (u8, u8, u8, u8), env: (u8, u8, u8, u8), combined: (u8, u8, u8, u8)) -> (u8, u8, u8, u8) {
+// The RDP combiner: colour = (A - B) * C + D, per channel.
+// `combined` is the previous cycle's output (pass (0,0,0,0)
+// for a 1-cycle combine).
+pub fn combine(comb: &Combiner, texel: (u8, u8, u8, u8), texel1: (u8, u8, u8, u8), shade: (u8, u8, u8, u8), prim: (u8, u8, u8, u8), envelope: (u8, u8, u8, u8), combined: (u8, u8, u8, u8)) -> (u8, u8, u8, u8) {
     let mut out: [u8; 4] = [0; 4];
     let mut chan = 0usize;
     while chan < 4 {
@@ -439,10 +396,10 @@ pub fn combine(comb: &Combiner, texel: (u8, u8, u8, u8), texel1: (u8, u8, u8, u8
         } else {
             (comb.a_rgb, comb.b_rgb, comb.c_rgb, comb.d_rgb)
         };
-        let av = mux_value(a, texel, texel1, shade, prim, env, combined, chan) as f32;
-        let bv = mux_value(b, texel, texel1, shade, prim, env, combined, chan) as f32;
-        let cv = mux_value(c, texel, texel1, shade, prim, env, combined, chan) as f32;
-        let dv = mux_value(d, texel, texel1, shade, prim, env, combined, chan) as f32;
+        let av = mux_value(a, texel, texel1, shade, prim, envelope, combined, chan) as f32;
+        let bv = mux_value(b, texel, texel1, shade, prim, envelope, combined, chan) as f32;
+        let cv = mux_value(c, texel, texel1, shade, prim, envelope, combined, chan) as f32;
+        let dv = mux_value(d, texel, texel1, shade, prim, envelope, combined, chan) as f32;
         let mut v = (av - bv) * cv / 255.0 + dv;
         if v < 0.0 {
             v = 0.0;
@@ -456,20 +413,20 @@ pub fn combine(comb: &Combiner, texel: (u8, u8, u8, u8), texel1: (u8, u8, u8, u8
     (out[0], out[1], out[2], out[3])
 }
 
-/// Per-combiner evaluation plan (Phase 7, P1+P2).
-///
-/// For each channel, `fold_d[ch]` is `Some(d_mux)` when the channel
-/// output is exactly the D source: either C resolves to 0 (so
-/// `(A-B)*0/255+D = D`) or A and B are the same mux (so `(A-B) = 0`
-/// and the result is D). Both identities are exact in f32 for
-/// u8-valued sources (finite, no NaN/inf): `(av-bv)*0.0` is
-/// `0.0` (or `-0.0`, which still adds to `dv` exactly), and
-/// `0.0*cv/255.0+dv` is `dv`; `dv` is in 0..=255 so the clamp
-/// and the `as u8` truncation are identities. The `uses_*` flags
-/// say which per-pixel inputs the plan actually reads, so the
-/// rasterizer can skip the rest (texel samples, shade
-/// interpolation, s/t divisions) — an unused value never reaches
-/// any output.
+// Per-combiner evaluation plan (Phase 7, P1+P2).
+//
+// For each channel, `fold_d[ch]` is `Some(d_mux)` when the channel
+// output is exactly the D source: either C resolves to 0 (so
+// `(A-B)*0/255+D = D`) or A and B are the same mux (so `(A-B) = 0`
+// and the result is D). Both identities are exact in f32 for
+// u8-valued sources (finite, no NaN/inf): `(av-bv)*0.0` is
+// `0.0` (or `-0.0`, which still adds to `dv` exactly), and
+// `0.0*cv/255.0+dv` is `dv`; `dv` is in 0..=255 so the clamp
+// and the `as u8` truncation are identities. The `uses_*` flags
+// say which per-pixel inputs the plan actually reads, so the
+// rasterizer can skip the rest (texel samples, shade
+// interpolation, s/t divisions) — an unused value never reaches
+// any output.
 struct CombPlan {
     fold_d: [Option<u8>; 4],
     uses_tex0: bool,
@@ -492,28 +449,17 @@ impl Clone for CombPlan {
     }
 }
 impl Copy for CombPlan {}
-impl core::fmt::Debug for CombPlan {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("CombPlan")
-            .field("fold_d", &self.fold_d)
-            .field("uses_tex0", &self.uses_tex0)
-            .field("uses_tex1", &self.uses_tex1)
-            .field("uses_shade", &self.uses_shade)
-            .field("uses_combined", &self.uses_combined)
-            .finish()
-    }
-}
 
-/// Sources a mux can read, for the plan's `uses_*` accounting.
+// Sources a mux can read, for the plan's `uses_*` accounting.
 const SRC_NONE: u8 = 0;
 const SRC_TEX0: u8 = 1;
 const SRC_TEX1: u8 = 2;
 const SRC_SHADE: u8 = 3;
 const SRC_COMBINED: u8 = 4;
 
-/// Does this rgb-channel mux resolve to 0 for every input?
-/// Mirrors `mux_value`'s rgb branch: every mux id not listed
-/// there as a source or a constant falls through to 0.
+// Does this rgb-channel mux resolve to 0 for every input?
+// Mirrors `mux_value`'s rgb branch: every mux id not listed
+// there as a source or a constant falls through to 0.
 fn mux_rgb_is_zero(mux: u8) -> bool {
     !matches!(
         mux,
@@ -532,16 +478,16 @@ fn mux_rgb_is_zero(mux: u8) -> bool {
     )
 }
 
-/// Does this alpha-channel mux resolve to 0 for every input?
-/// Mirrors `mux_value`'s alpha branch: ids 0..=6 resolve to a
-/// source or to 255; anything else is 0.
+// Does this alpha-channel mux resolve to 0 for every input?
+// Mirrors `mux_value`'s alpha branch: ids 0..=6 resolve to a
+// source or to 255; anything else is 0.
 fn mux_a_is_zero(mux: u8) -> bool {
     mux > AMUX_ONE
 }
 
-/// Which per-pixel source a mux reads (`SRC_*`), or `SRC_NONE`
-/// for constants (0, 1, 128) and for the cycle-0 COMBINED input,
-/// which is the constant (0,0,0,0).
+// Which per-pixel source a mux reads (`SRC_*`), or `SRC_NONE`
+// for constants (0, 1, 128) and for the cycle-0 COMBINED input,
+// which is the constant (0,0,0,0).
 fn mux_source(mux: u8, chan: usize, is_cycle0: bool) -> u8 {
     if is_cycle0 && mux == MUX_COMBINED {
         return SRC_NONE;
@@ -637,43 +583,43 @@ fn plan_combiner(comb: &Combiner, is_cycle0: bool) -> CombPlan {
     }
 }
 
-/// Phase 8J (P8): combiner shapes the game actually uses.
-///
-/// A pixel-weighted census (5 profile levels, 360 frames
-/// each) found only five distinct (comb0, comb1) pairs, all
-/// reducing to one of four net formulas: texel*shade modulate
-/// with three alpha variants, or black with shade alpha. Each
-/// is evaluated with exact integer arithmetic (`eval_shape`),
-/// which is bit-identical to the f32 `(A-B)*C/255+D` formula.
-/// Anything else classifies as `Other` and uses the general
-/// `eval_combiner` path, so a combiner the census missed
-/// costs speed, never correctness.
-///
-/// Bit-exactness proof for the integer product `(t*s)/255`:
-/// the f32 formula computes `((t as f32 - 0.0) * s as f32)
-/// / 255.0 + 0.0`, clamped to [0, 255], then truncated to u8.
-/// `t*s <= 65025 < 2^24`, so the product is exact in f32;
-/// dividing by 255.0 rounds to the nearest f32, which is at
-/// most half an ulp (<= 2^-17 for values in [0, 255]) from the
-/// exact quotient `t*s/255`. That quotient is a multiple of
-/// 1/255, so its distance to the nearest integer is either 0
-/// (exact integer, where both agree) or >= 1/255 >> half an
-/// ulp — the f32 rounding can never cross an integer
-/// boundary, so truncating the rounded value equals the
-/// integer division. The same argument covers the alpha
-/// product `(texel.a*shade.a)/255`.
+// Phase 8J (P8): combiner shapes the game actually uses.
+//
+// A pixel-weighted census (5 profile levels, 360 frames
+// each) found only five distinct (comb0, comb1) pairs, all
+// reducing to one of four net formulas: texel*shade modulate
+// with three alpha variants, or black with shade alpha. Each
+// is evaluated with exact integer arithmetic (`eval_shape`),
+// which is bit-identical to the f32 `(A-B)*C/255+D` formula.
+// Anything else classifies as `Other` and uses the general
+// `eval_combiner` path, so a combiner the census missed
+// costs speed, never correctness.
+//
+// Bit-exactness proof for the integer product `(t*s)/255`:
+// the f32 formula computes `((t as f32 - 0.0) * s as f32)
+// / 255.0 + 0.0`, clamped to [0, 255], then truncated to u8.
+// `t*s <= 65025 < 2^24`, so the product is exact in f32;
+// dividing by 255.0 rounds to the nearest f32, which is at
+// most half an ulp (<= 2^-17 for values in [0, 255]) from the
+// exact quotient `t*s/255`. That quotient is a multiple of
+// 1/255, so its distance to the nearest integer is either 0
+// (exact integer, where both agree) or >= 1/255 >> half an
+// ulp — the f32 rounding can never cross an integer
+// boundary, so truncating the rounded value equals the
+// integer division. The same argument covers the alpha
+// product `(texel.a*shade.a)/255`.
 enum CombShape {
-    /// rgb = texel*shade, alpha = 0.
+    // rgb = texel*shade, alpha = 0.
     ModulateA0,
-    /// rgb = texel*shade, alpha = shade.a.
+    // rgb = texel*shade, alpha = shade.a.
     ModulateAShade,
-    /// rgb = texel*shade, alpha = texel.a*shade.a.
+    // rgb = texel*shade, alpha = texel.a*shade.a.
     ModulateAProd,
-    /// rgb = texel, alpha = shade.a.
+    // rgb = texel, alpha = shade.a.
     TexelAShade,
-    /// rgb = 0, alpha = shade.a.
+    // rgb = 0, alpha = shade.a.
     BlackAShade,
-    /// Not a fast shape: use eval_combiner.
+    // Not a fast shape: use eval_combiner.
     Other,
 }
 
@@ -692,18 +638,6 @@ impl Clone for CombShape {
     }
 }
 impl Copy for CombShape {}
-impl core::fmt::Debug for CombShape {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Self::ModulateA0 => f.write_str("ModulateA0"),
-            Self::ModulateAShade => f.write_str("ModulateAShade"),
-            Self::ModulateAProd => f.write_str("ModulateAProd"),
-            Self::TexelAShade => f.write_str("TexelAShade"),
-            Self::BlackAShade => f.write_str("BlackAShade"),
-            Self::Other => f.write_str("Other"),
-        }
-    }
-}
 impl PartialEq for CombShape {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
@@ -719,15 +653,15 @@ impl PartialEq for CombShape {
 }
 impl Eq for CombShape {}
 
-/// One channel's integer product, bit-identical to the f32
-/// combiner formula for the (A-0)*C+0 shape (see above).
+// One channel's integer product, bit-identical to the f32
+// combiner formula for the (A-0)*C+0 shape (see above).
 fn mul255(a: u8, b: u8) -> u8 {
     ((a as u32 * b as u32) / 255) as u8
 }
 
-/// Evaluate a fast-shape combiner. Only called for the four
-/// fast shapes (callers fall back to `eval_combiner` for
-/// `Other`).
+// Evaluate a fast-shape combiner. Only called for the four
+// fast shapes (callers fall back to `eval_combiner` for
+// `Other`).
 fn eval_shape(shape: CombShape, texel: (u8, u8, u8, u8), shade: (u8, u8, u8, u8)) -> (u8, u8, u8, u8) {
     match shape {
         CombShape::ModulateA0 => (
@@ -754,25 +688,25 @@ fn eval_shape(shape: CombShape, texel: (u8, u8, u8, u8), shade: (u8, u8, u8, u8)
     }
 }
 
-/// Does this rgb-channel mux resolve to 0 for every input?
-/// Cycle 0's COMBINED input is the constant (0,0,0,0).
+// Does this rgb-channel mux resolve to 0 for every input?
+// Cycle 0's COMBINED input is the constant (0,0,0,0).
 fn mux_rgb_zero(mux: u8, cycle0: bool) -> bool {
     (cycle0 && mux == MUX_COMBINED) || mux_rgb_is_zero(mux)
 }
 
-/// Does this alpha-channel mux resolve to 0 for every input?
+// Does this alpha-channel mux resolve to 0 for every input?
 fn mux_a_zero(mux: u8, cycle0: bool) -> bool {
     (cycle0 && mux == MUX_COMBINED) || mux_a_is_zero(mux)
 }
 
-/// A mux id, where COMBINED stands for `combined_as` (cycle 1
-/// of a 2-cycle combine whose cycle 0 passes a source
-/// through). `combined_as` is None in cycle 0.
+// A mux id, where COMBINED stands for `combined_as` (cycle 1
+// of a 2-cycle combine whose cycle 0 passes a source
+// through). `combined_as` is None in cycle 0.
 fn mux_is(mux: u8, want: u8, combined_as: Option<u8>) -> bool {
     mux == want || (mux == MUX_COMBINED && combined_as == Some(want))
 }
 
-/// (A-B)*C+D == X*Y, with A=X, B=0, C=Y, D=0.
+// (A-B)*C+D == X*Y, with A=X, B=0, C=Y, D=0.
 fn term_mul(
     a: u8,
     b: u8,
@@ -791,7 +725,7 @@ fn term_mul(
         && zero(d, cycle0)
 }
 
-/// (A-B)*C+D == X, with (C=0 or A=B) and D=X.
+// (A-B)*C+D == X, with (C=0 or A=B) and D=X.
 fn term_src(
     a: u8,
     b: u8,
@@ -806,16 +740,16 @@ fn term_src(
     (zero(c, cycle0) || a == b) && mux_is(d, x, combined_as)
 }
 
-/// (A-B)*C+D == 0: D is 0 and the (A-B)*C part is 0.
+// (A-B)*C+D == 0: D is 0 and the (A-B)*C part is 0.
 fn term_zero(a: u8, b: u8, c: u8, d: u8, cycle0: bool, alpha: bool) -> bool {
     let zero = if alpha { mux_a_zero } else { mux_rgb_zero };
     zero(d, cycle0) && (zero(c, cycle0) || a == b || (zero(a, cycle0) && zero(b, cycle0)))
 }
 
-/// Classify one cycle's combiner. `combined_as` is the source
-/// COMBINED stands for (Some(TEXEL0) for cycle 1 of a 2-cycle
-/// combine whose cycle 0 passes TEXEL0 through; None in
-/// cycle 0).
+// Classify one cycle's combiner. `combined_as` is the source
+// COMBINED stands for (Some(TEXEL0) for cycle 1 of a 2-cycle
+// combine whose cycle 0 passes TEXEL0 through; None in
+// cycle 0).
 fn classify_cycle(c: &Combiner, cycle0: bool, combined_as: Option<u8>) -> CombShape {
     if term_mul(c.a_rgb, c.b_rgb, c.c_rgb, c.d_rgb, MUX_TEXEL0, MUX_SHADE, cycle0, false, combined_as) {
         if term_zero(c.a_a, c.b_a, c.c_a, c.d_a, cycle0, true) {
@@ -840,10 +774,10 @@ fn classify_cycle(c: &Combiner, cycle0: bool, combined_as: Option<u8>) -> CombSh
     }
 }
 
-/// Classify a (comb0, comb1) pair into a fast shape. A 2-cycle
-/// combine is fast only when cycle 0 passes TEXEL0 through
-/// (rgb and alpha), so cycle 1's COMBINED input is TEXEL0 and
-/// the pair reduces to a single-cycle formula.
+// Classify a (comb0, comb1) pair into a fast shape. A 2-cycle
+// combine is fast only when cycle 0 passes TEXEL0 through
+// (rgb and alpha), so cycle 1's COMBINED input is TEXEL0 and
+// the pair reduces to a single-cycle formula.
 fn classify_combiner(comb0: &Combiner, comb1: Option<&Combiner>) -> CombShape {
     match comb1 {
         None => classify_cycle(comb0, true, None),
@@ -859,10 +793,10 @@ fn classify_combiner(comb0: &Combiner, comb1: Option<&Combiner>) -> CombShape {
     }
 }
 
-/// Evaluate a combiner through its plan. Bit-identical to
-/// `combine` for every input (folded channels return the D
-/// source, which the identities above prove equal to the full
-/// formula; non-folded channels run the identical arithmetic).
+// Evaluate a combiner through its plan. Bit-identical to
+// `combine` for every input (folded channels return the D
+// source, which the identities above prove equal to the full
+// formula; non-folded channels run the identical arithmetic).
 fn eval_combiner(
     plan: &CombPlan,
     comb: &Combiner,
@@ -870,7 +804,7 @@ fn eval_combiner(
     texel1: (u8, u8, u8, u8),
     shade: (u8, u8, u8, u8),
     prim: (u8, u8, u8, u8),
-    env: (u8, u8, u8, u8),
+    envelope: (u8, u8, u8, u8),
     combined: (u8, u8, u8, u8),
 ) -> (u8, u8, u8, u8) {
     let mut out: [u8; 4] = [0; 4];
@@ -881,13 +815,13 @@ fn eval_combiner(
         } else {
             (comb.a_rgb, comb.b_rgb, comb.c_rgb, comb.d_rgb)
         };
-        let dv = mux_value(d, texel, texel1, shade, prim, env, combined, chan) as f32;
+        let dv = mux_value(d, texel, texel1, shade, prim, envelope, combined, chan) as f32;
         let mut v = if plan.fold_d[chan].is_some() {
             dv
         } else {
-            let av = mux_value(a, texel, texel1, shade, prim, env, combined, chan) as f32;
-            let bv = mux_value(b, texel, texel1, shade, prim, env, combined, chan) as f32;
-            let cv = mux_value(c, texel, texel1, shade, prim, env, combined, chan) as f32;
+            let av = mux_value(a, texel, texel1, shade, prim, envelope, combined, chan) as f32;
+            let bv = mux_value(b, texel, texel1, shade, prim, envelope, combined, chan) as f32;
+            let cv = mux_value(c, texel, texel1, shade, prim, envelope, combined, chan) as f32;
             (av - bv) * cv / 255.0 + dv
         };
         if v < 0.0 {
@@ -903,9 +837,9 @@ fn eval_combiner(
 }
 
 
-/// Exact per-pixel inside test for one pixel centre, as the
-/// `draw_triangle` loop computes it (same expression, same
-/// order). Used by the row-span verification.
+// Exact per-pixel inside test for one pixel centre, as the
+// `draw_triangle` loop computes it (same expression, same
+// order). Used by the row-span verification.
 fn pixel_inside(v: &[ScreenVert; 3], area: f32, x: i32, y: i32) -> bool {
     let px = x as f32 + 0.5;
     let py = y as f32 + 0.5;
@@ -919,18 +853,18 @@ fn pixel_inside(v: &[ScreenVert; 3], area: f32, x: i32, y: i32) -> bool {
     }
 }
 
-/// Per-triangle row-span data (Phase 7, P6). For edge i,
-/// `e_i(px, py) = m_i * px + k_i(py)`; the x where `e_i = 0`
-/// is `bound_i(py) = alpha_i * py + beta_i`. A row's scan
-/// interval is the intersection of the three edge half-planes
-/// at `py = y + 0.5`, so the rasterizer visits the triangle's
-/// pixels instead of its whole bounding box (which is 3-4x
-/// larger than the triangle on the terrain's grazing-angle
-/// slivers). Edges with `|m_i| < 0.1` are skipped as bounds
-/// (dropping a constraint can only widen the span, never
-/// narrow it); horizontal edges (`m_i == 0`) are decided
-/// exactly per row, since their edge value is independent
-/// of px.
+// Per-triangle row-span data (Phase 7, P6). For edge i,
+// `e_i(px, py) = m_i * px + k_i(py)`; the x where `e_i = 0`
+// is `bound_i(py) = alpha_i * py + beta_i`. A row's scan
+// interval is the intersection of the three edge half-planes
+// at `py = y + 0.5`, so the rasterizer visits the triangle's
+// pixels instead of its whole bounding box (which is 3-4x
+// larger than the triangle on the terrain's grazing-angle
+// slivers). Edges with `|m_i| < 0.1` are skipped as bounds
+// (dropping a constraint can only widen the span, never
+// narrow it); horizontal edges (`m_i == 0`) are decided
+// exactly per row, since their edge value is independent
+// of px.
 struct RowSpan {
     m: [f32; 3],
     alpha: [f32; 3],
@@ -961,18 +895,18 @@ impl RowSpan {
         RowSpan { m, alpha, beta }
     }
 
-    /// Inclusive pixel range to scan for row `y`, or `None`
-    /// when the row is empty. `x0`/`x1` are the (exclusive)
-    /// bounding-box limits; the returned range stays inside
-    /// them. The interval is the half-plane intersection at
-    /// `py = y + 0.5` with NO safety margin (Phase 8J: the
-    /// margin was 2 px; the end-verification below expands
-    /// while a neighbour just outside passes the exact
-    /// per-pixel test, so the visited set always contains
-    /// every pixel the bounding-box scan would have accepted
-    /// regardless of margin — the margin only cost extra
-    /// edge-tested pixels). The per-pixel inside test itself
-    /// is unchanged, so pixels are bit-identical.
+    // Inclusive pixel range to scan for row `y`, or `None`
+    // when the row is empty. `x0`/`x1` are the (exclusive)
+    // bounding-box limits; the returned range stays inside
+    // them. The interval is the half-plane intersection at
+    // `py = y + 0.5` with NO safety margin (Phase 8J: the
+    // margin was 2 px; the end-verification below expands
+    // while a neighbour just outside passes the exact
+    // per-pixel test, so the visited set always contains
+    // every pixel the bounding-box scan would have accepted
+    // regardless of margin — the margin only cost extra
+    // edge-tested pixels). The per-pixel inside test itself
+    // is unchanged, so pixels are bit-identical.
     fn row(&self, v: &[ScreenVert; 3], area: f32, y: i32, x0: i32, x1: i32) -> Option<(i32, i32)> {
         if x0 >= x1 {
             return None;
@@ -1036,13 +970,13 @@ impl RowSpan {
     }
 }
 
-/// The rasterizer: colour buffer + z-buffer + draw calls.
-/// Phase 8L: one buffered triangle for the deferred
-/// (reverse-order) draw. Holds everything `draw_triangle`
-/// needs, with textures as indices into
-/// `DeferredDraw::textures` (deduped, owned clones) so the
-/// buffer owns all its data and can be replayed in any
-/// order after the display list has run.
+// The rasterizer: colour buffer + z-buffer + draw calls.
+// Phase 8L: one buffered triangle for the deferred
+// (reverse-order) draw. Holds everything `draw_triangle`
+// needs, with textures as indices into
+// `DeferredDraw::textures` (deduped, owned clones) so the
+// buffer owns all its data and can be replayed in any
+// order after the display list has run.
 pub struct DeferredTri {
     pub v: [ScreenVert; 3],
     pub tex: Option<u32>,
@@ -1051,7 +985,7 @@ pub struct DeferredTri {
     pub comb0: Combiner,
     pub comb1: Option<Combiner>,
     pub prim: (u8, u8, u8, u8),
-    pub env: (u8, u8, u8, u8),
+    pub envelope: (u8, u8, u8, u8),
     pub fog_on: bool,
     pub fog_color: (u8, u8, u8, u8),
     pub z_write: bool,
@@ -1070,7 +1004,7 @@ impl Clone for DeferredTri {
             comb0: self.comb0.clone(),
             comb1: self.comb1.clone(),
             prim: self.prim.clone(),
-            env: self.env.clone(),
+            envelope: self.envelope.clone(),
             fog_on: self.fog_on.clone(),
             fog_color: self.fog_color.clone(),
             z_write: self.z_write.clone(),
@@ -1078,32 +1012,14 @@ impl Clone for DeferredTri {
         }
     }
 }
-impl core::fmt::Debug for DeferredTri {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("DeferredTri")
-            .field("v", &self.v)
-            .field("tex", &self.tex)
-            .field("tex1", &self.tex1)
-            .field("bilinear", &self.bilinear)
-            .field("comb0", &self.comb0)
-            .field("comb1", &self.comb1)
-            .field("prim", &self.prim)
-            .field("env", &self.env)
-            .field("fog_on", &self.fog_on)
-            .field("fog_color", &self.fog_color)
-            .field("z_write", &self.z_write)
-            .field("z_test", &self.z_test)
-            .finish()
-    }
-}
 
-/// Phase 8L: the deferred-draw buffer for one pass
-/// (vehicle pass only). `textures` holds the distinct
-/// textures referenced by `tris`, deduped by content — a
-/// vehicle pass uses only a handful, so the table stays
-/// tiny and the per-triangle dedup is a few scalar
-/// compares (the full data memcmp runs only when the
-/// scalars match).
+// Phase 8L: the deferred-draw buffer for one pass
+// (vehicle pass only). `textures` holds the distinct
+// textures referenced by `tris`, deduped by content — a
+// vehicle pass uses only a handful, so the table stays
+// tiny and the per-triangle dedup is a few scalar
+// compares (the full data memcmp runs only when the
+// scalars match).
 pub struct DeferredDraw {
     pub tris: Vec<DeferredTri>,
     pub textures: Vec<Texture>,
@@ -1119,14 +1035,6 @@ impl Clone for DeferredDraw {
         }
     }
 }
-impl core::fmt::Debug for DeferredDraw {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("DeferredDraw")
-            .field("tris", &self.tris)
-            .field("textures", &self.textures)
-            .finish()
-    }
-}
 impl Default for DeferredDraw {
     fn default() -> Self {
         Self {
@@ -1137,8 +1045,8 @@ impl Default for DeferredDraw {
 }
 
 impl DeferredDraw {
-    /// Index of `tex` in the texture table, cloning it in
-    /// on first sight. `None` stays `None`.
+    // Index of `tex` in the texture table, cloning it in
+    // on first sight. `None` stays `None`.
     pub fn tex_index(&mut self, tex: Option<&Texture>) -> Option<u32> {
         let t = tex?;
         let mut i = 0usize;
@@ -1162,64 +1070,64 @@ impl DeferredDraw {
     }
 }
 
-/// Phase 8L (deferred reverse draw): the hierarchical
-/// resolved mask uses 16x16 tiles. The framebuffer is
-/// 320x240, so the grid is 20x15 (300 tiles) and every
-/// tile holds exactly 256 pixels — no partial-tile edge
-/// case. Tile indices are two shifts (16 is a power of
-/// two); the code below divides by the constant, which
-/// compiles to the same shifts.
+// Phase 8L (deferred reverse draw): the hierarchical
+// resolved mask uses 16x16 tiles. The framebuffer is
+// 320x240, so the grid is 20x15 (300 tiles) and every
+// tile holds exactly 256 pixels — no partial-tile edge
+// case. Tile indices are two shifts (16 is a power of
+// two); the code below divides by the constant, which
+// compiles to the same shifts.
 pub const DEFER_TILE: usize = 16;
 pub const DEFER_TILE_W: usize = FB_WIDTH / DEFER_TILE;
 pub const DEFER_TILE_H: usize = FB_HEIGHT / DEFER_TILE;
 pub const DEFER_TILE_FULL: u32 = (DEFER_TILE * DEFER_TILE) as u32;
 
 pub struct Rasterizer {
-    /// Phase 8L: the colour buffer is boxed — it is a
-    /// 307,200-byte inline array, and holding it by value
-    /// made every `Engine`/`F3dInterpreter`/`Rasterizer`
-    /// stack frame ~307 KB, which overflowed the test
-    /// thread's stack once two engines and a framebuffer
-    /// were live at once (the countdown test). Boxing it
-    /// drops `Engine` to ~4 KB on the stack; the pixels
-    /// and all behaviour are unchanged.
+    // Phase 8L: the colour buffer is boxed — it is a
+    // 307,200-byte inline array, and holding it by value
+    // made every `Engine`/`F3dInterpreter`/`Rasterizer`
+    // stack frame ~307 KB, which overflowed the test
+    // thread's stack once two engines and a framebuffer
+    // were live at once (the countdown test). Boxing it
+    // drops `Engine` to ~4 KB on the stack; the pixels
+    // and all behaviour are unchanged.
     pub fb: Box<FrameBuffer>,
     pub zbuf: Vec<f32>,
     pub triangles_drawn: u32,
     pub pixels_drawn: u32,
     pub scissor: (i32, i32, i32, i32),
-    /// Phase 7: pixels drawn per combiner class (reset per
-    /// frame by `clear`, like `pixels_drawn`): 0 = constant
-    /// colour, 1 = shade only, 2 = texel only, 3 = full
-    /// texel*shade modulate, 4 = other (incl. 2-cycle).
+    // Phase 7: pixels drawn per combiner class (reset per
+    // frame by `clear`, like `pixels_drawn`): 0 = constant
+    // colour, 1 = shade only, 2 = texel only, 3 = full
+    // texel*shade modulate, 4 = other (incl. 2-cycle).
     pub px_const: u64,
     pub px_shade: u64,
     pub px_texel: u64,
     pub px_modulate: u64,
     pub px_other: u64,
-    /// Pixels edge-tested per frame: bounding-box pixels before
-    /// P6, row-span pixels after (reset per frame by `clear`).
+    // Pixels edge-tested per frame: bounding-box pixels before
+    // P6, row-span pixels after (reset per frame by `clear`).
     pub px_tested: u64,
-    /// Pixels inside the triangle (before the z test).
+    // Pixels inside the triangle (before the z test).
     pub px_inside: u64,
-    /// Pixels drawn by 2-cycle triangles (both combiner cycles
-    /// run per pixel there).
+    // Pixels drawn by 2-cycle triangles (both combiner cycles
+    // run per pixel there).
     pub px_2cycle: u64,
-    /// Phase 8K: per-(z_test, z_write) pixel census for the
-    /// J-Bomb overdraw investigation. Index = (z_test as
-    /// usize) * 2 + (z_write as usize). Triangles / inside
-    /// pixels (before the z test) / drawn pixels (passed the
-    /// test and wrote the framebuffer), reset per frame by
-    /// `clear` like the other px_* counters.
+    // Phase 8K: per-(z_test, z_write) pixel census for the
+    // J-Bomb overdraw investigation. Index = (z_test as
+    // usize) * 2 + (z_write as usize). Triangles / inside
+    // pixels (before the z test) / drawn pixels (passed the
+    // test and wrote the framebuffer), reset per frame by
+    // `clear` like the other px_* counters.
     pub px_bucket_tri: [u64; 4],
     pub px_bucket_inside: [u64; 4],
-    /// Phase 8L: deferred reverse-draw state. `defer_mode`
-    /// is set by the flush while it replays a buffered pass
-    /// in reverse; `defer_resolved` marks pixels already won
-    /// by a later-drawn triangle (1 = won, 0 = open);
-    /// `defer_tile_count` counts won pixels per 16x16 tile
-    /// (256 = full). Both are scratch, cleared by
-    /// `begin_deferred` at each flush.
+    // Phase 8L: deferred reverse-draw state. `defer_mode`
+    // is set by the flush while it replays a buffered pass
+    // in reverse; `defer_resolved` marks pixels already won
+    // by a later-drawn triangle (1 = won, 0 = open);
+    // `defer_tile_count` counts won pixels per 16x16 tile
+    // (256 = full). Both are scratch, cleared by
+    // `begin_deferred` at each flush.
     pub defer_mode: bool,
     pub defer_resolved: Vec<u8>,
     pub defer_tile_count: Vec<u32>,
@@ -1228,31 +1136,6 @@ pub struct Rasterizer {
 
 // Manual trait impls: the GamePKG source scanner rejects
 // derive attributes, so these replace the derived impls.
-impl core::fmt::Debug for Rasterizer {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("Rasterizer")
-            .field("fb", &self.fb)
-            .field("zbuf", &self.zbuf)
-            .field("triangles_drawn", &self.triangles_drawn)
-            .field("pixels_drawn", &self.pixels_drawn)
-            .field("scissor", &self.scissor)
-            .field("px_const", &self.px_const)
-            .field("px_shade", &self.px_shade)
-            .field("px_texel", &self.px_texel)
-            .field("px_modulate", &self.px_modulate)
-            .field("px_other", &self.px_other)
-            .field("px_tested", &self.px_tested)
-            .field("px_inside", &self.px_inside)
-            .field("px_2cycle", &self.px_2cycle)
-            .field("px_bucket_tri", &self.px_bucket_tri)
-            .field("px_bucket_inside", &self.px_bucket_inside)
-            .field("defer_mode", &self.defer_mode)
-            .field("defer_resolved", &self.defer_resolved)
-            .field("defer_tile_count", &self.defer_tile_count)
-            .field("px_bucket_drawn", &self.px_bucket_drawn)
-            .finish()
-    }
-}
 
 impl Rasterizer {
     pub fn new() -> Rasterizer {
@@ -1307,10 +1190,10 @@ impl Rasterizer {
         self.px_bucket_drawn = [0; 4];
     }
 
-    /// Phase 8L: start a deferred replay — clear the
-    /// resolved mask and tile counts, enable defer mode.
-    /// Called by the flush before it replays a buffered
-    /// pass in reverse.
+    // Phase 8L: start a deferred replay — clear the
+    // resolved mask and tile counts, enable defer mode.
+    // Called by the flush before it replays a buffered
+    // pass in reverse.
     pub fn begin_deferred(&mut self) {
         let mut i = 0usize;
         while i < self.defer_resolved.len() {
@@ -1325,15 +1208,15 @@ impl Rasterizer {
         self.defer_mode = true;
     }
 
-    /// Phase 8L: end a deferred replay.
+    // Phase 8L: end a deferred replay.
     pub fn end_deferred(&mut self) {
         self.defer_mode = false;
     }
 
-    /// Phase 8L: true when every 16x16 tile the pixel
-    /// rectangle [x0,x1) x [y0,y1) touches is fully
-    /// resolved (all 256 pixels won). Coordinates are
-    /// already clipped to the framebuffer.
+    // Phase 8L: true when every 16x16 tile the pixel
+    // rectangle [x0,x1) x [y0,y1) touches is fully
+    // resolved (all 256 pixels won). Coordinates are
+    // already clipped to the framebuffer.
     fn defer_all_tiles_full(&self, x0: i32, y0: i32, x1: i32, y1: i32) -> bool {
         let tx0 = (x0 as usize) / DEFER_TILE;
         let tx1 = ((x1 - 1) as usize) / DEFER_TILE;
@@ -1357,14 +1240,14 @@ impl Rasterizer {
         (bx - ax) * (py - ay) - (by - ay) * (px - ax)
     }
 
-    /// Draw one triangle. Texture coords are perspective-correct
-    /// (s/w, t/w, 1/w interpolated); shade is affine; z is
-    /// perspective-correct (z/w over 1/w). `fog_on` blends
-    /// toward `fog_color` by the interpolated fog factor.
-    /// `comb1` is the second cycle's combiner for 2-cycle
-    /// draws (its COMBINED input is cycle 0's output); pass
-    /// `None` for 1-cycle draws.
-    pub fn draw_triangle(&mut self, v: &[ScreenVert; 3], tex: Option<&Texture>, tex1: Option<&Texture>, bilinear: bool, comb0: &Combiner, comb1: Option<&Combiner>, prim: (u8, u8, u8, u8), env: (u8, u8, u8, u8), fog_on: bool, fog_color: (u8, u8, u8, u8), z_write: bool, z_test: bool) {
+    // Draw one triangle. Texture coords are perspective-correct
+    // (s/w, t/w, 1/w interpolated); shade is affine; z is
+    // perspective-correct (z/w over 1/w). `fog_on` blends
+    // toward `fog_color` by the interpolated fog factor.
+    // `comb1` is the second cycle's combiner for 2-cycle
+    // draws (its COMBINED input is cycle 0's output); pass
+    // `None` for 1-cycle draws.
+    pub fn draw_triangle(&mut self, v: &[ScreenVert; 3], tex: Option<&Texture>, tex1: Option<&Texture>, bilinear: bool, comb0: &Combiner, comb1: Option<&Combiner>, prim: (u8, u8, u8, u8), envelope: (u8, u8, u8, u8), fog_on: bool, fog_color: (u8, u8, u8, u8), z_write: bool, z_test: bool) {
         let area = Self::edge(v[0].x, v[0].y, v[1].x, v[1].y, v[2].x, v[2].y);
         if area == 0.0 {
             return;
@@ -1468,7 +1351,7 @@ impl Rasterizer {
                     (255, 255, 255, 255),
                     (0, 0, 0, 0),
                     prim,
-                    env,
+                    envelope,
                     (0, 0, 0, 0),
                 );
                 Some(if let Some(c1) = comb1 {
@@ -1479,7 +1362,7 @@ impl Rasterizer {
                         (255, 255, 255, 255),
                         (0, 0, 0, 0),
                         prim,
-                        env,
+                        envelope,
                         c0,
                     )
                 } else {
@@ -1645,7 +1528,7 @@ impl Rasterizer {
                             } else if shape != CombShape::Other {
                                 eval_shape(shape, texel, shade)
                             } else {
-                                eval_combiner(&plan0, comb0, texel, texel1, shade, prim, env, (0, 0, 0, 0))
+                                eval_combiner(&plan0, comb0, texel, texel1, shade, prim, envelope, (0, 0, 0, 0))
                             };
                             if const_colour.is_none() {
                                 if let Some(c1) = comb1 {
@@ -1657,7 +1540,7 @@ impl Rasterizer {
                                             texel1,
                                             shade,
                                             prim,
-                                            env,
+                                            envelope,
                                             colour,
                                         );
                                     }
@@ -1713,8 +1596,8 @@ impl Rasterizer {
     }
 
 
-    /// Count distinct RGB colours in the framebuffer (used by
-    /// the `--level` verification: a real render is non-trivial).
+    // Count distinct RGB colours in the framebuffer (used by
+    // the `--level` verification: a real render is non-trivial).
     pub fn distinct_colours(&self) -> usize {
         let mut seen: Vec<u32> = Vec::new();
         let mut i = 0usize;

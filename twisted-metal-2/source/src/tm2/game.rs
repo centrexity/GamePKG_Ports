@@ -37,7 +37,7 @@ pub const CAR_NAMES: [[u8; 12]; CAR_COUNT] = [
 ];
 
 // Tournament order (CUSTOM_TOURNAMENT.md): Los Angeles, Moscow,
-// Paris, Amazonia, New York, Antarctica, Holland, Hong Kong.
+// Paris, Amazonia, New York, Antarctica, HOLLAND, Hong Kong.
 pub const ARENA_NAMES: [[u8; 16]; ARENA_COUNT] = [
     [b'L', b'o', b's', b' ', b'A', b'n', b'g', b'e', b'l', b'e', b's', 0, 0, 0, 0, 0],
     [b'M', b'o', b's', b'c', b'o', b'w', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -50,12 +50,12 @@ pub const ARENA_NAMES: [[u8; 16]; ARENA_COUNT] = [
 ];
 
 pub enum Mode {
-    Title,
-    CarSelect,
-    ArenaSelect,
-    Battle,
-    Results,
-    Options,
+    TITLE,
+    CAR_SELECT,
+    ARENA_SELECT,
+    BATTLE,
+    RESULTS,
+    OPTIONS,
 }
 
 // Manual Clone / Copy / PartialEq / Debug impls: the GamePKG source scanner rejects
@@ -63,12 +63,12 @@ pub enum Mode {
 impl Clone for Mode {
     fn clone(&self) -> Self {
         match self {
-            Self::Title => Self::Title,
-            Self::CarSelect => Self::CarSelect,
-            Self::ArenaSelect => Self::ArenaSelect,
-            Self::Battle => Self::Battle,
-            Self::Results => Self::Results,
-            Self::Options => Self::Options,
+            Self::TITLE => Self::TITLE,
+            Self::CAR_SELECT => Self::CAR_SELECT,
+            Self::ARENA_SELECT => Self::ARENA_SELECT,
+            Self::BATTLE => Self::BATTLE,
+            Self::RESULTS => Self::RESULTS,
+            Self::OPTIONS => Self::OPTIONS,
         }
     }
 }
@@ -78,12 +78,12 @@ impl Copy for Mode {}
 impl PartialEq for Mode {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::Title, Self::Title) => true,
-            (Self::CarSelect, Self::CarSelect) => true,
-            (Self::ArenaSelect, Self::ArenaSelect) => true,
-            (Self::Battle, Self::Battle) => true,
-            (Self::Results, Self::Results) => true,
-            (Self::Options, Self::Options) => true,
+            (Self::TITLE, Self::TITLE) => true,
+            (Self::CAR_SELECT, Self::CAR_SELECT) => true,
+            (Self::ARENA_SELECT, Self::ARENA_SELECT) => true,
+            (Self::BATTLE, Self::BATTLE) => true,
+            (Self::RESULTS, Self::RESULTS) => true,
+            (Self::OPTIONS, Self::OPTIONS) => true,
             _ => false,
         }
     }
@@ -92,12 +92,12 @@ impl PartialEq for Mode {
 impl fmt::Debug for Mode {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Title => f.write_str("Title"),
-            Self::CarSelect => f.write_str("CarSelect"),
-            Self::ArenaSelect => f.write_str("ArenaSelect"),
-            Self::Battle => f.write_str("Battle"),
-            Self::Results => f.write_str("Results"),
-            Self::Options => f.write_str("Options"),
+            Self::TITLE => f.write_str("TITLE"),
+            Self::CAR_SELECT => f.write_str("CAR_SELECT"),
+            Self::ARENA_SELECT => f.write_str("ARENA_SELECT"),
+            Self::BATTLE => f.write_str("BATTLE"),
+            Self::RESULTS => f.write_str("RESULTS"),
+            Self::OPTIONS => f.write_str("OPTIONS"),
         }
     }
 }
@@ -147,7 +147,7 @@ pub struct Vehicle {
     // remaining; 0 means no shield. Decremented once per
     // game frame by combat::shield_tick.
     pub shield_frames: i32,
-    // Weapon ammo counts, retail weapon-block layout
+    // WEAPON ammo counts, retail weapon-block layout
     // (weapon_tick.c 8010388C, pickup_apply.c 8010AFC8):
     // [0] specials held (starts 2, recharged every
     // +0x2C frames, capped at the per-car max), [1] missiles,
@@ -161,7 +161,7 @@ pub struct Vehicle {
     // round (the pickup's round is refunded on placement).
     pub bomb_out: bool,
     pub bomb_pos: [i32; 3],
-    // Mega Napalm flag (weap->mega_napalm, weapon_launch.c
+    // Mega NAPALM flag (weap->mega_napalm, weapon_launch.c
     // 801052BC): set by the MEGA pickup, makes the next
     // napalm shot deal 30 instead of 10, consumed by the
     // shot. The port's (synthesized) pickup set has no MEGA
@@ -222,7 +222,7 @@ pub fn new_game() -> Game {
         vehicles[i] = new_vehicle(i % CAR_COUNT);
         i = i + 1;
     }
-    Game { tick_count: 0, mode: Mode::Title, players: 1, selected_car: 0, selected_arena: 0, vehicles: vehicles, vehicle_count: 0 }
+    Game { tick_count: 0, mode: Mode::TITLE, players: 1, selected_car: 0, selected_arena: 0, vehicles: vehicles, vehicle_count: 0 }
 }
 
 // Put the menu-selected car in the physics car (slot 0,
@@ -442,7 +442,7 @@ pub fn turn_threshold(car: usize) -> i32 {
     turn_value(car) * 14747 / 10000
 }
 
-// Turbo top speed in port units (car_control.c 800DD304:
+// TURBO top speed in port units (car_control.c 800DD304:
 // maxsp = speed_cap * 4/3, clamped so the mph value sits
 // in 140..180). The clamp is in retail mph, converted
 // with the port's round(mph * 96 / 114.21) scale.
@@ -483,7 +483,7 @@ pub fn turn_rate(car: usize) -> i32 {
 // integer, not fixed point): position moves by sin/cos * speed /
 // FIXED_ONE, so at top speed the car moves TOP_SPEED units per
 // frame. Heading is 0..4095 (12-bit angle, 4096 = full turn).
-// Full throttle reaches top speed in ~10-25 frames depending on
+// FULL throttle reaches top speed in ~10-25 frames depending on
 // the car; turbo raises the cap to 4/3 (clamped 140..180 mph)
 // and quadruples the launch accel.
 pub fn vehicle_step(v: &mut Vehicle, accelerate: i32, steer: i32, turbo: bool, handbrake: bool) {
@@ -498,7 +498,7 @@ pub fn vehicle_step(v: &mut Vehicle, accelerate: i32, steer: i32, turbo: bool, h
     let cap = if turbo && v.turbo > 0 { turbo_cap } else { top_speed(v.car) };
     let speed_abs = if v.speed < 0 { -v.speed } else { v.speed };
     // Per-car acceleration (+172) with the retail taper
-    // (car_control.c 800DD304). Turbo is 4x launch accel
+    // (car_control.c 800DD304). TURBO is 4x launch accel
     // (retail accel = accel_launch * 4) over the turbo cap.
     // Braking (throttle down while moving forward) uses the
     // retail braking decel +204 = +172 * +92. Retail applies

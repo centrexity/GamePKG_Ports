@@ -519,7 +519,7 @@ pub struct DmdScene {
     // vertex index, 2 normal index, 3 prim record, 4 child
     // pointer, 5 node structure, 6 walk pop cap, 7 unused.
     pub bad_by_cause: [usize; 8],
-    // File offset of the first bad record found, 0 if none.
+    // FILE offset of the first bad record found, 0 if none.
     pub bad_first: usize,
     // The first mesh whose pointers failed: its offset and its
     // record fields [vert_ptr, normal_ptr, prim_ptr,
@@ -657,11 +657,11 @@ fn empty_root() -> DmdRoot {
 
 // Convert an absolute DMD pointer (base 0x80019C40) to a file
 // offset, or None when it is outside the file.
-pub fn ptr_to_off(ptr: u32, len: usize) -> Option<usize> {
-    if ptr < DMD_BASE {
+pub fn address_to_off(address: u32, len: usize) -> Option<usize> {
+    if address < DMD_BASE {
         return None;
     }
-    let off = (ptr - DMD_BASE) as usize;
+    let off = (address - DMD_BASE) as usize;
     if off >= len {
         return None;
     }
@@ -695,11 +695,11 @@ pub fn parse_dmd(data: &[u8]) -> Option<DmdModel> {
     let mut root_off = [0usize; DMD_MAX_ROOTS];
     let mut i: usize = 0;
     while i < count {
-        let ptr = read_u32_le(data, 28 + i * 4);
-        if ptr < DMD_BASE {
+        let address = read_u32_le(data, 28 + i * 4);
+        if address < DMD_BASE {
             return None;
         }
-        let off = (ptr - DMD_BASE) as usize;
+        let off = (address - DMD_BASE) as usize;
         if off + DMD_ROOT_RECORD > data.len() {
             return None;
         }
@@ -1090,8 +1090,8 @@ fn collect_mesh(data: &[u8], scene: &mut DmdScene, mesh_off: usize, group_off: u
         fields[f] = read_i32_le(data, mesh_off + 24 + f * 4);
         f = f + 1;
     }
-    let vert_off = ptr_to_off(vert_ptr, data.len());
-    let prim_off = ptr_to_off(prim_ptr, data.len());
+    let vert_off = address_to_off(vert_ptr, data.len());
+    let prim_off = address_to_off(prim_ptr, data.len());
     if vert_off.is_none() || prim_off.is_none() || prim_count > 4096 {
         if scene.bad_mesh_off == 0 {
             scene.bad_mesh_off = mesh_off;
@@ -1103,7 +1103,7 @@ fn collect_mesh(data: &[u8], scene: &mut DmdScene, mesh_off: usize, group_off: u
     // The normal pool is optional (see the header note): some
     // meshes point it outside their own DMD. Record it when
     // it is in-file, else usize::MAX (no in-file pool).
-    let normal_off = ptr_to_off(normal_ptr, data.len()).unwrap_or(usize::MAX);
+    let normal_off = address_to_off(normal_ptr, data.len()).unwrap_or(usize::MAX);
     // Dedup: the same mesh record reached twice with the same
     // accumulated translation is the same instance (adjacency
     // plus a child pointer landing on it, or a shared subtree
@@ -1296,8 +1296,8 @@ pub fn walk_dmd(data: &[u8]) -> Option<DmdScene> {
             if entry.depth < DMD_MAX_DEPTH {
                 let mut c: usize = 0;
                 while c < child_count {
-                    let ptr = read_u32_le(data, off + 24 + c * 4);
-                    match ptr_to_off(ptr, data.len()) {
+                    let address = read_u32_le(data, off + 24 + c * 4);
+                    match address_to_off(address, data.len()) {
                         Some(co) => {
                             if stack_n < DMD_MAX_STACK {
                                 stack[stack_n] = WalkEntry { off: co, trans: new_trans, rot: entry.rot, selected: entry.selected, depth: entry.depth + 1 };
@@ -1338,8 +1338,8 @@ pub fn walk_dmd(data: &[u8]) -> Option<DmdScene> {
             if entry.depth < DMD_MAX_DEPTH {
                 let mut c: usize = 0;
                 while c < count {
-                    let ptr = read_u32_le(data, off + 16 + c * 4);
-                    match ptr_to_off(ptr, data.len()) {
+                    let address = read_u32_le(data, off + 16 + c * 4);
+                    match address_to_off(address, data.len()) {
                         Some(co) => {
                             if stack_n < DMD_MAX_STACK {
                                 stack[stack_n] = WalkEntry {
@@ -1391,8 +1391,8 @@ pub fn walk_dmd(data: &[u8]) -> Option<DmdScene> {
                 let new_rot = mat3_mul(m, entry.rot);
                 let mut c: usize = 0;
                 while c < count {
-                    let ptr = read_u32_le(data, off + 40 + c * 4);
-                    match ptr_to_off(ptr, data.len()) {
+                    let address = read_u32_le(data, off + 40 + c * 4);
+                    match address_to_off(address, data.len()) {
                         Some(co) => {
                             if stack_n < DMD_MAX_STACK {
                                 stack[stack_n] = WalkEntry { off: co, trans: new_trans, rot: new_rot, selected: entry.selected, depth: entry.depth + 1 };

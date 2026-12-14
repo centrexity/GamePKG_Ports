@@ -9,7 +9,7 @@
 // driver's own special (+ car-select index), remote/mine/
 // lightning/napalm/ricochet/machine-gun/rear kills, one of each
 // pickup weapon, top speed (and top speed in Hammerhead), turbo
-// emptied, self damage, died on fire, Santa, Eiffel, tournament
+// emptied, self damage, died on fire, Santa, EIFFEL, tournament
 // started/won, custom battle finished, lost all lives.
 //
 // Unlocks: Dark Tooth and Minion are drawn as opponents only
@@ -147,7 +147,7 @@ pub fn serialize_profile(p: &Profile) -> [u8; PROFILE_BLOB_SIZE] {
     }
     let mut c: usize = 0;
     while c < FEAT_COUNTERS {
-        let b = p.counts[c].to_le_bytes();
+        let b = u32::to_le_bytes(p.counts[c]);
         let mut k: usize = 0;
         while k < 4 {
             out[16 + c * 4 + k] = b[k];
@@ -155,20 +155,20 @@ pub fn serialize_profile(p: &Profile) -> [u8; PROFILE_BLOB_SIZE] {
         }
         c = c + 1;
     }
-    let fb = p.flags.to_le_bytes();
+    let fb = u64::to_le_bytes(p.flags);
     let mut f: usize = 0;
     while f < 8 {
         out[64 + f] = fb[f];
         f = f + 1;
     }
-    let sb = p.seconds_played.to_le_bytes();
+    let sb = u32::to_le_bytes(p.seconds_played);
     let mut s2: usize = 0;
     while s2 < 4 {
         out[72 + s2] = sb[s2];
         s2 = s2 + 1;
     }
-    let tb = p.tournaments_started.to_le_bytes();
-    let wb = p.tournaments_won.to_le_bytes();
+    let tb = u32::to_le_bytes(p.tournaments_started);
+    let wb = u32::to_le_bytes(p.tournaments_won);
     let mut t: usize = 0;
     while t < 4 {
         out[76 + t] = tb[t];

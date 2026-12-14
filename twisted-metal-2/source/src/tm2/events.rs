@@ -8,9 +8,9 @@
 //   LA: quake (bridges collapse in lanes), timed target, fire
 //       patches, lava burns in section 14.
 //   Moscow: four bridges and the dish collapse.
-//   Paris: the Eiffel Tower falls (plus its AI route patch).
+//   Paris: the EIFFEL Tower falls (plus its AI route patch).
 //   New York: the event (rooftop targets), Hong Kong trains as
-//       targets, Holland barns as targets.
+//       targets, HOLLAND barns as targets.
 //   Antarctica: collapsing ice. Amazonia: lava burns.
 //   Hong Kong trains were a hazard in retail but were REMOVED as
 //       a hazard in OpenTM2; they remain destructible targets.
@@ -39,7 +39,7 @@
 // decomp, so the trigger hooks here are the port's documented
 // approximation: a destructible is triggered by combat damage
 // near its target, or by match time, and then runs its collapse
-// phases. Collapsed destructibles mark RMP surfaces destroyed,
+// phases. COLLAPSED destructibles mark RMP surfaces destroyed,
 // so height queries fall through to the surface below.
 
 use crate::tm2::terrain::RMP_MAX_SURFACES;
@@ -52,9 +52,9 @@ pub const QUAKE_FINALE_FRAMES: u32 = 20;
 pub const QUAKE_RETAIL_CUT_FRAME: u32 = 107;
 
 pub enum HazardKind {
-    Ice,
-    Lava,
-    Vehicles,
+    ICE,
+    LAVA,
+    VEHICLES,
 }
 
 // Manual Clone / Copy / PartialEq / Debug impls: the GamePKG source scanner rejects
@@ -62,9 +62,9 @@ pub enum HazardKind {
 impl Clone for HazardKind {
     fn clone(&self) -> Self {
         match self {
-            Self::Ice => Self::Ice,
-            Self::Lava => Self::Lava,
-            Self::Vehicles => Self::Vehicles,
+            Self::ICE => Self::ICE,
+            Self::LAVA => Self::LAVA,
+            Self::VEHICLES => Self::VEHICLES,
         }
     }
 }
@@ -74,9 +74,9 @@ impl Copy for HazardKind {}
 impl PartialEq for HazardKind {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::Ice, Self::Ice) => true,
-            (Self::Lava, Self::Lava) => true,
-            (Self::Vehicles, Self::Vehicles) => true,
+            (Self::ICE, Self::ICE) => true,
+            (Self::LAVA, Self::LAVA) => true,
+            (Self::VEHICLES, Self::VEHICLES) => true,
             _ => false,
         }
     }
@@ -85,20 +85,20 @@ impl PartialEq for HazardKind {
 impl fmt::Debug for HazardKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Ice => f.write_str("Ice"),
-            Self::Lava => f.write_str("Lava"),
-            Self::Vehicles => f.write_str("Vehicles"),
+            Self::ICE => f.write_str("ICE"),
+            Self::LAVA => f.write_str("LAVA"),
+            Self::VEHICLES => f.write_str("VEHICLES"),
         }
     }
 }
 
 
 pub enum DestructibleKind {
-    LaQuake,
-    Eiffel,
-    MoscowDish,
-    NewYork,
-    Holland,
+    LA_QUAKE,
+    EIFFEL,
+    MOSCOW_DISH,
+    NEW_YORK,
+    HOLLAND,
 }
 
 // Manual Clone / Copy / PartialEq / Debug impls: the GamePKG source scanner rejects
@@ -106,11 +106,11 @@ pub enum DestructibleKind {
 impl Clone for DestructibleKind {
     fn clone(&self) -> Self {
         match self {
-            Self::LaQuake => Self::LaQuake,
-            Self::Eiffel => Self::Eiffel,
-            Self::MoscowDish => Self::MoscowDish,
-            Self::NewYork => Self::NewYork,
-            Self::Holland => Self::Holland,
+            Self::LA_QUAKE => Self::LA_QUAKE,
+            Self::EIFFEL => Self::EIFFEL,
+            Self::MOSCOW_DISH => Self::MOSCOW_DISH,
+            Self::NEW_YORK => Self::NEW_YORK,
+            Self::HOLLAND => Self::HOLLAND,
         }
     }
 }
@@ -120,11 +120,11 @@ impl Copy for DestructibleKind {}
 impl PartialEq for DestructibleKind {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::LaQuake, Self::LaQuake) => true,
-            (Self::Eiffel, Self::Eiffel) => true,
-            (Self::MoscowDish, Self::MoscowDish) => true,
-            (Self::NewYork, Self::NewYork) => true,
-            (Self::Holland, Self::Holland) => true,
+            (Self::LA_QUAKE, Self::LA_QUAKE) => true,
+            (Self::EIFFEL, Self::EIFFEL) => true,
+            (Self::MOSCOW_DISH, Self::MOSCOW_DISH) => true,
+            (Self::NEW_YORK, Self::NEW_YORK) => true,
+            (Self::HOLLAND, Self::HOLLAND) => true,
             _ => false,
         }
     }
@@ -133,11 +133,11 @@ impl PartialEq for DestructibleKind {
 impl fmt::Debug for DestructibleKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::LaQuake => f.write_str("LaQuake"),
-            Self::Eiffel => f.write_str("Eiffel"),
-            Self::MoscowDish => f.write_str("MoscowDish"),
-            Self::NewYork => f.write_str("NewYork"),
-            Self::Holland => f.write_str("Holland"),
+            Self::LA_QUAKE => f.write_str("LA_QUAKE"),
+            Self::EIFFEL => f.write_str("EIFFEL"),
+            Self::MOSCOW_DISH => f.write_str("MOSCOW_DISH"),
+            Self::NEW_YORK => f.write_str("NEW_YORK"),
+            Self::HOLLAND => f.write_str("HOLLAND"),
         }
     }
 }
@@ -240,10 +240,10 @@ pub fn quake_table_offset(mem_base: u32) -> usize {
 }
 
 pub enum EventPhase {
-    Intact,
-    Triggered,
-    Collapsing,
-    Collapsed,
+    INTACT,
+    TRIGGERED,
+    COLLAPSING,
+    COLLAPSED,
 }
 
 // Manual Clone / Copy / PartialEq / Debug impls: the GamePKG source scanner rejects
@@ -251,10 +251,10 @@ pub enum EventPhase {
 impl Clone for EventPhase {
     fn clone(&self) -> Self {
         match self {
-            Self::Intact => Self::Intact,
-            Self::Triggered => Self::Triggered,
-            Self::Collapsing => Self::Collapsing,
-            Self::Collapsed => Self::Collapsed,
+            Self::INTACT => Self::INTACT,
+            Self::TRIGGERED => Self::TRIGGERED,
+            Self::COLLAPSING => Self::COLLAPSING,
+            Self::COLLAPSED => Self::COLLAPSED,
         }
     }
 }
@@ -264,10 +264,10 @@ impl Copy for EventPhase {}
 impl PartialEq for EventPhase {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::Intact, Self::Intact) => true,
-            (Self::Triggered, Self::Triggered) => true,
-            (Self::Collapsing, Self::Collapsing) => true,
-            (Self::Collapsed, Self::Collapsed) => true,
+            (Self::INTACT, Self::INTACT) => true,
+            (Self::TRIGGERED, Self::TRIGGERED) => true,
+            (Self::COLLAPSING, Self::COLLAPSING) => true,
+            (Self::COLLAPSED, Self::COLLAPSED) => true,
             _ => false,
         }
     }
@@ -276,10 +276,10 @@ impl PartialEq for EventPhase {
 impl fmt::Debug for EventPhase {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Intact => f.write_str("Intact"),
-            Self::Triggered => f.write_str("Triggered"),
-            Self::Collapsing => f.write_str("Collapsing"),
-            Self::Collapsed => f.write_str("Collapsed"),
+            Self::INTACT => f.write_str("INTACT"),
+            Self::TRIGGERED => f.write_str("TRIGGERED"),
+            Self::COLLAPSING => f.write_str("COLLAPSING"),
+            Self::COLLAPSED => f.write_str("COLLAPSED"),
         }
     }
 }
@@ -315,7 +315,7 @@ impl fmt::Debug for Destructible {
 
 
 fn new_destructible(kind: DestructibleKind, collapse_frames: u32) -> Destructible {
-    Destructible { kind: kind, phase: EventPhase::Intact, timer: 0, collapse_frames: collapse_frames }
+    Destructible { kind: kind, phase: EventPhase::INTACT, timer: 0, collapse_frames: collapse_frames }
 }
 
 pub struct HazardZone {
@@ -385,7 +385,7 @@ pub const DEST_NEW_YORK_BIT: u32 = 8;
 pub const DEST_HOLLAND_BIT: u32 = 16;
 
 fn empty_zone() -> HazardZone {
-    HazardZone { kind: HazardKind::Lava, x0: 0, z0: 0, x1: 0, z1: 0, damage_per_second: 0, active: false }
+    HazardZone { kind: HazardKind::LAVA, x0: 0, z0: 0, x1: 0, z1: 0, damage_per_second: 0, active: false }
 }
 
 pub fn new_arena_events(arena: usize) -> ArenaEvents {
@@ -418,13 +418,13 @@ pub fn new_arena_events(arena: usize) -> ArenaEvents {
         // Amazonia lava: low ground (heights -600..600 on LAVA).
         // The lava pool is the low area; the zone rectangle is
         // the arena centre low ground, damage 10/s.
-        zones[0] = HazardZone { kind: HazardKind::Lava, x0: -4000, z0: -4000, x1: 4000, z1: 4000, damage_per_second: 10, active: true };
+        zones[0] = HazardZone { kind: HazardKind::LAVA, x0: -4000, z0: -4000, x1: 4000, z1: 4000, damage_per_second: 10, active: true };
         zone_count = 1;
     }
     if arena == 5 {
         // Antarctica collapsing ice: the ice sheet breaks under
         // cars after the match warms up; zone covers the centre.
-        zones[0] = HazardZone { kind: HazardKind::Ice, x0: -6000, z0: -6000, x1: 6000, z1: 6000, damage_per_second: 5, active: false };
+        zones[0] = HazardZone { kind: HazardKind::ICE, x0: -6000, z0: -6000, x1: 6000, z1: 6000, damage_per_second: 5, active: false };
         zone_count = 1;
     }
     ArenaEvents {
@@ -436,10 +436,10 @@ pub fn new_arena_events(arena: usize) -> ArenaEvents {
         quake_active: false,
         quake_finale: 0,
         quake_cut: false,
-        dish: new_destructible(DestructibleKind::MoscowDish, 60),
-        eiffel: new_destructible(DestructibleKind::Eiffel, 90),
-        new_york: new_destructible(DestructibleKind::NewYork, 45),
-        holland: new_destructible(DestructibleKind::Holland, 45),
+        dish: new_destructible(DestructibleKind::MOSCOW_DISH, 60),
+        eiffel: new_destructible(DestructibleKind::EIFFEL, 90),
+        new_york: new_destructible(DestructibleKind::NEW_YORK, 45),
+        holland: new_destructible(DestructibleKind::HOLLAND, 45),
         zones: zones,
         zone_count: zone_count,
         destroyed: [false; RMP_MAX_SURFACES],
@@ -472,20 +472,20 @@ pub fn load_quake_schedule(events: &mut ArenaEvents, mem: &[u8], mem_base: u32) 
 // Trigger a destructible by kind (called from combat when a
 // vehicle is destroyed near its target, or by match time).
 pub fn trigger_destructible(events: &mut ArenaEvents, kind: DestructibleKind) {
-    if kind == DestructibleKind::MoscowDish && events.dish.phase == EventPhase::Intact {
-        events.dish.phase = EventPhase::Triggered;
+    if kind == DestructibleKind::MOSCOW_DISH && events.dish.phase == EventPhase::INTACT {
+        events.dish.phase = EventPhase::TRIGGERED;
         events.dish.timer = 0;
     }
-    if kind == DestructibleKind::Eiffel && events.eiffel.phase == EventPhase::Intact {
-        events.eiffel.phase = EventPhase::Triggered;
+    if kind == DestructibleKind::EIFFEL && events.eiffel.phase == EventPhase::INTACT {
+        events.eiffel.phase = EventPhase::TRIGGERED;
         events.eiffel.timer = 0;
     }
-    if kind == DestructibleKind::NewYork && events.new_york.phase == EventPhase::Intact {
-        events.new_york.phase = EventPhase::Triggered;
+    if kind == DestructibleKind::NEW_YORK && events.new_york.phase == EventPhase::INTACT {
+        events.new_york.phase = EventPhase::TRIGGERED;
         events.new_york.timer = 0;
     }
-    if kind == DestructibleKind::Holland && events.holland.phase == EventPhase::Intact {
-        events.holland.phase = EventPhase::Triggered;
+    if kind == DestructibleKind::HOLLAND && events.holland.phase == EventPhase::INTACT {
+        events.holland.phase = EventPhase::TRIGGERED;
         events.holland.timer = 0;
     }
 }
@@ -510,16 +510,16 @@ pub fn start_la_quake(events: &mut ArenaEvents) {
 }
 
 fn step_destructible(d: &mut Destructible) {
-    if d.phase == EventPhase::Triggered {
+    if d.phase == EventPhase::TRIGGERED {
         d.timer = d.timer + 1;
         if d.timer >= 10 {
-            d.phase = EventPhase::Collapsing;
+            d.phase = EventPhase::COLLAPSING;
             d.timer = 0;
         }
-    } else if d.phase == EventPhase::Collapsing {
+    } else if d.phase == EventPhase::COLLAPSING {
         d.timer = d.timer + 1;
         if d.timer >= d.collapse_frames {
-            d.phase = EventPhase::Collapsed;
+            d.phase = EventPhase::COLLAPSED;
             d.timer = 0;
         }
     }
@@ -578,7 +578,7 @@ pub fn events_step(events: &mut ArenaEvents) -> [i32; 3] {
         events.zones[0].active = true;
     }
     // Collapse rumble.
-    if events.dish.phase == EventPhase::Collapsing || events.eiffel.phase == EventPhase::Collapsing {
+    if events.dish.phase == EventPhase::COLLAPSING || events.eiffel.phase == EventPhase::COLLAPSING {
         events.shake = [24, 12, 24];
     }
     events.shake

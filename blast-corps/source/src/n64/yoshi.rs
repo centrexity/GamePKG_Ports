@@ -1,43 +1,43 @@
-//! Yoshi UI engine, port of `game/src/hd_code/yoshi.c`
-//! (`8026BCE0` demand/update, `8026BBD0` draw, `8026B118` reset,
-//! `8026F82C` / `8026F8A8` selection movement, `yoshiFFS`).
-//!
-//! The yoshi engine is the menu-window system: a demand value
-//! (`g_yoshiDemandV`) names a screen from `YOSHI_SCREENS`; the
-//! engine opens the window with a scale animation, lets the player
-//! move a selection among the screen's items, and reports the
-//! selection back (`8036BB16`) for the menu driver (`801FE990`)
-//! to act on. `0x4000` in the demand is `YOSHI_DEMAND_OFF`
-//! (hide); `0x8000` is the show flag; the low byte is the screen
-//! id (0..108).
-//!
-//! Grounded: state values 1 idle / 2 open / 4 opening / 8
-//! closing; the open/close timing, navigation masks, and
-//! confirm/back behaviour below. Modelled (recorded in PLAN.md):
-//! the open animation is 13.333 frames normally and 40 when the
-//! screen flags have 0x18 set — the decomp's exact step is a
-//! per-frame scale rate; the port uses a linear progress over
-//! those durations.
+// Yoshi UI engine, port of `game/src/hd_code/yoshi.c`
+// (`8026BCE0` demand/update, `8026BBD0` draw, `8026B118` reset,
+// `8026F82C` / `8026F8A8` selection movement, `yoshiFFS`).
+//
+// The yoshi engine is the menu-window system: a demand value
+// (`g_yoshiDemandV`) names a screen from `YOSHI_SCREENS`; the
+// engine opens the window with a scale animation, lets the player
+// move a selection among the screen's items, and reports the
+// selection back (`8036BB16`) for the menu driver (`801FE990`)
+// to act on. `0x4000` in the demand is `YOSHI_DEMAND_OFF`
+// (hide); `0x8000` is the show flag; the low byte is the screen
+// id (0..108).
+//
+// Grounded: state values 1 idle / 2 open / 4 opening / 8
+// closing; the open/close timing, navigation masks, and
+// confirm/back behaviour below. Modelled (recorded in PLAN.md):
+// the open animation is 13.333 frames normally and 40 when the
+// screen flags have 0x18 set — the decomp's exact step is a
+// per-frame scale rate; the port uses a linear progress over
+// those durations.
 
 use crate::input::{PadState, BUTTON_A, BUTTON_B, BUTTON_DDOWN, BUTTON_DLEFT, BUTTON_DRIGHT, BUTTON_DUP, BUTTON_L, BUTTON_R, BUTTON_START};
-use crate::n64::tables::{MenuItem, MENU_ITEMS, YOSHI_SCREENS, YoshiScreen};
+use crate::n64::tables::{MenuItem, YoshiScreen};
 
-/// `YOSHI_DEMAND_OFF`: hide the window (`yoshi.h`).
+// `YOSHI_DEMAND_OFF`: hide the window (`yoshi.h`).
 pub const YOSHI_DEMAND_OFF: u16 = 0x4000;
-/// Show flag in a demand value.
+// Show flag in a demand value.
 pub const YOSHI_DEMAND_SHOW: u16 = 0x8000;
-/// No selection / cancel (`8036BB16 == 0xFFFF`).
+// No selection / cancel (`8036BB16 == 0xFFFF`).
 pub const YOSHI_NO_SELECTION: u16 = 0xFFFF;
 
-/// Yoshi states (`D_hd_code_8036BB1C`).
+// Yoshi states (`D_hd_code_8036BB1C`).
 pub const YOSHI_IDLE: u8 = 1;
 pub const YOSHI_OPEN: u8 = 2;
 pub const YOSHI_OPENING: u8 = 4;
 pub const YOSHI_CLOSING: u8 = 8;
 
-/// Index of the lowest set bit (`yoshi.c:2979`).
-/// Returns 64 when no bit is set (the C code's loop runs off the
-/// end; the port returns 64 so callers can bounds-check).
+// Index of the lowest set bit (`yoshi.c:2979`).
+// Returns 64 when no bit is set (the C code's loop runs off the
+// end; the port returns 64 so callers can bounds-check).
 pub fn yoshi_ffs(x: u64) -> u32 {
     let mut i = 0u32;
     while i < 64 {
@@ -49,42 +49,46 @@ pub fn yoshi_ffs(x: u64) -> u32 {
     64
 }
 
-/// Previous selectable item (`8026F82C`): the highest-index item
-/// below `cur` whose flags match `mask`, searching from `first`;
-/// no wrap — returns `cur` when there is none.
+// Previous selectable item (`8026F82C`): the highest-index item
+// below `cur` whose flags match `mask`, searching from `first`;
+// no wrap — returns `cur` when there is none.
 pub fn yoshi_prev(first: u16, cur: u16, mask: u16) -> u16 {
     let mut i = cur;
     while i > first {
         i -= 1;
-        if MENU_ITEMS[i as usize].flags & mask != 0 {
-            return i;
+        if let Some(item) = crate::n64::tables::menu_item(i as usize) {
+            if item.flags & mask != 0 {
+                return i;
+            }
         }
     }
     cur
 }
 
-/// Next selectable item (`8026F8A8`): the lowest-index item above
-/// `cur` whose flags match `mask`, searching `first..first+count`;
-/// no wrap — returns `cur` when there is none.
+// Next selectable item (`8026F8A8`): the lowest-index item above
+// `cur` whose flags match `mask`, searching `first..first+count`;
+// no wrap — returns `cur` when there is none.
 pub fn yoshi_next(first: u16, count: u16, cur: u16, mask: u16) -> u16 {
     let end = first + count;
     let mut i = cur + 1;
     while i < end {
-        if MENU_ITEMS[i as usize].flags & mask != 0 {
-            return i;
+        if let Some(item) = crate::n64::tables::menu_item(i as usize) {
+            if item.flags & mask != 0 {
+                return i;
+            }
         }
         i += 1;
     }
     cur
 }
 
-/// The yoshi engine's runtime state.
-///
-/// `demand` is `g_yoshiDemandV`; `state` is `8036BB1C`;
-/// `selection` is `8036BB16`; `window` is `8036BB18`;
-/// `pending` is `8036BB1A`; `progress` is `8036BB38` (window
-/// scale 0..1); `auto_close` counts frames in state 2 for the
-/// auto-close timer (`unkC` seconds).
+// The yoshi engine's runtime state.
+//
+// `demand` is `g_yoshiDemandV`; `state` is `8036BB1C`;
+// `selection` is `8036BB16`; `window` is `8036BB18`;
+// `pending` is `8036BB1A`; `progress` is `8036BB38` (window
+// scale 0..1); `auto_close` counts frames in state 2 for the
+// auto-close timer (`unkC` seconds).
 pub struct YoshiState {
     pub demand: u16,
     pub state: u8,
@@ -93,23 +97,23 @@ pub struct YoshiState {
     pub pending: i16,
     pub progress: f32,
     pub auto_close: u32,
-    /// Last sound-effect id the engine asked for (audio is
-    /// Phase 3; the id is recorded, not played).
+    // Last sound-effect id the engine asked for (audio is
+    // Phase 3; the id is recorded, not played).
     pub last_sfx: u8,
-    /// Previous frame's stick, for the ±0x1F/±0x1E edge detect.
+    // Previous frame's stick, for the ±0x1F/±0x1E edge detect.
     pub prev_stick_x: i16,
     pub prev_stick_y: i16,
-    /// Current screen's selection index (`unk18` of the screen),
-    /// updated by navigation and read by the menu driver.
+    // Current screen's selection index (`unk18` of the screen),
+    // updated by navigation and read by the menu driver.
     pub screen_selection: u16,
-    /// Runtime `unk1A` of the current screen (yoshi.c:2487):
-    /// 1 when A confirms the selection, 0 when A moves the
-    /// selection down instead. Set when the window finishes
-    /// opening: 1 if the screen flags have 0x10000000, or the
-    /// selection is already at the last selectable item; set
-    /// to 1 again when a down-move lands on the last item.
-    /// (The table's static `unk1a` is always 0; this is the
-    /// live value the C writes into the screen struct.)
+    // Runtime `unk1A` of the current screen (yoshi.c:2487):
+    // 1 when A confirms the selection, 0 when A moves the
+    // selection down instead. Set when the window finishes
+    // opening: 1 if the screen flags have 0x10000000, or the
+    // selection is already at the last selectable item; set
+    // to 1 again when a down-move lands on the last item.
+    // (The table's static `unk1a` is always 0; this is the
+    // live value the C writes into the screen struct.)
     pub unk1a: bool,
 }
 
@@ -133,24 +137,6 @@ impl Clone for YoshiState {
         }
     }
 }
-impl core::fmt::Debug for YoshiState {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("YoshiState")
-            .field("demand", &self.demand)
-            .field("state", &self.state)
-            .field("selection", &self.selection)
-            .field("window", &self.window)
-            .field("pending", &self.pending)
-            .field("progress", &self.progress)
-            .field("auto_close", &self.auto_close)
-            .field("last_sfx", &self.last_sfx)
-            .field("prev_stick_x", &self.prev_stick_x)
-            .field("prev_stick_y", &self.prev_stick_y)
-            .field("screen_selection", &self.screen_selection)
-            .field("unk1a", &self.unk1a)
-            .finish()
-    }
-}
 
 impl YoshiState {
     pub fn new() -> YoshiState {
@@ -170,8 +156,8 @@ impl YoshiState {
         }
     }
 
-    /// Reset (`8026B118`): idle, no selection, no demand, no
-    /// window, no pending window.
+    // Reset (`8026B118`): idle, no selection, no demand, no
+    // window, no pending window.
     pub fn reset(&mut self) {
         self.state = YOSHI_IDLE;
         self.selection = 0;
@@ -183,11 +169,11 @@ impl YoshiState {
         self.unk1a = false;
     }
 
-    /// Name a window as the current one and initialise its
-    /// selection: the first selectable item, unless the screen
-    /// flags have 0x400 (then the live selection is kept —
-    /// the master switch may have just set it, e.g. the stats
-    /// screens' `unkE + unk10 - 3`).
+    // Name a window as the current one and initialise its
+    // selection: the first selectable item, unless the screen
+    // flags have 0x400 (then the live selection is kept —
+    // the master switch may have just set it, e.g. the stats
+    // screens' `unkE + unk10 - 3`).
     fn name_window(&mut self, id: i16) {
         self.window = id;
         if let Some(screen) = self.current_screen() {
@@ -197,41 +183,43 @@ impl YoshiState {
         }
     }
 
-    /// `yoshiShow(yd)`: set the demand value.
+    // `yoshiShow(yd)`: set the demand value.
     pub fn show(&mut self, demand: u16) {
         self.demand = demand;
     }
 
-    /// The screen id a demand names (low byte), if it is in range.
+    // The screen id a demand names (low byte), if it is in range.
     pub fn screen_for(demand: u16) -> Option<&'static YoshiScreen> {
         let id = (demand & 0x00FF) as usize;
-        if id < YOSHI_SCREENS.len() {
-            Some(&YOSHI_SCREENS[id])
+        if id < crate::n64::tables::YOSHI_SCREENS_LEN {
+            crate::n64::tables::yoshi_screen(id)
         } else {
             None
         }
     }
 
-    /// The first selectable item of a screen: the first item in
-    /// [`first_item`, `first_item` + `item_count`) whose flags
-    /// have bit 0 set (`8026BCE0` open: `unk18` is set to this
-    /// unless the screen flags have 0x400). Falls back to
-    /// `first_item` when nothing is selectable.
+    // The first selectable item of a screen: the first item in
+    // [`first_item`, `first_item` + `item_count`) whose flags
+    // have bit 0 set (`8026BCE0` open: `unk18` is set to this
+    // unless the screen flags have 0x400). Falls back to
+    // `first_item` when nothing is selectable.
     pub fn first_selectable(screen: &YoshiScreen) -> u16 {
         let first = screen.first_item as usize;
         let end = first + screen.item_count as usize;
         let mut i = first;
-        while i < end && i < MENU_ITEMS.len() {
-            if MENU_ITEMS[i].flags & 1 != 0 {
-                return i as u16;
+        while i < end && i < crate::n64::tables::MENU_ITEMS_LEN {
+            if let Some(item) = crate::n64::tables::menu_item(i) {
+                if item.flags & 1 != 0 {
+                    return i as u16;
+                }
             }
             i += 1;
         }
         screen.first_item
     }
 
-    /// Is `cur` the last selectable item of the screen?
-    /// (`8026F8A8(first, count, cur, 1) == cur`.)
+    // Is `cur` the last selectable item of the screen?
+    // (`8026F8A8(first, count, cur, 1) == cur`.)
     pub fn at_last_selectable(screen: &YoshiScreen, cur: u16) -> bool {
         yoshi_next(screen.first_item, screen.item_count, cur, 1) == cur
     }
@@ -240,28 +228,28 @@ impl YoshiState {
             None
         } else {
             let id = self.window as usize;
-            if id < YOSHI_SCREENS.len() {
-                Some(&YOSHI_SCREENS[id])
+            if id < crate::n64::tables::YOSHI_SCREENS_LEN {
+                crate::n64::tables::yoshi_screen(id)
             } else {
                 None
             }
         }
     }
 
-    /// Demand value (`8026B10C` returns `g_yoshiDemandV`).
+    // Demand value (`8026B10C` returns `g_yoshiDemandV`).
     pub fn demand_value(&self) -> u16 {
         self.demand
     }
 
-    /// Is a window open or opening? (`8036BB1C == 2` in the
-    /// driver means "pak reply received" / window ready.)
+    // Is a window open or opening? (`8036BB1C == 2` in the
+    // driver means "pak reply received" / window ready.)
     pub fn is_open(&self) -> bool {
         self.state == YOSHI_OPEN
     }
 
-    /// Open-animation duration in frames for a screen: 40 when
-    /// the screen flags have 0x18 set, 13.333 otherwise
-    /// (modelled as a linear ramp — see the module header).
+    // Open-animation duration in frames for a screen: 40 when
+    // the screen flags have 0x18 set, 13.333 otherwise
+    // (modelled as a linear ramp — see the module header).
     pub fn open_duration(screen: &YoshiScreen) -> f32 {
         if screen.flags & 0x18 != 0 {
             40.0
@@ -270,9 +258,9 @@ impl YoshiState {
         }
     }
 
-    /// One frame of the yoshi engine (`8026BCE0` update part).
-    /// Handles demand changes, the open/close animation, the
-    /// auto-close timer, and navigation/confirm/back input.
+    // One frame of the yoshi engine (`8026BCE0` update part).
+    // Handles demand changes, the open/close animation, the
+    // auto-close timer, and navigation/confirm/back input.
     pub fn step(&mut self, pad: &PadState) {
         // Demand handling: a show demand opens the named screen
         // when idle (or when forced by the 0x2000 bit, or when the
@@ -304,7 +292,7 @@ impl YoshiState {
 
         match self.state {
             YOSHI_IDLE => {
-                // Start opening when a window is named.
+                // START opening when a window is named.
                 if self.window >= 0 {
                     self.state = YOSHI_OPENING;
                     self.progress = 0.0;
@@ -395,20 +383,20 @@ impl YoshiState {
         self.prev_stick_y = pad.stick_y;
     }
 
-    /// Navigation and confirm/back while open (`8026BCE0`,
-    /// state 2, screen flag 0x20).
-    ///
-    /// Order matters (yoshi.c:2355-2625): the confirm/back
-    /// check runs FIRST, on the `unk1A` value as it stood at
-    /// the start of the frame; the up/down movement runs
-    /// after, and a down-move that lands on the last
-    /// selectable item sets `unk1A` — so one A press that
-    /// moves down to the last item does NOT confirm on the
-    /// same frame; the next A press does. Confirming or
-    /// cancelling starts the close animation (state 2 -> 8,
-    /// `sp130 = 1`); the window reaches idle when the close
-    /// completes, which is what lets the menu driver's
-    /// yoshi-wait switch fire.
+    // Navigation and confirm/back while open (`8026BCE0`,
+    // state 2, screen flag 0x20).
+    //
+    // Order matters (yoshi.c:2355-2625): the confirm/back
+    // check runs FIRST, on the `unk1A` value as it stood at
+    // the start of the frame; the up/down movement runs
+    // after, and a down-move that lands on the last
+    // selectable item sets `unk1A` — so one A press that
+    // moves down to the last item does NOT confirm on the
+    // same frame; the next A press does. Confirming or
+    // cancelling starts the close animation (state 2 -> 8,
+    // `sp130 = 1`); the window reaches idle when the close
+    // completes, which is what lets the menu driver's
+    // yoshi-wait switch fire.
     fn navigate(&mut self, pad: &PadState) {
         let screen = match self.current_screen() {
             Some(s) => s,
@@ -422,14 +410,17 @@ impl YoshiState {
         let cur = self.screen_selection;
         let unk1a = self.unk1a;
         // Confirm first, on the frame-start `unk1A`: A
-        // confirms the selection, Start too when the screen
+        // confirms the selection, START too when the screen
         // flags have 0x80000000. The sfx is the selected
         // item's unk16 (yoshi.c:2359-2367). The window
         // starts closing in the same frame.
         let start_confirm = screen.flags & 0x8000_0000 != 0 && pad.pressed(BUTTON_START);
         if unk1a && (pad.pressed(BUTTON_A) || start_confirm) {
             self.selection = self.screen_selection;
-            let sfx = MENU_ITEMS[self.screen_selection as usize].unk16;
+            let mut sfx = 0u16;
+            if let Some(item) = crate::n64::tables::menu_item(self.screen_selection as usize) {
+                sfx = item.unk16;
+            }
             if sfx != 0 {
                 self.last_sfx = sfx as u8;
             }
@@ -466,7 +457,7 @@ impl YoshiState {
             moved_up = moved_up || left || stick_left;
             moved_down = moved_down || right || stick_right;
         }
-        // Down also fires on A when `unk1A` is clear (yoshi.c:2597:
+        // DOWN also fires on A when `unk1A` is clear (yoshi.c:2597:
         // A is part of the down mask while the selection is not
         // at the last item).
         let a_down = pad.pressed(BUTTON_A) && !unk1a;
@@ -493,31 +484,37 @@ impl YoshiState {
         }
     }
 
-    /// The items of the currently shown screen, for rendering.
-    pub fn current_items(&self) -> &[MenuItem] {
+    // The items of the currently shown screen, for rendering.
+    pub fn current_item_count(&self) -> usize {
         match self.current_screen() {
             Some(screen) => {
                 let first = screen.first_item as usize;
-                let count = screen.item_count as usize;
-                let end = first + count;
-                if end <= MENU_ITEMS.len() {
-                    &MENU_ITEMS[first..end]
+                let end = first + screen.item_count as usize;
+                if end <= crate::n64::tables::MENU_ITEMS_LEN {
+                    screen.item_count as usize
                 } else {
-                    &[]
+                    0
                 }
             }
-            None => &[],
+            None => 0,
         }
     }
 
-    /// The window rectangle at the current open progress:
-    /// ortho centred on (cx, cy) with half-size (w/2, h/2),
-    /// scaled by `progress`. Returns (x0, y0, x1, y1) in screen
-    /// pixels (320x240). The decomp centres the ortho on
-    /// (unk4, unk6) with size (unk0/2, unk2/2); the port's
-    /// table stores cx/cy already centred, so the rect is
-    /// (cx - w/2*progress, cy - h/2*progress) to
-    /// (cx + w/2*progress, cy + h/2*progress).
+    pub fn current_item(&self, index: usize) -> Option<&'static MenuItem> {
+        match self.current_screen() {
+            Some(screen) => crate::n64::tables::menu_item(screen.first_item as usize + index),
+            None => None,
+        }
+    }
+
+    // The window rectangle at the current open progress:
+    // ortho centred on (cx, cy) with half-size (w/2, h/2),
+    // scaled by `progress`. Returns (x0, y0, x1, y1) in screen
+    // pixels (320x240). The decomp centres the ortho on
+    // (unk4, unk6) with size (unk0/2, unk2/2); the port's
+    // table stores cx/cy already centred, so the rect is
+    // (cx - w/2*progress, cy - h/2*progress) to
+    // (cx + w/2*progress, cy + h/2*progress).
     pub fn window_rect(&self) -> Option<(i32, i32, i32, i32)> {
         let screen = self.current_screen()?;
         let hw = (screen.w as f32 / 2.0) * self.progress;

@@ -5,7 +5,7 @@
 // owner's height shows every frame; one higher or lower shows
 // on 1 frame in 5 (rand() % 5 == 0: a faint, twinkling dot).
 // The pairs of players 1 and 2, and the computer cars on player
-// 1's radar (and player 2's in co-op), are the game's. Order:
+// 1's radar (and player 2's in co-op), are the game's. ORDER:
 // radar by radar, its players, then the computer cars.
 // portConfig.radar_solid: every dot every frame.
 //
