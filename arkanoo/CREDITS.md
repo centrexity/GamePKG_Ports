@@ -1335,3 +1335,13 @@ memory share, drawing charge or execution deadline is relaxed.
 The stable maintenance integration adds bounded, call-local caches for immutable
 Unicode mark and advance lookups. The current grouped raster clipping, font
 validation and portable binary32 math remain in use.
+
+Native builds use the `game_main` entry and the audited GamePKG service client.
+The app must mount the signed package assets and enable recorded-audio/frame
+services for `game_main`; hosts that gate those services on the retired
+`game_tick` entry show fallback art and cannot play the packaged music.
+The adapter retains opaque image handles for the current scene and releases
+unused textures after presentation. The Alt-Tab cursor-release issue requires
+a fix in GamePKG's shared window-focus handling; it is not fixed by this port
+update. Physical-controller, audible-output and stable-60-FPS qualification
+remain pending.

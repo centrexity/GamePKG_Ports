@@ -62,7 +62,7 @@ fn unicode_decompose(cp: u32, points: &mut Vec<u32>) {
     unicode_append(cp, points);
 }
 fn unicode_append(cp: u32, points: &mut Vec<u32>) {
-    points.push(cp);
+    points.extend([cp]);
     let class_value = unicode_class(cp & 0x1fffff);
     let mut at = points.len() - 1;
     if class_value != 0 {
@@ -360,7 +360,7 @@ pub fn unicode_layout(content: &str) -> Option<DynamicLabel> {
     let mut advance_cache = [[u32::MAX; 5]; 16];
     for index in 0..points.len() {
         if index % 64 == 0 {
-            raster_groups.push([x, i32::MAX, i32::MIN]);
+            raster_groups.extend([[x, i32::MAX, i32::MIN]]);
         }
         let metrics = unicode_metrics(points[index]);
         let left = x.div_euclid(64) + metrics[0];
@@ -474,7 +474,7 @@ fn ascii_viewport_bounds() -> Option<[i32; 2]> {
             return None;
         }
         if !glyphs.contains(&points[0]) {
-            glyphs.push(points[0]);
+            glyphs.extend([points[0]]);
         }
     }
     let context = dynamic_font_data::unicode_context_marks();
@@ -492,7 +492,7 @@ fn ascii_viewport_bounds() -> Option<[i32; 2]> {
         {
             let viewport_glyph = unicode_word(rules, at + 12);
             if !glyphs.contains(&viewport_glyph) {
-                glyphs.push(viewport_glyph);
+                glyphs.extend([viewport_glyph]);
             }
         }
     }
@@ -650,7 +650,7 @@ fn unicode_viewport_limit(parts: &[&str], right: i32, total: usize) -> usize {
             } else {
                 u32::MAX
             };
-            scalars.push([cp, viewport_glyph, identity]);
+            scalars.extend([[cp, viewport_glyph, identity]]);
             for index in 0..3 {
                 if positions[index] < tables[index].len()
                     && unicode_word(tables[index], positions[index]) == cp
@@ -1221,18 +1221,18 @@ pub fn compact_selector_runs(parts: &[&str]) -> Option<String> {
             let approved = viewport_approved_selector(character as u32, &mut cached);
             if let Some(previous) = pending.take() {
                 if !approved {
-                    display_text.push(previous);
+                    display_text.extend([previous]);
                 }
             }
             if approved {
                 pending = Some(character);
             } else {
-                display_text.push(character);
+                display_text.extend([character]);
             }
         }
     }
     if let Some(previous) = pending {
-        display_text.push(previous);
+        display_text.extend([previous]);
     }
     Some(display_text)
 }
@@ -1323,7 +1323,7 @@ impl MissingCompositionRun {
         // Stored names never use this representation. Prove the complete glyph
         // and substitution sequence before admitting the synthetic display text.
         let mut proof = String::new();
-        proof.push(char::from_u32(starter)?);
+        proof.extend([char::from_u32(starter)?]);
         proof.push_str("\u{ffff}\u{ffff}\u{ffff}");
         if unicode_shape(&proof)? != [unicode_nominal(starter), 0, 0, 0] {
             return None;
@@ -1410,20 +1410,20 @@ fn composed_missing_viewport(parts: &[&str], right: i32) -> Option<String> {
                         used[0] = true;
                     }
                 } else {
-                    output.push(char::from_u32(starter)?);
+                    output.extend([char::from_u32(starter)?]);
                     written += 1;
                     let take = (missing as usize).min(budget.saturating_sub(written));
                     let mut raw_part = after_first_part;
                     let mut raw_offset = after_first_offset;
                     for _ in 0..take {
                         if starter == first as u32 {
-                            output.push(viewport_next_character(
+                            output.extend([viewport_next_character(
                                 parts,
                                 &mut raw_part,
                                 &mut raw_offset,
-                            )?);
+                            )?]);
                         } else {
-                            output.push('\u{ffff}');
+                            output.extend(['\u{ffff}']);
                         }
                         written += 1;
                     }
@@ -1455,7 +1455,7 @@ fn composed_missing_viewport(parts: &[&str], right: i32) -> Option<String> {
                 maximum_cluster = maximum_cluster.max(length);
             } else {
                 for cp in &key[..length] {
-                    output.push(char::from_u32(*cp)?);
+                    output.extend([char::from_u32(*cp)?]);
                 }
                 written += length;
             }

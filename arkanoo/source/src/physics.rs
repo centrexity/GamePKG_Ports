@@ -30,7 +30,7 @@ pub fn overlap(first: [f32; 4], second: [f32; 4]) -> (f32, f32) {
 pub fn below(bound: u64) -> u64 {
     let threshold = bound.wrapping_neg() % bound;
     loop {
-        let value = gamepkg::random_u64();
+        let value = crate::native_tick::nt_random_u64();
         if value >= threshold {
             return value % bound;
         }
@@ -97,10 +97,10 @@ impl Ball {
     pub fn record_trail(&mut self) {
         let speed = (self.vx * self.vx + self.vy * self.vy).sqrt() * 120.0;
         if speed >= 800.0 {
-            self.trail.push([
+            self.trail.extend([[
                 (self.x - BALL_RADIUS) * 2.0,
                 (self.y - TOP - BALL_RADIUS) * 2.0,
-            ]);
+            ]]);
             let maximum = if speed >= 1400.0 { 20 } else { 8 };
             // The original pops one entry, rather than truncating on a tier drop.
             if self.trail.len() > maximum {
@@ -181,7 +181,7 @@ pub struct Particle {
     pub color: u32,
 }
 pub fn random_pair() -> [f32; 2] {
-    let word = gamepkg::random_u64();
+    let word = crate::native_tick::nt_random_u64();
     [
         (word >> 40) as f32 / 16777216.0,
         ((word >> 16) & 16777215) as f32 / 16777216.0,
@@ -191,16 +191,16 @@ impl Particle {
     pub fn new(x: f32, y: f32, vx: f32, vy: f32, color: u32) -> Self {
         // Disjoint bits keep rotation, spin, age and size independent. Rejection
         // preserves uniform integer ranges while avoiding per-field host RPCs.
-        let word = gamepkg::random_u64();
+        let word = crate::native_tick::nt_random_u64();
         let rotation = (word >> 40) as f32 / 16777216.0 * 360.0;
         let rotation_speed = ((word >> 16) & 16777215) as f32 / 16777216.0 * 20.0 - 10.0;
         let mut age_sample = word as u8;
         while age_sample >= 240 {
-            age_sample = gamepkg::random_u64() as u8;
+            age_sample = crate::native_tick::nt_random_u64() as u8;
         }
         let mut size_sample = (word >> 8) as u8;
         while size_sample == 255 {
-            size_sample = gamepkg::random_u64() as u8;
+            size_sample = crate::native_tick::nt_random_u64() as u8;
         }
         let life = u32::from(age_sample) % 20 + 20;
         Self {
@@ -237,7 +237,7 @@ impl Particle {
                 if dx.abs() + dy.abs() <= half {
                     let rx = (dx as f32 * cosine - dy as f32 * sine) as i32;
                     let ry = (dx as f32 * sine + dy as f32 * cosine) as i32;
-                    shard_points.push([self.x as i32 + rx, self.y as i32 + ry]);
+                    shard_points.extend([[self.x as i32 + rx, self.y as i32 + ry]]);
                 }
             }
         }
@@ -316,7 +316,7 @@ pub fn particle_tiles(particles: &[Particle]) -> Vec<ParticleImage> {
     let rows = (bottom - top + 128) / 128;
     let mut tiles: Vec<Option<ParticleImage>> = Vec::new();
     for _ in 0..columns * rows {
-        tiles.push(None);
+        tiles.extend([None]);
     }
     for p in particles {
         let opacity = u32::from(p.alpha());
@@ -354,7 +354,7 @@ pub fn particle_tiles(particles: &[Particle]) -> Vec<ParticleImage> {
         }
     }
     for image in tiles.into_iter().flatten() {
-        rendered.push(image);
+        rendered.extend([image]);
     }
     rendered
 }
@@ -425,11 +425,11 @@ pub fn effect_circle(dots: &mut Vec<EffectPoint>, x: i32, y: i32, radius: i32, c
     for dy in -radius..=radius {
         for dx in -radius..=radius {
             if dx * dx + dy * dy <= radius * radius {
-                dots.push(EffectPoint {
+                dots.extend([EffectPoint {
                     x: x + dx,
                     y: y + dy,
                     color,
-                });
+                }]);
             }
         }
     }
@@ -560,11 +560,11 @@ fn portal_glow(dots: &mut Vec<EffectPoint>, radius: i32, opacity: u8, color: u32
                 let distance = (square as f32).sqrt();
                 let edge = 1.0 - distance / radius as f32;
                 let point_opacity = (opacity as f32 * edge) as u8;
-                dots.push(EffectPoint {
+                dots.extend([EffectPoint {
                     x: 640 + dx,
                     y: 360 + dy,
                     color: color | u32::from(point_opacity),
-                });
+                }]);
             }
         }
     }
@@ -630,11 +630,11 @@ pub fn ball_effect_points(ball: &Ball, frame: u64) -> Vec<EffectPoint> {
                 let cdx = dx - 4;
                 let cdy = dy - 4;
                 if cdx * cdx + cdy * cdy <= 16 {
-                    dots.push(EffectPoint {
+                    dots.extend([EffectPoint {
                         x: position[0] as i32 + dx,
                         y: position[1] as i32 + dy,
                         color: 0xc8c8ff00 | u32::from(opacity),
-                    });
+                    }]);
                 }
             }
         }
@@ -753,13 +753,13 @@ pub fn penguin_shape(
     height: u32,
     color: u32,
 ) {
-    shapes.push(PenguinRect {
+    shapes.extend([PenguinRect {
         x,
         y,
         width,
         height,
         color,
-    });
+    }]);
 }
 pub fn penguin_rects(penguin: &Penguin) -> Vec<PenguinRect> {
     let mut shapes = Vec::new();
@@ -808,22 +808,22 @@ pub fn heart_points(cx: i32, cy: i32, size: i32) -> Vec<EffectPoint> {
             let right = ((dx - half / 2).pow(2) + dy.pow(2)) as f32;
             let radius = (half as f32 / 1.5).powf(2.0);
             if left <= radius || right <= radius {
-                dots.push(EffectPoint {
+                dots.extend([EffectPoint {
                     x: cx + dx,
                     y: cy + dy,
                     color: 0xdc143cff,
-                });
+                }]);
             }
         }
     }
     for dy in 0..=size {
         let width = size - dy;
         for dx in -(width / 2)..=width / 2 {
-            dots.push(EffectPoint {
+            dots.extend([EffectPoint {
                 x: cx + dx,
                 y: cy + dy,
                 color: 0xdc143cff,
-            });
+            }]);
         }
     }
     dots
@@ -981,10 +981,10 @@ impl Game {
         self.particle_spawns.clear();
     }
     pub fn respawn(&mut self) {
-        self.balls.push(Ball::new(
+        self.balls.extend([Ball::new(
             self.paddle + self.width / 2.0,
             PADDLE_Y - BALL_RADIUS,
-        ));
+        )]);
     }
     pub fn finish_level(&mut self) {
         if self.lost_life && self.lives < 3 {
@@ -1000,13 +1000,13 @@ impl Game {
             let choices = random_pair();
             let angle = choices[0] * core::f32::consts::TAU;
             let speed = choices[1] * 2.0 + 1.0;
-            self.particles.push(Particle::new(
+            self.particles.extend([Particle::new(
                 x,
                 y,
                 crate::portable_math::cos(angle) * speed,
                 crate::portable_math::sin(angle) * speed - 1.0,
                 color,
-            ));
+            )]);
         }
     }
     pub fn collide_balls(&mut self) {
@@ -1026,7 +1026,7 @@ impl Game {
                 let dx = second.x - first.x;
                 let dy = second.y - first.y;
                 if (dx * dx + dy * dy).sqrt() < 6.0 {
-                    contacts.push((i, j, first.x + dx / 2.0, first.y + dy / 2.0));
+                    contacts.extend([(i, j, first.x + dx / 2.0, first.y + dy / 2.0)]);
                 }
             }
         }
@@ -1037,13 +1037,13 @@ impl Game {
             self.balls[j].vx = if self.balls[j].x < x { -2.5 } else { 2.5 };
             for k in 0..36 {
                 let angle = (k as f32 * 10.0).to_radians();
-                self.particles.push(Particle::new(
+                self.particles.extend([Particle::new(
                     x,
                     y,
                     crate::portable_math::cos(angle) * 3.0,
                     crate::portable_math::sin(angle) * 3.0,
                     0xc8ffffff,
-                ));
+                )]);
             }
             self.sound = 1;
         }
@@ -1081,11 +1081,11 @@ impl Game {
         let colors = [
             0xff0000ff, 0xffa500ff, 0xffff00ff, 0x00ff00ff, 0x0000ffff, 0x8a2be2ff,
         ];
-        self.particle_spawns.push((
+        self.particle_spawns.extend([(
             self.block_x[index] + BLOCK_WIDTH / 2.0,
             self.block_y[index] + BLOCK_HEIGHT / 2.0,
             colors[self.block_color[index] as usize % 6],
-        ));
+        )]);
     }
     pub fn hit(&mut self, index: usize) -> bool {
         if self.blocks[index] == 0 {
@@ -1117,11 +1117,11 @@ impl Game {
             } else {
                 3
             };
-            self.drops.push(Drop {
+            self.drops.extend([Drop {
                 x: x + BLOCK_WIDTH / 2.0,
                 y,
                 kind,
-            });
+            }]);
             self.cooldown = 0;
         }
         true
@@ -1163,7 +1163,7 @@ impl Game {
                 continue;
             }
             if self.hit(index) && self.block_type[index] == 2 {
-                explosions.push((x + BLOCK_WIDTH / 2.0, y + BLOCK_HEIGHT / 2.0));
+                explosions.extend([(x + BLOCK_WIDTH / 2.0, y + BLOCK_HEIGHT / 2.0)]);
             }
             if self.ghost == 0 {
                 break;
@@ -1218,10 +1218,10 @@ impl Game {
             1 => {
                 // Original bonus initially spawns offset from the paddle; on the
                 // following attached update it aligns with the normal launch point.
-                self.balls.push(Ball::new(
+                self.balls.extend([Ball::new(
                     self.paddle + self.width / 2.0 + BALL_RADIUS,
                     PADDLE_Y - 7.0,
-                ));
+                )]);
             }
             2 => self.ghost = 600,
             _ => self.ammo = self.ammo.saturating_add(1),
@@ -1262,13 +1262,13 @@ impl Game {
                     let choices = random_pair();
                     let angle = choices[0] * core::f32::consts::TAU;
                     let speed = choices[1] * 2.0 + 1.0;
-                    self.particles.push(Particle::new(
+                    self.particles.extend([Particle::new(
                         ball.x,
                         ball.y,
                         crate::portable_math::cos(angle) * speed,
                         crate::portable_math::sin(angle) * speed,
                         0xffc832ff,
-                    ));
+                    )]);
                 }
                 launched = true;
             }
@@ -1276,7 +1276,7 @@ impl Game {
         if !launched && self.ammo > 0 {
             self.ammo -= 1;
             self.rockets
-                .push((self.paddle + self.width / 2.0 - 2.5, PADDLE_Y - 10.0));
+                .extend([(self.paddle + self.width / 2.0 - 2.5, PADDLE_Y - 10.0)]);
             self.sound = 3;
         }
     }
@@ -1289,13 +1289,13 @@ impl Game {
             }
         }
         self.fps_times.truncate(kept);
-        self.fps_times.push(now);
+        self.fps_times.extend([now]);
         self.fps = self.fps_times.len() as u32;
     }
     pub fn capture_sound(&mut self) {
         if self.sound != 0 {
             if self.menu.music_available {
-                crate::gamepkg::effect_volume(if self.menu.sfx_muted {
+                crate::native_tick::nt_effect_volume(if self.menu.sfx_muted {
                     0
                 } else {
                     self.menu.sfx_volume
@@ -1628,13 +1628,13 @@ impl Game {
                             } else {
                                 0xc8ffffff
                             };
-                            self.particles.push(Particle::new(
+                            self.particles.extend([Particle::new(
                                 ball.x - dx * 5.0,
                                 ball.y - dy * 5.0,
                                 crate::portable_math::cos(angle) * drift,
                                 crate::portable_math::sin(angle) * drift,
                                 color,
-                            ));
+                            )]);
                         }
                     }
                 }
@@ -1645,13 +1645,13 @@ impl Game {
                         let choices = random_pair();
                         let angle = choices[0] * core::f32::consts::TAU;
                         let speed = choices[1] * 7.5 + 2.5;
-                        self.particles.push(Particle::new(
+                        self.particles.extend([Particle::new(
                             320.0,
                             240.0,
                             crate::portable_math::cos(angle) * speed,
                             crate::portable_math::sin(angle) * speed,
                             0x9632ffff,
-                        ));
+                        )]);
                     }
                 }
             }
@@ -1784,13 +1784,13 @@ impl Game {
                     let choices = random_pair();
                     let angle = choices[0] * core::f32::consts::TAU;
                     let speed = choices[1] * 1.5;
-                    self.particles.push(Particle::new(
+                    self.particles.extend([Particle::new(
                         320.0,
                         240.0,
                         crate::portable_math::cos(angle) * speed,
                         crate::portable_math::sin(angle) * speed,
                         0x9632ffff,
-                    ));
+                    )]);
                 }
             }
         }

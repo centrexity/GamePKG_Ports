@@ -6,7 +6,7 @@ genres = ["Arcade", "Action"]
 engine_version = ">=0.1.37, <0.2.0"
 format_version = 1
 native_services = true
-native_service_entry = "game_tick"
+native_service_entry = "game_main"
 id = "com.gamepkg.arkanoo"
 version = "0.1.76"
 update_url = "https://github.com/centrexity/GamePKG_Ports/releases/latest/download/arkanoo.gamepkg"

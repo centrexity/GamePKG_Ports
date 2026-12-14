@@ -8,11 +8,11 @@ pub struct Background {
 pub fn rectangle(dots: &mut Vec<EffectPoint>, x: i32, y: i32, width: i32, height: i32, color: u32) {
     for row in y.max(0)..(y + height).min(720) {
         for column in x.max(0)..(x + width).min(1280) {
-            dots.push(EffectPoint {
+            dots.extend([EffectPoint {
                 x: column,
                 y: row,
                 color,
-            });
+            }]);
         }
     }
 }
@@ -46,7 +46,7 @@ pub fn campaign(level: u32, frame: u64) -> Option<Background> {
                     let [sine, cosine] = crate::portable_math::sin_cos(radians);
                     let x = 640 + (radius as f32 * cosine) as i32;
                     let y = 360 + (radius as f32 * sine) as i32;
-                    dots.push(EffectPoint { x, y, color });
+                    dots.extend([EffectPoint { x, y, color }]);
                 }
             }
             0x0a050fff
@@ -102,7 +102,7 @@ pub fn background_line_points(
     if dx >= dy {
         let mut error = 2 * dy - dx;
         for _ in 0..=dx {
-            dots.push(EffectPoint { x, y, color });
+            dots.extend([EffectPoint { x, y, color }]);
             if error < 0 {
                 error += dy * 2;
             } else {
@@ -114,7 +114,7 @@ pub fn background_line_points(
     } else {
         let mut error = 2 * dx - dy;
         for _ in 0..=dy {
-            dots.push(EffectPoint { x, y, color });
+            dots.extend([EffectPoint { x, y, color }]);
             if error < 0 {
                 error += dx * 2;
             } else {
@@ -354,66 +354,66 @@ pub fn composited_commands(
     for command in commands {
         let [x, y, a, b] = command.values;
         match command.kind {
-            0 => rectangles.push(BackgroundRectangle {
+            0 => rectangles.extend([BackgroundRectangle {
                 position: [x, y],
                 size: [1, 1],
                 color: command.color,
-            }),
+            }]),
             1 => {
                 let mut dots = Vec::new();
                 background_line_points(&mut dots, [x, y], [a, b], [1280, 720], command.color);
                 for dot in dots {
-                    rectangles.push(BackgroundRectangle {
+                    rectangles.extend([BackgroundRectangle {
                         position: [dot.x, dot.y],
                         size: [1, 1],
                         color: dot.color,
-                    });
+                    }]);
                 }
             }
             2 => {
                 let w = a.max(1);
                 let h = b.max(1);
                 if w == 1 && h == 1 {
-                    rectangles.push(BackgroundRectangle {
+                    rectangles.extend([BackgroundRectangle {
                         position: [x, y],
                         size: [1, 1],
                         color: command.color,
-                    });
+                    }]);
                 }
                 if w > 1 {
-                    rectangles.push(BackgroundRectangle {
+                    rectangles.extend([BackgroundRectangle {
                         position: [x, y],
                         size: [(w - 1) as u32, 1],
                         color: command.color,
-                    });
+                    }]);
                 }
                 if h > 1 {
-                    rectangles.push(BackgroundRectangle {
+                    rectangles.extend([BackgroundRectangle {
                         position: [x + w - 1, y],
                         size: [1, (h - 1) as u32],
                         color: command.color,
-                    });
+                    }]);
                 }
                 if w > 1 {
-                    rectangles.push(BackgroundRectangle {
+                    rectangles.extend([BackgroundRectangle {
                         position: [x + 1, y + h - 1],
                         size: [(w - 1) as u32, 1],
                         color: command.color,
-                    });
+                    }]);
                 }
                 if h > 1 {
-                    rectangles.push(BackgroundRectangle {
+                    rectangles.extend([BackgroundRectangle {
                         position: [x, y + 1],
                         size: [1, (h - 1) as u32],
                         color: command.color,
-                    });
+                    }]);
                 }
             }
-            3 => rectangles.push(BackgroundRectangle {
+            3 => rectangles.extend([BackgroundRectangle {
                 position: [x, y],
                 size: [a.max(1) as u32, b.max(1) as u32],
                 color: command.color,
-            }),
+            }]),
             _ => (),
         }
     }

@@ -1,3 +1,4 @@
+mod native_tick;
 mod save_io;
 mod procedural;
 mod background;
@@ -25,7 +26,7 @@ pub fn game_tick(input: u32, state: u64) -> u64 {
         if slot.is_none() || state == 0 {
             let mut manager = music::Music::from_package();
             let mut game = physics::Game::new_audio(manager.has_playlist());
-            if let Some(size) = gamepkg::save_size() {
+            if let Some(size) = crate::native_tick::nt_save_size() {
                 if size > 0 && size <= 1048576 {
                     if let Some((loaded, metadata)) = save_io::load_saved_editor(size) {
                         game.editor = loaded;
@@ -43,6 +44,9 @@ pub fn game_tick(input: u32, state: u64) -> u64 {
                 } else if size > 1048576 {
                     game.editor.readable = false;
                 }
+            } else {
+                game.editor.readable = false;
+                game.editor.editor_message("SAVE UNAVAILABLE / PRESERVED");
             }
             *music_slot = if game.menu.music_available {
                 manager.begin_tick();
@@ -53,9 +57,9 @@ pub fn game_tick(input: u32, state: u64) -> u64 {
         }
         if let Some(game) = slot.as_mut() {
             game.menu.vsync = gamepkg::window_vsync_preference();
-            game.menu.observe_resolution(gamepkg::window_size(), gamepkg::window_fullscreen(), gamepkg::window_preview_active());
-            game.frame_clock(gamepkg::frame_time_us());
-            if let Some(events) = gamepkg::input_events() {
+            game.menu.observe_resolution(crate::native_tick::nt_window_size(), crate::native_tick::nt_window_fullscreen(), crate::native_tick::nt_window_preview_active());
+            game.frame_clock(crate::native_tick::nt_frame_time_us());
+            if let Some(events) = crate::native_tick::nt_input_events() {
                 for event in events {
                     game.source_input(event.kind, event.x, event.y, event.code);
                     resolution_request(game);
@@ -64,13 +68,13 @@ pub fn game_tick(input: u32, state: u64) -> u64 {
             }
             pattern_files(game);
             game.update(input);
-            if let Some(fullscreen) = gamepkg::window_fullscreen() { game.menu.fullscreen = fullscreen; }
+            if let Some(fullscreen) = crate::native_tick::nt_window_fullscreen() { game.menu.fullscreen = fullscreen; }
             render::draw(game);
             game.capture_sound();
             if let Some(samples) = game.effects.effect_render(game.menu.sfx_volume, game.menu.sfx_muted) {
-                gamepkg::audio_submit_stereo(&samples);
+                crate::native_tick::nt_audio_submit_stereo(&samples);
             }
-            if game.menu.music_available { gamepkg::effect_volume(if game.menu.sfx_muted {0} else {game.menu.sfx_volume}); }
+            if game.menu.music_available { crate::native_tick::nt_effect_volume(if game.menu.sfx_muted {0} else {game.menu.sfx_volume}); }
             if let Some(manager) = music_slot.as_mut() {
                 if manager.get_music_volume() != game.menu.music_volume as i32 { manager.set_music_volume(game.menu.music_volume as i32); }
                 if manager.is_music_muted() != game.menu.music_muted { manager.set_music_muted(game.menu.music_muted); }
@@ -102,28 +106,28 @@ pub fn game_tick(input: u32, state: u64) -> u64 {
                 }
             }
             let confined = game.cursor_confined();
-            gamepkg::window_control(0, u32::from(!confined));
-            gamepkg::window_control(1, u32::from(confined));
+            crate::native_tick::nt_window_control(0, u32::from(!confined));
+            crate::native_tick::nt_window_control(1, u32::from(confined));
             while game.fullscreen_requests > 0 {
-                gamepkg::window_control(2, 0);
+                crate::native_tick::nt_window_control(2, 0);
                 game.fullscreen_requests -= 1;
             }
             if game.homepage_requested {
-                gamepkg::window_control(4, 0);
+                crate::native_tick::nt_window_control(4, 0);
                 game.homepage_requested = false;
             }
             if game.quit_requested {
-                gamepkg::window_control(3, 0);
+                crate::native_tick::nt_window_control(3, 0);
                 game.quit_requested = false;
             }
             if game.score >= 10 {
-                gamepkg::achievement_unlock(0);
+                crate::native_tick::nt_achievement_unlock(0);
             }
             if game.unlocked >= 2 {
-                gamepkg::achievement_unlock(1);
+                crate::native_tick::nt_achievement_unlock(1);
             }
             if game.unlocked >= 10 {
-                gamepkg::achievement_unlock(2);
+                crate::native_tick::nt_achievement_unlock(2);
             }
         }
     }
@@ -143,11 +147,11 @@ fn resolution_request(game: &mut physics::Game) {
     game.menu.resolution_request = 0;
     if action == 0 { return; }
     let accepted = if let Some(size) = menu::Menu::resolution(action) {
-        gamepkg::window_preview_size(size[0], size[1])
+        crate::native_tick::nt_window_preview_size(size[0], size[1])
     } else if action == 18 {
-        gamepkg::window_keep_size()
+        crate::native_tick::nt_window_keep_size()
     } else if action == 19 {
-        gamepkg::window_revert_size()
+        crate::native_tick::nt_window_revert_size()
     } else { false };
     game.menu.resolution_result(action, accepted);
 }
@@ -160,9 +164,9 @@ fn pattern_filename_segments(pieces: [&str; 2]) -> String {
             break;
         }
         if character.is_control() || (character == '<' || character == '>' || character == ':' || character == '"' || character == '/' || character == '\\' || character == '|' || character == '?' || character == '*') {
-            filename.push('_');
+            filename.extend(['_']);
         } else {
-            filename.push(character);
+            filename.extend([character]);
         }
     }
     let stem = filename
@@ -204,7 +208,7 @@ fn pattern_files(game: &mut physics::Game) {
             game.editor.editor_message("FILE REQUEST STILL OPEN");
         } else {
             let handle = if operation == 1 {
-                gamepkg::file_import(0)
+                crate::native_tick::nt_file_import(0)
             } else {
                 let Some(pattern) = editor::Pattern::pattern_from_cells(game.editor.name.clone(), game.editor.cells) else {
                     game.editor.editor_message("PATTERN HAS INVALID CELLS");
@@ -212,7 +216,7 @@ fn pattern_files(game: &mut physics::Game) {
                 };
                 let ascii = pattern.ascii_write();
                 let filename = pattern_filename_segments(pattern.name.name_segments());
-                gamepkg::file_export(0, &filename, ascii.as_bytes())
+                crate::native_tick::nt_file_export(0, &filename, ascii.as_bytes())
             };
             if let Some(id) = handle {
                 game.editor.file_handle = Some(id);
@@ -225,7 +229,7 @@ fn pattern_files(game: &mut physics::Game) {
         }
     }
     if let Some(handle) = game.editor.file_handle {
-        if let Some(result) = gamepkg::file_status(handle) {
+        if let Some(result) = crate::native_tick::nt_file_status(handle) {
             if result.status == 1 {
                 return;
             }
@@ -242,7 +246,7 @@ fn pattern_files(game: &mut physics::Game) {
                 let mut read_ok = true;
                 while offset < result.size {
                     let length = (result.size - offset).min(65536);
-                    if gamepkg::file_read(
+                    if crate::native_tick::nt_file_read(
                         handle,
                         offset,
                         &mut bytes[offset as usize..(offset + length) as usize],
@@ -253,7 +257,7 @@ fn pattern_files(game: &mut physics::Game) {
                     }
                     offset += length;
                 }
-                let received = gamepkg::file_name(handle, &mut names);
+                let received = crate::native_tick::nt_file_name(handle, &mut names);
                 if read_ok && received == Some(result.name_bytes) {
                     if let Ok(filename) = crate::gamepkg::text_from_utf8(&names[..result.name_bytes as usize]) {
                         if let Ok(content) = crate::gamepkg::text_from_utf8(&bytes) {
@@ -283,12 +287,30 @@ fn pattern_files(game: &mut physics::Game) {
             } else {
                 game.editor.editor_message("FILE REQUEST FAILED");
             }
-            gamepkg::file_close(handle);
+            crate::native_tick::nt_file_close(handle);
             game.editor.file_handle = None;
             game.editor.file_operation = 0;
         } else {
             game.editor.file_handle = None;
             game.editor.editor_message("FILE REQUEST EXPIRED");
+        }
+    }
+}
+
+pub fn game_main() {
+    let mut state = 0;
+    let mut previous_pad = 0;
+    loop {
+        match crate::native_tick::nt_tick_window() {
+            Ok(Some(_)) => {}
+            Ok(None) | Err(-4) => break,
+            Err(_) => break,
+        }
+        state = game_tick(crate::native_tick::nt_tick_input(&mut previous_pad), state);
+        match crate::native_tick::nt_tick_frame_end() {
+            Ok(()) => {}
+            Err(-4) => break,
+            Err(_) => break,
         }
     }
 }

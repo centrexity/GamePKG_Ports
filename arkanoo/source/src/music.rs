@@ -35,7 +35,7 @@ impl Music {
         let mut block = [0u8; 1024];
         loop {
             let Some(count) =
-                crate::gamepkg::asset_read("audio/music-list.txt", bytes.len() as u32, &mut block)
+                crate::native_tick::nt_asset_read("audio/music-list.txt", bytes.len() as u32, &mut block)
             else {
                 return if bytes.is_empty() {
                     Self::new(Vec::new())
@@ -51,7 +51,7 @@ impl Music {
             }
             bytes.extend_from_slice(&block[..count as usize]);
         }
-        let Ok(playlist_text) = crate::gamepkg::text_from_utf8_owned(bytes) else {
+        let Ok(playlist_text) = crate::native_tick::nt_text_from_utf8_owned(bytes) else {
             return Self::new(Vec::new()).packaged();
         };
         let mut songs = Vec::with_capacity(playlist_text.lines().count());
@@ -86,7 +86,7 @@ impl Music {
             if portable {
                 let track = String::from(path);
                 if songs.len() < songs.capacity() {
-                    songs.push(track);
+                    songs.extend([track]);
                 }
             }
         }
@@ -113,16 +113,16 @@ impl Music {
     fn active(&self) -> bool {
         self.staged_play
             || (self.requested
-                && !crate::gamepkg::music_finished()
-                && !crate::gamepkg::music_failed())
+                && !crate::native_tick::nt_music_finished()
+                && !crate::native_tick::nt_music_failed())
     }
     pub fn play_music(&mut self) {
         if self.songs.is_empty() || self.muted {
             return;
         }
         self.should_play = true;
-        crate::gamepkg::music_volume(self.volume as u32);
-        self.requested = crate::gamepkg::music_play(&self.songs[self.current]);
+        crate::native_tick::nt_music_volume(self.volume as u32);
+        self.requested = crate::native_tick::nt_music_play(&self.songs[self.current]);
         self.staged_play = self.requested;
     }
     pub fn update(&mut self) {
@@ -132,14 +132,14 @@ impl Music {
         }
     }
     pub fn stop_music(&mut self) {
-        crate::gamepkg::music_stop();
+        crate::native_tick::nt_music_stop();
         self.should_play = false;
         self.requested = false;
         self.staged_play = false;
     }
     pub fn set_music_volume(&mut self, volume: i32) {
         self.volume = volume.clamp(0, 128);
-        crate::gamepkg::music_volume(self.volume as u32);
+        crate::native_tick::nt_music_volume(self.volume as u32);
     }
     pub fn get_music_volume(&self) -> i32 {
         self.volume
@@ -147,11 +147,11 @@ impl Music {
     pub fn set_music_muted(&mut self, muted: bool) {
         let was_muted = self.muted;
         self.muted = muted;
-        crate::gamepkg::music_volume(if muted { 0 } else { self.volume as u32 });
+        crate::native_tick::nt_music_volume(if muted { 0 } else { self.volume as u32 });
         // SDL resume on an inactive stream is a no-op. Do not stage an invalid
         // GamePKG pause transaction when there is no active generation.
         if (muted || was_muted) && self.active() {
-            crate::gamepkg::music_pause(muted);
+            crate::native_tick::nt_music_pause(muted);
         }
     }
     pub fn is_music_muted(&self) -> bool {
