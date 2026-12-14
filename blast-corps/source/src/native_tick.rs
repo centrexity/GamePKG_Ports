@@ -99,17 +99,10 @@ pub fn nt_audio_submit_stereo(samples: &[i16]) -> bool {
     samples.len() <= 1600 && crate::gamepkg::audio(samples, 2).is_ok()
 }
 
-pub struct InputEvent {
-    pub kind: u32,
-    pub x: f32,
-    pub y: f32,
-    pub code_value: u32,
-}
-impl Copy for InputEvent {}
-impl Clone for InputEvent {
-    fn clone(&self) -> Self {
-        *self
-    }
+pub struct InputEvent { pub kind: u32, pub x: f32, pub y: f32, pub code: u32 }
+impl Copy for InputEvent {  }
+impl Clone for InputEvent { fn clone(&self) -> Self {
+        *self }
 }
 
 pub fn nt_input_events() -> Option<Vec<InputEvent>> {
@@ -133,14 +126,14 @@ fn nt_tick_all_finite(values: &[f32]) -> bool {
     true
 }
 
-fn nt_tick_pointer(transform: [f32; 3], x: f32, y: f32) -> [f32; 2] {
+fn nt_tick_pointer(transform: [f32; 3], x_value: f32, y_value: f32) -> [f32; 2] {
     let [left, top, scale_value] = transform;
-    [(x - left) / scale_value, (y - top) / scale_value]
+    [(x_value - left) / scale_value, (y_value - top) / scale_value]
 }
 
 fn nt_tick_push(frame_value: &mut TickFrame, kind: u32, xy: [f32; 2], code_value: u32) {
-    let [x, y] = xy;
-    frame_value.events.extend([InputEvent { kind, x, y, code_value }]);
+    let [x_value, y_value] = xy;
+    frame_value.events.extend([InputEvent { kind, x: x_value, y: y_value, code: code_value }]);
 }
 
 fn nt_tick_input_event(frame_value: &mut TickFrame, e: crate::gamepkg::InputEvent) {
@@ -368,27 +361,27 @@ pub fn nt_draw_clear(rgba: u32) -> bool {
     true
 }
 
-pub fn nt_draw_rect(x: f32, y: f32, w: f32, h: f32, rgba: u32) -> bool {
-    nt_tick_draw_solid([x, y, w, h], rgba, false)
+pub fn nt_draw_rect(x_value: f32, y_value: f32, w: f32, h: f32, rgba: u32) -> bool {
+    nt_tick_draw_solid([x_value, y_value, w, h], rgba, false)
 }
 
-pub fn nt_draw_image(x: f32, y: f32, w: f32, h: f32, pw: u32, ph: u32, pixels: &[u8]) -> bool {
-    nt_tick_draw_image([x, y, w, h], [pw, ph], pixels, false)
+pub fn nt_draw_image(x_value: f32, y_value: f32, w: f32, h: f32, pw: u32, ph: u32, pixels: &[u8]) -> bool {
+    nt_tick_draw_image([x_value, y_value, w, h], [pw, ph], pixels, false)
 }
 
-pub fn nt_draw_image_linear(x: f32, y: f32, w: f32, h: f32, pw: u32, ph: u32, pixels: &[u8]) -> bool {
-    nt_tick_draw_image([x, y, w, h], [pw, ph], pixels, true)
+pub fn nt_draw_image_linear(x_value: f32, y_value: f32, w: f32, h: f32, pw: u32, ph: u32, pixels: &[u8]) -> bool {
+    nt_tick_draw_image([x_value, y_value, w, h], [pw, ph], pixels, true)
 }
 
 fn nt_tick_draw_image(
-    [x, y, w, h]: [f32; 4],
+    [x_value, y_value, w, h]: [f32; 4],
     [pw, ph]: [u32; 2],
     pixels: &[u8],
     linear: bool,
 ) -> bool {
     if pw > 512
         || ph > 512
-        || !nt_tick_all_finite(&[x, y, w, h])
+        || !nt_tick_all_finite(&[x_value, y_value, w, h])
         || w <= 0.0
         || h <= 0.0
     {
@@ -401,7 +394,7 @@ fn nt_tick_draw_image(
         return false;
     }
     let [left, top, scale_value] = frame_value.transform;
-    let rect = [left + x * scale_value, top + y * scale_value, w * scale_value, h * scale_value];
+    let rect = [left + x_value * scale_value, top + y_value * scale_value, w * scale_value, h * scale_value];
     let Ok(image) = crate::gamepkg::image_create(pw, ph, pixels) else {
         return false;
     };
@@ -440,27 +433,27 @@ pub fn nt_asset_read(name_value: &str, offset_value: u32, out: &mut [u8]) -> Opt
     u32::try_from(len?).ok()
 }
 
-pub fn nt_draw_asset_image(name_value: &str, x: f32, y: f32, w: f32, h: f32) -> bool {
-    nt_tick_draw_asset(name_value, [x, y, w, h], false, false)
+pub fn nt_draw_asset_image(name_value: &str, x_value: f32, y_value: f32, w: f32, h: f32) -> bool {
+    nt_tick_draw_asset(name_value, [x_value, y_value, w, h], false, false)
 }
 
-pub fn nt_draw_asset_image_linear(name_value: &str, x: f32, y: f32, w: f32, h: f32) -> bool {
-    nt_tick_draw_asset(name_value, [x, y, w, h], true, false)
+pub fn nt_draw_asset_image_linear(name_value: &str, x_value: f32, y_value: f32, w: f32, h: f32) -> bool {
+    nt_tick_draw_asset(name_value, [x_value, y_value, w, h], true, false)
 }
 
-pub fn nt_draw_asset_image_linear_straight(name_value: &str, x: f32, y: f32, w: f32, h: f32) -> bool {
-    nt_tick_draw_asset(name_value, [x, y, w, h], true, true)
+pub fn nt_draw_asset_image_linear_straight(name_value: &str, x_value: f32, y_value: f32, w: f32, h: f32) -> bool {
+    nt_tick_draw_asset(name_value, [x_value, y_value, w, h], true, true)
 }
 
-pub fn nt_draw_clip(x: f32, y: f32, w: f32, h: f32) -> bool {
+pub fn nt_draw_clip(x_value: f32, y_value: f32, w: f32, h: f32) -> bool {
     let Some(mut frame_value) = TICK_FRAME.try_lock() else {
         return false;
     };
-    if !nt_tick_all_finite(&[x, y, w, h]) || w < 0.0 || h < 0.0 {
+    if !nt_tick_all_finite(&[x_value, y_value, w, h]) || w < 0.0 || h < 0.0 {
         return false;
     }
     let [left, top, scale_value] = frame_value.transform;
-    frame_value.clip = Some([left + x * scale_value, top + y * scale_value, w * scale_value, h * scale_value]);
+    frame_value.clip = Some([left + x_value * scale_value, top + y_value * scale_value, w * scale_value, h * scale_value]);
     true
 }
 
@@ -472,13 +465,13 @@ pub fn nt_draw_clip_reset() -> bool {
     true
 }
 
-pub fn nt_draw_circle(x: f32, y: f32, radius: f32, rgba: u32) -> bool {
+pub fn nt_draw_circle(x_value: f32, y_value: f32, radius: f32, rgba: u32) -> bool {
     let diameter = radius * 2.0;
-    nt_tick_draw_solid([x - radius, y - radius, diameter, diameter], rgba, true)
+    nt_tick_draw_solid([x_value - radius, y_value - radius, diameter, diameter], rgba, true)
 }
 
-fn nt_tick_draw_solid([x, y, w, h]: [f32; 4], rgba: u32, circle: bool) -> bool {
-    if !nt_tick_all_finite(&[x, y, w, h]) || w <= 0.0 || h <= 0.0 {
+fn nt_tick_draw_solid([x_value, y_value, w, h]: [f32; 4], rgba: u32, circle: bool) -> bool {
+    if !nt_tick_all_finite(&[x_value, y_value, w, h]) || w <= 0.0 || h <= 0.0 {
         return false;
     }
     let Some(mut frame_value) = TICK_FRAME.try_lock() else {
@@ -492,7 +485,7 @@ fn nt_tick_draw_solid([x, y, w, h]: [f32; 4], rgba: u32, circle: bool) -> bool {
     frame_value.draws.extend([TickDraw {
         image: u64::from(rgba),
         solid: true,
-        rect: [left + x * scale_value, top + y * scale_value, w * scale_value, h * scale_value],
+        rect: [left + x_value * scale_value, top + y_value * scale_value, w * scale_value, h * scale_value],
         linear: false,
         clip,
         circle,
@@ -501,10 +494,10 @@ fn nt_tick_draw_solid([x, y, w, h]: [f32; 4], rgba: u32, circle: bool) -> bool {
     true
 }
 
-fn nt_tick_draw_asset(name_value: &str, [x, y, w, h]: [f32; 4], linear: bool, straight: bool) -> bool {
+fn nt_tick_draw_asset(name_value: &str, [x_value, y_value, w, h]: [f32; 4], linear: bool, straight: bool) -> bool {
     if name_value.is_empty()
         || name_value.len() > 1024
-        || !nt_tick_all_finite(&[x, y, w, h])
+        || !nt_tick_all_finite(&[x_value, y_value, w, h])
         || w <= 0.0
         || h <= 0.0
     {
@@ -530,7 +523,7 @@ fn nt_tick_draw_asset(name_value: &str, [x, y, w, h]: [f32; 4], linear: bool, st
     frame_value.draws.extend([TickDraw {
         image: u64::from_le_bytes(reply),
         solid: false,
-        rect: [left + x * scale_value, top + y * scale_value, w * scale_value, h * scale_value],
+        rect: [left + x_value * scale_value, top + y_value * scale_value, w * scale_value, h * scale_value],
         linear,
         clip,
         circle: false,

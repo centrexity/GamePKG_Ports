@@ -99,17 +99,10 @@ pub fn nt_audio_submit_stereo(samples: &[i16]) -> bool {
     samples.len() <= 1600 && crate::gamepkg::audio(samples, 2).is_ok()
 }
 
-pub struct InputEvent {
-    pub kind: u32,
-    pub x_value: f32,
-    pub y_value: f32,
-    pub code: u32,
-}
-impl Copy for InputEvent {}
-impl Clone for InputEvent {
-    fn clone(&self) -> Self {
-        *self
-    }
+pub struct InputEvent { pub kind: u32, pub x: f32, pub y: f32, pub code: u32 }
+impl Copy for InputEvent {  }
+impl Clone for InputEvent { fn clone(&self) -> Self {
+        *self }
 }
 
 pub fn nt_input_events() -> Option<Vec<InputEvent>> {
@@ -140,7 +133,7 @@ fn nt_tick_pointer(transform_value: [f32; 3], x_value: f32, y_value: f32) -> [f3
 
 fn nt_tick_push(frame: &mut TickFrame, kind: u32, xy: [f32; 2], code: u32) {
     let [x_value, y_value] = xy;
-    frame.events.extend([InputEvent { kind, x_value, y_value, code }]);
+    frame.events.extend([InputEvent { kind, x: x_value, y: y_value, code }]);
 }
 
 fn nt_tick_input_event(frame: &mut TickFrame, e: crate::gamepkg::InputEvent) {

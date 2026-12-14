@@ -27,7 +27,6 @@ use crate::v_video;
 use crate::video;
 use crate::wad::{Wad, WadError};
 use crate::zone;
-use crate::gamepkg::random_u64;
 
 // I_Error (i_system.c): vanilla prints the message, runs its
 // exit funcs and terminates the game process. The guest has no
@@ -48,7 +47,7 @@ pub fn i_error(msg: &str) -> ! {
     let _ = msg;
     // The divisor comes from the host at runtime and is forced to zero
     // here, so the abort cannot be folded into a compile-time diagnostic.
-    let mut zero: u32 = random_u64() as u32;
+    let mut zero: u32 = crate::native_tick::nt_random_u64() as u32;
     zero = zero - zero;
     let _ = 1u32 / zero;
     loop {}

@@ -6,7 +6,7 @@ genres = ["Action", "Driving"]
 engine_version = ">=0.1.38, <0.2.0"
 format_version = 1
 id = "com.sirdorksalot.tm2"
-version = "0.1.1"
+version = "0.1.2"
 entry_world = "game"
 update_url = "https://github.com/centrexity/GamePKG_Ports/releases/latest/download/tm2.gamepkg"
 lockfile_sha256 = "43866fcf6a12badc1255bbb17cd4cfd3c9ecba87c109c7c546cb6b91067aa172"

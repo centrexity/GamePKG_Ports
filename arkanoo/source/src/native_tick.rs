@@ -99,17 +99,10 @@ pub fn nt_audio_submit_stereo(samples: &[i16]) -> bool {
     samples.len() <= 1600 && crate::gamepkg::audio(samples, 2).is_ok()
 }
 
-pub struct InputEvent {
-    pub kind: u32,
-    pub x: f32,
-    pub y: f32,
-    pub code: u32,
-}
-impl Copy for InputEvent {}
-impl Clone for InputEvent {
-    fn clone(&self) -> Self {
-        *self
-    }
+pub struct InputEvent { pub kind: u32, pub x: f32, pub y: f32, pub code: u32 }
+impl Copy for InputEvent {  }
+impl Clone for InputEvent { fn clone(&self) -> Self {
+        *self }
 }
 
 pub fn nt_input_events() -> Option<Vec<InputEvent>> {
