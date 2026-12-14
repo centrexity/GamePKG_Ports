@@ -1,5 +1,5 @@
-use super::gamepkg;
 use super::model::Game;
+use super::platform;
 fn glyph(character: u8) -> u64 {
     match character {
         65 => 18842895918,
@@ -61,7 +61,7 @@ fn letters(label: &[u8], x: f32, y: f32, scale: f32, color: u32) {
             }
         }
     }
-    gamepkg::draw_image(
+    platform::draw_image(
         x,
         y,
         width as f32 * scale,
@@ -88,7 +88,7 @@ fn number(value: u64, x: f32, y: f32, scale: f32, color: u32) {
     letters(&digits[start..], x, y, scale, color);
 }
 pub fn draw(game: &Game, damaged: bool, save_failed: bool, thinking: bool, autoplay: bool) {
-    gamepkg::draw_clear(0xfaf8efff);
+    platform::draw_clear(0xfaf8efff);
     text("2048", 20.0, 12.0, 3.0, 0x776e65ff);
     text("SCORE", 180.0, 8.0, 1.0, 0x776e65ff);
     number(game.position.score, 180.0, 24.0, 1.0, 0x776e65ff);
@@ -111,7 +111,7 @@ pub fn draw(game: &Game, damaged: bool, save_failed: bool, thinking: bool, autop
     if save_failed {
         text("SAVE UNAVAILABLE", 430.0, 35.0, 1.0, 0xb03030ff);
     }
-    gamepkg::draw_rect(125.0, 55.0, 390.0, 390.0, 0xbbada0ff);
+    platform::draw_rect(125.0, 55.0, 390.0, 390.0, 0xbbada0ff);
     for index in 0..16 {
         let exponent = game.position.cells[index];
         let x = 133.0 + (index % 4) as f32 * 96.0;
@@ -130,7 +130,7 @@ pub fn draw(game: &Game, damaged: bool, save_failed: bool, thinking: bool, autop
             0xedc53fff,
             0xedc22eff,
         ];
-        gamepkg::draw_rect(x, y, 86.0, 86.0, colors[(exponent as usize).min(11)]);
+        platform::draw_rect(x, y, 86.0, 86.0, colors[(exponent as usize).min(11)]);
         if exponent != 0 {
             let value = 1u64 << exponent;
             let mut digits = 1;
@@ -154,7 +154,7 @@ pub fn draw(game: &Game, damaged: bool, save_failed: bool, thinking: bool, autop
         }
     }
     if damaged || game.over() || (game.won() && !game.position.continued) {
-        gamepkg::draw_rect(132.0, 213.0, 376.0, 72.0, 0xeee4daef);
+        platform::draw_rect(132.0, 213.0, 376.0, 72.0, 0xeee4daef);
         let label = if damaged {
             "SAVE DAMAGED"
         } else if game.over() {

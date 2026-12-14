@@ -1,5 +1,6 @@
 // 2048-rs adaptation. Upstream MIT notice: assets/LICENSE-2048.txt.
 mod model;
+mod platform;
 mod render;
 mod solver;
 struct Session {
@@ -13,16 +14,17 @@ static GAME: gamepkg::GameState<Option<Session>> = gamepkg::GameState::new(None)
 pub fn game_tick(input: u32, state: u64) -> u64 {
     if let Some(mut slot) = GAME.try_lock() {
         if slot.is_none() {
-            let size = gamepkg::save_size().unwrap_or(0);
+            let saved_size = platform::save_size();
+            let size = saved_size.unwrap_or(0);
             let mut loaded = None;
             if (52..=3636).contains(&size) {
                 let mut bytes = Vec::new();
                 bytes.resize(size as usize, 0u8);
-                if gamepkg::save_read(0, &mut bytes) == Some(size) {
+                if platform::save_read(0, &mut bytes) == Some(size) {
                     loaded = model::Game::decode(&bytes);
                 }
             }
-            let damaged = size != 0 && loaded.is_none();
+            let damaged = saved_size.is_none() || size != 0 && loaded.is_none();
             *slot = Some(Session {
                 game: match loaded {
                     Some(game) => game,
@@ -88,7 +90,7 @@ pub fn game_tick(input: u32, state: u64) -> u64 {
                 }
             }
             if session.game.dirty && !session.damaged {
-                session.save_failed = !gamepkg::save_write(&session.game.encode());
+                session.save_failed = !platform::save_write(&session.game.encode());
                 if !session.save_failed {
                     session.game.dirty = false;
                 }
@@ -105,4 +107,34 @@ pub fn game_tick(input: u32, state: u64) -> u64 {
         }
     }
     state
+}
+
+// The game owns its native loop; GamePKG supplies every platform service.
+pub fn game_main() {
+    let mut previous_pad = 0;
+    let mut state = 1;
+    loop {
+        let window = match gamepkg::window_state() {
+            Ok(v) => v,
+            Err(_) => return,
+        };
+        if window.closed {
+            return;
+        }
+        let input = match platform::poll_controls(&mut previous_pad) {
+            Ok(v) => v,
+            Err(_) => return,
+        };
+        state = game_tick(input, state);
+        if platform::present(window.width, window.height).is_err() {
+            return;
+        }
+        let (now, generation) = match gamepkg::monotonic() {
+            Ok(v) => v,
+            Err(_) => return,
+        };
+        if gamepkg::wait_until(now.saturating_add(16_666_667), generation).is_err() {
+            return;
+        }
+    }
 }

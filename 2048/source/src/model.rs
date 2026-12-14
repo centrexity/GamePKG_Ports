@@ -1,5 +1,5 @@
 // Game rules and portable saves. Upstream MIT notice: assets/LICENSE-2048.txt.
-use super::gamepkg;
+use super::platform;
 pub struct Position {
     pub cells: [u8; 16],
     pub score: u64,
@@ -24,7 +24,7 @@ pub struct Game {
 fn below(bound: u64) -> u64 {
     let threshold = bound.wrapping_neg() % bound;
     loop {
-        let value = gamepkg::random_u64();
+        let value = platform::random_u64();
         if value >= threshold {
             return value % bound;
         }
@@ -247,7 +247,11 @@ fn read_position(bytes: &[u8], offset: usize, best: u64) -> Option<Position> {
             occupied = true;
         }
     }
-    if !occupied || score > best || !score.is_multiple_of(4) || flags > 1 || (flags == 1 && !reached(&cells))
+    if !occupied
+        || score > best
+        || !score.is_multiple_of(4)
+        || flags > 1
+        || (flags == 1 && !reached(&cells))
     {
         return None;
     }

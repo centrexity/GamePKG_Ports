@@ -54,3 +54,8 @@ uses Apache-2.0 terms; original upstream code keeps its MIT notice.
 
 Thumbnail artwork credits, source links, modifications and license terms are
 included in NOTICE.
+
+Native builds use the `game_main` entry and GamePKG-owned image, input, timing,
+randomness and capability-file services. Save bytes and scoped `tick-save` names
+are preserved. Save-discovery failures preserve existing data, and entropy
+failures stop the frame before publishing a save or image.
