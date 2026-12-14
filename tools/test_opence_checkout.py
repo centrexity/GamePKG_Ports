@@ -20,15 +20,21 @@ class OpenCECheckoutTests(unittest.TestCase):
         self.assertNotIn("UPSTREAM.json", names)
         self.assertNotIn("README.md", names)
 
-    def test_catalog_publishes_the_selector_without_game_data(self):
+    def test_selector_recipe_is_kept_as_a_preview_without_game_data(self):
+        # The stable catalog publishes only native-service ports; the OpenCE
+        # selector stays as an inspectable source preview until it migrates.
         catalog = tomllib.loads((oc.PORTS / "ports.gamepkglist").read_text())
-        halo = next(game for game in catalog["games"] if game["id"] == "com.gamepkg.halo")
+        self.assertNotIn("com.gamepkg.halo", {game["id"] for game in catalog["games"]})
+        halo = tomllib.loads((oc.PORTS / "halo" / "manifest.toml").read_text())
         self.assertEqual(halo["version"], "0.1.0")
-        self.assertFalse(halo["requires_rom"])
-        self.assertIn("i686", halo["description"])
+        self.assertFalse(halo.get("requires_rom"))
+        self.assertEqual(halo["builtin_engine"], "opence-ce95f7de")
+        self.assertIn("32-bit", halo["description"])
         self.assertIn("No Halo assets", halo["description"])
-        self.assertTrue(halo["download_url"].endswith("/halo.gamepkg"))
-        self.assertTrue((oc.PORTS / "halo" / "manifest.toml").is_file())
+        self.assertEqual(
+            halo["update_url"],
+            "https://github.com/centrexity/GamePKG_Ports/releases/latest/download/halo.gamepkg",
+        )
         self.assertFalse((oc.PORTS / "halo" / "manifest.draft.toml").exists())
 
     def test_forbidden_names_are_game_data(self):
