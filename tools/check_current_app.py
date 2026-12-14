@@ -2,7 +2,7 @@
 """Maintainer smoke check against an explicitly selected current GamePKG CLI.
 
 Uses an isolated library and temporary test creator; never releases packages or
-changes player data. Headless frames do not qualify visible gameplay or audio.
+changes player data. Native games run their own loop. Building does not qualify visible gameplay or audio.
 """
 import argparse
 import os
@@ -14,6 +14,10 @@ import tempfile
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cli", required=True, type=Path)
+    parser.add_argument("--port", action="append", choices=["2048", "arkanoo"],
+                        help="Check only the selected port; repeat to check both")
+    parser.add_argument("--run-native", action="store_true",
+                        help="Open each native game for manual qualification; close it to continue")
     args = parser.parse_args()
     cli = args.cli.resolve(strict=True)
     root = Path(__file__).resolve().parents[1]
@@ -33,18 +37,17 @@ def main():
 
         key = scratch / "temporary-test-creator.key"
         run("keygen", "-o", key)
-        for port in ["2048", "arkanoo"]:
+        for port in args.port or ["2048", "arkanoo"]:
             archive = scratch / f"{port}.gamepkg"
             run("pack", root / port, "--key", key, "-o", archive)
             run("verify", archive)
             run("install", archive, "--trust-creator")
             game = "com.gamepkg." + port
             run("build", game, "--target", "native")
-            output = run("run", game, "--target", "native", "--frames", "120")
-            if "Ran 120" not in output:
-                raise RuntimeError(f"{port}: no completed-frame report: {output}")
-            print(f"PASS {port}: signed, verified, installed, native-built, 120 headless frames", flush=True)
-    print("No visible gameplay, physical controls, audible audio or frame-pacing qualification.")
+            print(f"PASS {port}: signed, verified, installed, native-built", flush=True)
+            if args.run_native:
+                run("run", game, "--target", "native", "--windowed")
+    print("Build checks do not establish gameplay, physical controls, audible audio or frame pacing.")
 
 
 if __name__ == "__main__":
