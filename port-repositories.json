@@ -96,7 +96,7 @@
       "source_revision": "3ee08c4446646c2242edde7bab3368a7eb444f6b",
       "checkout_directory": "pokemon-yellow",
       "recipe_subdirectory": "pokemon-yellow",
-      "pinned_commit": "866f2fe8470ee562b89757fb0fbb7e75606733e2"
+      "pinned_commit": "49c652dfe3446e4baaf417e8287a2b6435f25015"
     },
     {
       "id": "com.gamepkg.sms-port",
