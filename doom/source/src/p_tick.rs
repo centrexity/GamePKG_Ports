@@ -25,7 +25,7 @@ pub enum Thinker {
 }
 
 pub fn add_thinker(doom: &mut Doom, thinker: Thinker) -> usize {
-    doom.level.thinkers.extend([thinker]);
+    doom.level.thinkers.push(thinker);
     doom.level.thinkers.len() - 1
 }
 
@@ -39,7 +39,7 @@ pub fn add_thinker(doom: &mut Doom, thinker: Thinker) -> usize {
 // guest keeps Thinker::Player entries in the same list
 // as Thinker::Mobj, and spawn_player adds the player's
 // Mobj thinker (via spawn_mobj) BEFORE the Player
-// thinker — so a single in-order pass runs the player's
+// thinker â€” so a single in-order pass runs the player's
 // mobj thinker first: friction + move with last tic's
 // momentum, then thrust. The position update then lags
 // vanilla by one tic (the Phase 4 D2 demo desync, root
@@ -49,7 +49,7 @@ pub fn add_thinker(doom: &mut Doom, thinker: Thinker) -> usize {
 // other thinker in list order (mobj friction + movement,
 // specials). Thinkers appended during pass 1 (a door
 // opened by P_UseLines, a missile fired by a psprite)
-// run in pass 2, as in C — P_RunThinkers runs after all
+// run in pass 2, as in C â€” P_RunThinkers runs after all
 // P_PlayerThink calls and reaches list additions made
 // during them.
 //
@@ -61,18 +61,15 @@ pub fn add_thinker(doom: &mut Doom, thinker: Thinker) -> usize {
 // restored; a spec thinker is restored only when its
 // handler returns `Some` (the handler clears the sector's
 // `specialdata` itself when it returns `None`).
-fn is_player_thinker(thinker: &Thinker) -> bool {
-    match thinker {
-        Thinker::Player(_) => true,
-        _ => false,
-    }
-}
-
 pub fn p_ticker(doom: &mut Doom) {
     // Pass 1: all player thinkers, in list order.
     let mut i: usize = 0;
     while i < doom.level.thinkers.len() {
-        if is_player_thinker(&doom.level.thinkers[i]) {
+        let is_player = match doom.level.thinkers[i] {
+            Thinker::Player(_) => true,
+            _ => false,
+        };
+        if is_player {
             run_thinker(doom, i);
         }
         i = i + 1;
@@ -81,7 +78,11 @@ pub fn p_ticker(doom: &mut Doom) {
     // Player thinkers are skipped (already run above).
     let mut i: usize = 0;
     while i < doom.level.thinkers.len() {
-        if !is_player_thinker(&doom.level.thinkers[i]) {
+        let is_player = match doom.level.thinkers[i] {
+            Thinker::Player(_) => true,
+            _ => false,
+        };
+        if !is_player {
             run_thinker(doom, i);
         }
         i = i + 1;

@@ -9,7 +9,7 @@
 //
 // Deviations from the C code (contract wins where it differs):
 // - Texture references are NAMES ([u8; 8]), not texture numbers
-//   — the renderer owns texture numbers (Phase 4); the sim only
+//   â€” the renderer owns texture numbers (Phase 4); the sim only
 //   compares names (switches, floor pics). See p_mapdata.rs.
 // - raiseToTexture (EV_DoFloor): the C code takes the minimum
 //   bottom-texture height around the sector, read from the
@@ -21,7 +21,7 @@
 //   use_again swap and update_specials counts them down
 //   and restores the original texture at zero, as in
 //   P_UpdateSpecials. (One C quirk is NOT carried over:
-//   P_StartButton I_Errors when all 16 slots are busy —
+//   P_StartButton I_Errors when all 16 slots are busy â€”
 //   the guest silently skips the new button instead of
 //   crashing the game.)
 // - Flat/texture animation (P_UpdateSpecials): the
@@ -31,7 +31,7 @@
 //   from P_Init). update_specials cycles them from
 //   leveltime each tic. The scrolling-line list is not
 //   stored either (no Level field), so update_specials
-//   rescans the lines each tic — same observable effect.
+//   rescans the lines each tic â€” same observable effect.
 // - Level timer (-TIMER): no timelimit storage exists in Game
 //   or Level, so P_SpawnSpecials skips it.
 // - EV_DoDonut overrun: the vanilla magic values are flat
@@ -53,7 +53,7 @@
 //
 // Cross-module API (p_enemy.rs call sites): the enemy code
 // calls `do_door(doom, tag, DoorType::...)` and
-// `do_floor(doom, tag, FloorType::...)` — tag-based, because
+// `do_floor(doom, tag, FloorType::...)` â€” tag-based, because
 // vanilla's A_BossDeath / A_KeenDie pass a junk line whose
 // only set field is the tag (666/667). The line-based
 // EV_DoDoor / EV_DoFloor delegate to the same tag cores.
@@ -640,7 +640,7 @@ fn find_next_highest_floor(level: &Level, sector_idx: usize, currentheight: i32)
         let other = get_next_sector(level, lines[i], sector_idx);
         if let Some(o) = other {
             if level.sectors[o].floorheight > currentheight {
-                heights.extend([level.sectors[o].floorheight]);
+                heights.push(level.sectors[o].floorheight);
             }
         }
         i = i + 1;
@@ -2073,7 +2073,7 @@ pub fn spawn_specials(doom: &mut Doom) {
 
 // P_UpdateSpecials (p_spec.c): animate flats and
 // textures globally, then the scrolling line specials,
-// then the button timers (no storage — see the header
+// then the button timers (no storage â€” see the header
 // note). The animation step is leveltime-based:
 // pic = basepic + ((leveltime/speed + i) % numpics)
 // for i in basepic .. basepic+numpics. update_specials
@@ -2142,7 +2142,7 @@ pub fn update_specials(doom: &mut Doom) {
 }
 
 // Flat/texture animation sequences (p_spec.c animdefs):
-// (istexture, endname, startname, speed in tics) —
+// (istexture, endname, startname, speed in tics) â€”
 // note the C animdef_t field order is endname THEN
 // startname, so the literals list the higher-numbered
 // frame first ("NUKAGE3", "NUKAGE1"): basepic is the
@@ -2177,7 +2177,7 @@ const ANIMDEFS: [(bool, [u8; 8], [u8; 8], i32); 22] = [
 
 // P_InitPicAnims (p_spec.c): build rdata.anims from
 // ANIMDEFS, once at startup (C calls it from P_Init,
-// after R_InitTextures — the guest calls it from
+// after R_InitTextures â€” the guest calls it from
 // Doom::from_wad, after init_render). An entry whose
 // start name is not in the WAD is skipped (a different
 // episode / DOOM II-only anims in DOOM 1); numpics is
@@ -2214,7 +2214,7 @@ pub fn init_pic_anims(doom: &mut Doom) {
             d = d + 1;
             continue;
         }
-        doom.rdata.anims.extend([Anim::new(basepic, numpics, speed, istexture)]);
+        doom.rdata.anims.push(Anim::new(basepic, numpics, speed, istexture));
         d = d + 1;
     }
 }
@@ -2223,8 +2223,8 @@ pub fn init_pic_anims(doom: &mut Doom) {
 // special line. Only the front sides of lines are usable.
 // Returns () per the contract (the C function returns a
 // boolean, but the contract's signature has no return type
-// and the callers in this tree — p_map.rs use_lines and
-// p_enemy.rs monster door-opening — use it as a statement;
+// and the callers in this tree â€” p_map.rs use_lines and
+// p_enemy.rs monster door-opening â€” use it as a statement;
 // p_enemy.rs recomputes the C "door opened" test itself).
 // P_UseSpecialLine (p_switch.c): called when a thing uses a
 // special line. Returns true when the line was usable (the
@@ -3029,7 +3029,7 @@ const SWITCH_NAMES: [[u8; 8]; 80] = [
 // live button, the press is ignored (the texture stays
 // swapped and the original timer keeps running). If no
 // slot is free, vanilla I_Errors ("P_StartButton: no
-// button slots left!") — the guest aborts the same way
+// button slots left!") â€” the guest aborts the same way
 // (crate::doom::i_error); silently skipping would let
 // the game continue in a state vanilla never reaches.
 pub fn start_button(doom: &mut Doom, line_idx: usize, where_: u8, texture: [u8; 8]) {
@@ -3103,7 +3103,7 @@ pub fn change_switch_texture(doom: &mut Doom, line_idx: usize, use_again: bool) 
         if SWITCH_NAMES[i] == tex_top {
             doom.s_start_sound_sector(switch_sector, switch_sound);
             doom.level.sides[side].toptexture = SWITCH_NAMES[i ^ 1];
-            // P_StartButton(line, top, ...) when use_again —
+            // P_StartButton(line, top, ...) when use_again â€”
             // the button stores the ORIGINAL texture and
             // update_specials restores it after BUTTONTIME.
             if use_again {
@@ -3131,7 +3131,7 @@ pub fn change_switch_texture(doom: &mut Doom, line_idx: usize, use_again: bool) 
 
 // ----------------------------------------------------------------
 // Think functions (called by the parent's P_Ticker; struct by
-// value in, Option<SameStruct> out — Some keeps thinking, None
+// value in, Option<SameStruct> out â€” Some keeps thinking, None
 // finishes and the function clears sectors[sector].specialdata
 // itself before returning None).
 // ----------------------------------------------------------------

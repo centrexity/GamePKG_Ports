@@ -12,20 +12,19 @@
 use crate::doom::Doom;
 use crate::g_game::{GameAction, GameState};
 use crate::sounds::MusicId;
-use crate::r_draw::fill_back_screen;
+use crate::r_draw::{fill_back_screen, redraw_view_border};
 use crate::r_main::render_player_view;
-use crate::v_video;
 
 impl Doom {
     // D_StartTitle: begin the attract sequence.
     pub fn start_title(&mut self) {
         self.game.action = GameAction::NOTHING;
         self.game.demosequence = -1;
-        self.advance_demo();
+        self.queue_advance_demo();
     }
 
     // D_AdvanceDemo: queue the next attract step.
-    pub fn advance_demo(&mut self) {
+    pub fn queue_advance_demo(&mut self) {
         self.game.advance_demo = true;
     }
 
@@ -102,7 +101,7 @@ impl Doom {
     pub fn page_ticker(&mut self) {
         self.game.pagetic = self.game.pagetic - 1;
         if self.game.pagetic < 0 {
-            self.advance_demo();
+            self.queue_advance_demo();
         }
     }
 
@@ -110,8 +109,8 @@ impl Doom {
     pub fn page_drawer(&mut self) {
         let name = self.game.pagename;
         if let Some(idx) = self.wad.find(&name) {
-            let patch = self.wad.lump_bytes(idx);
-            v_video::draw_patch(&mut self.video, 0, 0, patch);
+            let patch = self.wad.lump_data(idx);
+            crate::v_video::draw_patch(&mut self.video, 0, 0, patch);
         }
     }
 
@@ -131,7 +130,7 @@ impl Doom {
             self.wipe_begin();
         }
         // Entering a level (the previous display was not a
-        // level — wipe_state still holds the previous
+        // level â€” wipe_state still holds the previous
         // display's state here): draw the backscreen once,
         // as C does (R_FillBackScreen when oldgamestate !=
         // GS_LEVEL). It runs BEFORE the view is rendered:
@@ -161,6 +160,14 @@ impl Doom {
                     if self.game.automap_active {
                         self.am_drawer();
                     } else {
+                        if self.render.scaledviewwidth < self.render.screen_w {
+                            redraw_view_border(
+                                &mut self.render,
+                                &mut self.video,
+                                &self.wad,
+                                &self.rdata,
+                            );
+                        }
                         render_player_view(self);
                     }
                     // ST_Drawer: fullscreen is screenblocks
@@ -186,17 +193,28 @@ impl Doom {
             self.st.palette = 0;
         }
         if self.game.paused {
-            // M_PAUSE at (viewwindowx +
-            // (scaledviewwidth-68)/2, viewwindowy+4); the
-            // phase-2 view is the full screen.
-            self.draw_patch_named("M_PAUSE", 126, 4);
+            // M_PAUSE at (viewwindowx + (scaledviewwidth-68)/2, viewwindowy+4)
+            // in virtual 320x200 coordinates (126, 4 when full width).
+            let s = if self.video.scale >= 1 { self.video.scale as i32 } else { 1 };
+            let vx = self.render.viewwindowx / s;
+            let vy = self.render.viewwindowy / s;
+            let vw = if self.render.scaledviewwidth > 0 {
+                self.render.scaledviewwidth / s
+            } else {
+                320
+            };
+            self.draw_patch_named("M_PAUSE", vx + (vw - 68) / 2, vy + 4);
         }
         self.menu_drawer();
         // The new state is drawn: capture it as the wipe's
-        // end screen, restore the start screen, and run
-        // the melt to completion.
+        // end screen, restore the start screen, and either
+        // step live at 35 Hz or finish synchronously.
         if wiping {
-            self.wipe_end_and_step();
+            if self.live_wipe {
+                self.wipe_end_begin();
+            } else {
+                self.wipe_end_and_step();
+            }
         }
         // Track the wipe state (the C code sets oldgamestate
         // = wipegamestate = gamestate here).

@@ -27,20 +27,20 @@
 // - `point_to_angle(viewx, viewy, x, y) -> u32`: the
 //   canonical R_PointToAngle (from the viewpoint
 //   (viewx, viewy) to (x, y)). The viewpoint is passed in
-//   — this is the form p_user's copy already uses
+//   â€” this is the form p_user's copy already uses
 //   (x1/y1 is the viewpoint there), so the integration
 //   worker can replace it directly. Callers that render
 //   pass render.viewx / render.viewy.
-// - `add_line(doom, line)`: R_AddLine — clip seg `line`
+// - `add_line(doom, line)`: R_AddLine â€” clip seg `line`
 //   (an index into Level.segs) against the view frustum
 //   and the solidsegs, then store it via
 //   r_segs::store_wall_range.
 // - `clip_wall_segment(doom, first, last, solid)`:
-//   R_ClipWallSegment — store a wall range, handling the
+//   R_ClipWallSegment â€” store a wall range, handling the
 //   solid (opaque) case and the masked (window) case.
 //   NOTE: the skeleton header said `clip_wall_segment
 //   (render, first, last, solid)`, but that signature is
-//   unworkable — storing a wall range needs the level, the
+//   unworkable â€” storing a wall range needs the level, the
 //   render data, the WAD and the video, so the function
 //   takes &mut Doom, like add_line and render_bsp_node.
 //   The `solid` flag selects R_ClipSolidWallSegment
@@ -53,7 +53,7 @@
 //   into the clip list (shifting later ranges right) and
 //   merges ranges it overlaps, removing the absorbed ones
 //   ("crunch"). When the clip list is full (MAXSEGS) the
-//   wall is still drawn but not recorded — C would write
+//   wall is still drawn but not recorded â€” C would write
 //   past the array there, the guest must not.
 // - R_CheckBBox uses the checkcoord table over the node
 //   bbox in BOX order [BOXTOP, BOXBOTTOM, BOXLEFT,
@@ -74,21 +74,26 @@
 
 use crate::doom::Doom;
 use crate::p_mapdata::{Node, NF_SUBSECTOR};
-use crate::r_defs::{ClipSeg, MAXSEGS};
+use crate::r_defs::{ClipSeg, MAXSEGS, MAX_INTERNAL_W};
 use crate::r_main::Render;
 use crate::r_plane::find_plane;
 use crate::r_segs::{seg_sectors, store_wall_range};
 use crate::r_things::add_sprites;
 use crate::tables::{slope_div, ANG90, ANG180, ANG270, ANGLETOFINESHIFT, TANTOANGLE};
 
-// R_ClearClipSegs: the clip list is the two sentinels —
-// (-0x7fffffff, -1) and (viewwidth, 0x7fffffff) — and
+// R_ClearClipSegs: the clip list is the two sentinels â€”
+// (-0x7fffffff, -1) and (viewwidth, 0x7fffffff) â€” and
 // nothing else.
 pub fn clear_clip_segs(render: &mut Render) {
-    let viewwidth = if render.viewwidth > 0 && render.viewwidth <= 320 {
-        render.viewwidth
+    let max_w = if render.screen_w > 0 && render.screen_w <= (MAX_INTERNAL_W as i32) {
+        render.screen_w
     } else {
         320
+    };
+    let viewwidth = if render.viewwidth > 0 && render.viewwidth <= max_w {
+        render.viewwidth
+    } else {
+        max_w
     };
     render.solidsegs[0] = ClipSeg {
         first: -0x7fffffff,
@@ -370,10 +375,15 @@ fn clip_pass_wall_segment(doom: &mut Doom, first: i32, last: i32) {
 // (window) dispatch. The range is clamped to the screen;
 // an empty range stores nothing.
 pub fn clip_wall_segment(doom: &mut Doom, first: i32, last: i32, solid: bool) {
-    let viewwidth = if doom.render.viewwidth > 0 && doom.render.viewwidth <= 320 {
-        doom.render.viewwidth
+    let max_w = if doom.render.screen_w > 0 && doom.render.screen_w <= (MAX_INTERNAL_W as i32) {
+        doom.render.screen_w
     } else {
         320
+    };
+    let viewwidth = if doom.render.viewwidth > 0 && doom.render.viewwidth <= max_w {
+        doom.render.viewwidth
+    } else {
+        max_w
     };
     let mut first = first;
     let mut last = last;
@@ -601,7 +611,7 @@ fn check_bbox(render: &Render, bbox: &[i32; 4]) -> bool {
 
 // R_Subsector: determine the floor/ceiling planes, add
 // the sector's sprites, and add every seg.
-fn subsector_at(doom: &mut Doom, num: usize) {
+fn bsp_subsector(doom: &mut Doom, num: usize) {
     if num >= doom.level.subsectors.len() {
         return;
     }
@@ -649,12 +659,12 @@ fn subsector_at(doom: &mut Doom, num: usize) {
 pub fn render_bsp_node(doom: &mut Doom, bspnum: i32) {
     // Found a subsector?
     if bspnum == -1 {
-        subsector_at(doom, 0);
+        bsp_subsector(doom, 0);
         return;
     }
     if (bspnum as u32 & (NF_SUBSECTOR as u32)) != 0 {
         let num = ((bspnum as u16) & !NF_SUBSECTOR) as usize;
-        subsector_at(doom, num);
+        bsp_subsector(doom, num);
         return;
     }
     if bspnum < 0 {

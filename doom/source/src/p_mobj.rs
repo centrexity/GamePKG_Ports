@@ -1,12 +1,11 @@
 // Map objects (p_mobj.h).
 //
 // Mobjs live in `Level.mobjs` and are addressed by index
-// (never by reference — see the Phase 3 contract). Removal is
+// (never by reference â€” see the Phase 3 contract). Removal is
 // a tombstone (`removed`); the Vec is never compacted during a
 // level, so indices (targets, tracers, thinker links) stay
 // valid. The thinker functions live below the struct; this
 // file is filled in by the p_mobj work.
-
 use crate::info::{MobjType, SpriteNum, StateNum};
 use crate::sounds::SfxId;
 use crate::p_mapdata::MapThing;
@@ -117,7 +116,7 @@ impl Mobj {
 
 // Mobj thinker / spawn functions (p_mobj.c).
 //
-// Notes on the C translation (see the Phase 3 contract — the
+// Notes on the C translation (see the Phase 3 contract â€” the
 // contract wins where it disagrees with the C source):
 // - P_TouchSpecialThing is NOT called from mobj_thinker: in
 //   the C code it runs from PIT_CheckThing inside P_TryMove
@@ -192,7 +191,7 @@ pub fn spawn_mobj(doom: &mut Doom, x: i32, y: i32, z: i32, mtype: MobjType) -> u
     mobj.sprite = st.sprite;
     mobj.frame = st.frame;
 
-    doom.level.mobjs.extend([mobj]);
+    doom.level.mobjs.push(mobj);
     let idx = doom.level.mobjs.len() - 1;
 
     // Set subsector and/or block links.
@@ -270,7 +269,7 @@ pub fn subst_null_mobj(doom: &mut Doom, idx: usize) -> usize {
         return idx;
     }
     let dummy = Mobj::new();
-    doom.level.mobjs.extend([dummy]);
+    doom.level.mobjs.push(dummy);
     doom.level.mobjs.len() - 1
 }
 
@@ -671,7 +670,7 @@ fn nightmare_respawn(doom: &mut Doom, idx: usize) {
 }
 
 // The floorheight of a subsector's sector (0 when the
-// subsector/sector index is out of range — only possible in
+// subsector/sector index is out of range â€” only possible in
 // a hand-built test level; a loaded level always resolves).
 fn sector_floorheight(doom: &Doom, sub: usize) -> i32 {
     if sub >= doom.level.subsectors.len() {
@@ -731,7 +730,7 @@ pub fn spawn_missile(doom: &mut Doom, source: usize, dest: usize, mtype: MobjTyp
 
     let seesound = MOBJINFO[mtype as usize].seesound;
     if seesound != 0 {
-        doom.s_start_sound(Some(th), SfxId::from_index(seesound));
+        doom.s_start_sound(Some(th), SfxId::from_i32(seesound));
     }
 
     doom.level.mobjs[th].target = Some(source);
@@ -789,7 +788,7 @@ pub fn spawn_player_missile(doom: &mut Doom, source: usize, mtype: MobjType) {
 
     let seesound = MOBJINFO[mtype as usize].seesound;
     if seesound != 0 {
-        doom.s_start_sound(Some(th), SfxId::from_index(seesound));
+        doom.s_start_sound(Some(th), SfxId::from_i32(seesound));
     }
 
     doom.level.mobjs[th].target = Some(source);
@@ -822,7 +821,7 @@ pub fn explode_missile(doom: &mut Doom, idx: usize) {
 
     let deathsound = MOBJINFO[doom.level.mobjs[idx].mobj_type as usize].deathsound;
     if deathsound != 0 {
-        doom.s_start_sound(Some(idx), SfxId::from_index(deathsound));
+        doom.s_start_sound(Some(idx), SfxId::from_i32(deathsound));
     }
 }
 

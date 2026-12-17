@@ -2,17 +2,17 @@
 //
 // Contract (fixed so the other renderer modules can call it):
 // - `store_wall_range(doom, start, stop)`: R_StoreWallRange
-//   — set up the wall range (rw_ state, texture pegging,
+//   â€” set up the wall range (rw_ state, texture pegging,
 //   light row, floor/ceiling plane lookup via
 //   r_plane::find_plane, drawseg allocation from
 //   Render.openings) and draw it via `render_seg_loop`.
-// - `render_seg_loop(doom)`: R_RenderSegLoop — draw the
+// - `render_seg_loop(doom)`: R_RenderSegLoop â€” draw the
 //   wall columns for the current rw_ range, using
 //   r_draw::draw_column with columns from
 //   r_data::get_column, and the masked midtexture via
 //   r_things::draw_masked_column where applicable.
 // - `render_masked_seg_range(doom, ds, x1, x2)`:
-//   R_RenderMaskedSegRange — draw the masked (window)
+//   R_RenderMaskedSegRange â€” draw the masked (window)
 //   midtexture of drawseg `ds` (an index into
 //   Render.drawsegs) over screen columns [x1, x2].
 //   This is the function r_things' draw_masked /
@@ -29,14 +29,14 @@
 //   (shared by r_bsp::add_line and this module).
 //
 // Call sites for render_masked_seg_range (integration
-// worker — wire these in r_things.rs):
+// worker â€” wire these in r_things.rs):
 // 1. draw_sprite's seg loop, when the seg is BEHIND the
 //    sprite (scale < vis.scale, or lowscale < vis.scale
 //    and the sprite is on the seg's front side) and the
 //    drawseg has a maskedtexturecol:
 //        render_masked_seg_range(doom, d, r1, r2);
 //    ...before the `continue` that skips the clipping.
-//    (C: R_DrawSprite — `if (ds->maskedtexturecol)
+//    (C: R_DrawSprite â€” `if (ds->maskedtexturecol)
 //    R_RenderMaskedSegRange (ds, r1, r2);`.)
 // 2. draw_masked, after all vissprites are drawn and
 //    before draw_player_sprites:
@@ -48,7 +48,7 @@
 //                render_masked_seg_range(doom, d, x1, x2);
 //            }
 //        }
-//    (C: R_DrawMasked — the ds_p-1 .. drawsegs sweep.
+//    (C: R_DrawMasked â€” the ds_p-1 .. drawsegs sweep.
 //    The sweep must run BACK to front, as C does.)
 //
 // Notes on the C source (r_segs.c), for the next workers:
@@ -94,8 +94,8 @@
 //   post-structured, straight from the patch lump
 //   (colofs - 3, the -3 in R_RenderMaskedSegRange). A
 //   multi-patch (composited) column has no posts at all
-//   — vanilla backs up 3 bytes into the flat composite
-//   and reads garbage posts — so the guest re-posts the
+//   â€” vanilla backs up 3 bytes into the flat composite
+//   and reads garbage posts â€” so the guest re-posts the
 //   flat column as maximal runs of non-zero bytes (a 0
 //   byte in the composite is an unwritten, transparent
 //   row, exactly how R_DrawColumnInCache builds it).
@@ -115,9 +115,10 @@
 use crate::doom::Doom;
 use crate::fixed::{fixed_div, fixed_mul, FRACBITS, FRACUNIT};
 use crate::p_mapdata::Level;
-use crate::r_data::{get_column, texture_height};
+use crate::r_data::{get_column, get_column_slice, texture_height};
 use crate::r_defs::{
-    DrawSeg, RData, LIGHTSCALESHIFT, MAXDRAWSEGS, MAXLIGHTSCALE, SIL_BOTTOM, SIL_BOTH, SIL_TOP,
+    DrawSeg, RData, LIGHTSCALESHIFT, MAXDRAWSEGS, MAXLIGHTSCALE, MAX_INTERNAL_W, SIL_BOTTOM,
+    SIL_BOTH, SIL_TOP,
 };
 use crate::r_draw::draw_column;
 use crate::r_main::Render;
@@ -247,16 +248,18 @@ fn scale_from_global_angle(render: &Render, visangle: u32) -> i32 {
     let sineb = fine_sine(angleb);
     let num = fixed_mul(render.projection, sineb).wrapping_shl(render.detailshift as u32);
     let den = fixed_mul(render.rw_distance, sinea);
+    let s = if render.scale > 1 { render.scale } else { 1 };
+    let max_scale = (64 * FRACUNIT).saturating_mul(s);
     if den > num >> 16 {
         let mut scale = fixed_div(num, den);
-        if scale > 64 * FRACUNIT {
-            scale = 64 * FRACUNIT;
+        if scale > max_scale {
+            scale = max_scale;
         } else if scale < 256 {
             scale = 256;
         }
         scale
     } else {
-        64 * FRACUNIT
+        max_scale
     }
 }
 
@@ -284,38 +287,46 @@ fn alloc_openings_filled(
     count: usize,
     value: i16,
 ) -> Option<usize> {
-    let off = alloc_openings(render, start, count)?;
-    let mut k: usize = 0;
-    while k < count {
-        let idx = off.wrapping_add((start as usize) + k);
-        if idx < render.openings.len() {
-            render.openings[idx] = value;
-        }
-        k = k + 1;
+    if count == 0 {
+        return Some(render.lastopening.wrapping_sub(start as usize));
     }
-    Some(off)
+    let base = render.lastopening;
+    if base + count > render.openings.len() {
+        return None;
+    }
+    render.lastopening = base + count;
+    render.openings[base..base + count].fill(value);
+    Some(base.wrapping_sub(start as usize))
 }
 
-// Allocate `count` slots and fill them from clip[start ..
-// start + count] (a screen-clip array, ceilingclip or
-// floorclip).
-fn alloc_openings_from_clip(
-    render: &mut Render,
-    start: i32,
-    count: usize,
-    clip: &[i16; 320],
-) -> Option<usize> {
-    let off = alloc_openings(render, start, count)?;
-    let mut k: usize = 0;
-    while k < count {
-        let idx = off.wrapping_add((start as usize) + k);
-        let src = (start as usize) + k;
-        if idx < render.openings.len() && src < 320 {
-            render.openings[idx] = clip[src];
-        }
-        k = k + 1;
+// Allocate `count` slots and copy directly from ceilingclip or floorclip
+// without cloning the full MAX_INTERNAL_W array onto the stack.
+fn alloc_openings_from_ceilingclip(render: &mut Render, start: i32, count: usize) -> Option<usize> {
+    if count == 0 {
+        return Some(render.lastopening.wrapping_sub(start as usize));
     }
-    Some(off)
+    let base = render.lastopening;
+    let src = start as usize;
+    if base + count > render.openings.len() || src + count > render.ceilingclip.len() {
+        return None;
+    }
+    render.lastopening = base + count;
+    render.openings[base..base + count].copy_from_slice(&render.ceilingclip[src..src + count]);
+    Some(base.wrapping_sub(src))
+}
+
+fn alloc_openings_from_floorclip(render: &mut Render, start: i32, count: usize) -> Option<usize> {
+    if count == 0 {
+        return Some(render.lastopening.wrapping_sub(start as usize));
+    }
+    let base = render.lastopening;
+    let src = start as usize;
+    if base + count > render.openings.len() || src + count > render.floorclip.len() {
+        return None;
+    }
+    render.lastopening = base + count;
+    render.openings[base..base + count].copy_from_slice(&render.floorclip[src..src + count]);
+    Some(base.wrapping_sub(src))
 }
 
 // R_StoreWallRange: a wall segment will be drawn between
@@ -383,10 +394,15 @@ pub fn store_wall_range(doom: &mut Doom, start: i32, stop: i32) {
     };
     // Clamp the range to the screen; an empty range
     // stores nothing.
-    let viewwidth = if doom.render.viewwidth > 0 && doom.render.viewwidth <= 320 {
-        doom.render.viewwidth
+    let max_w = if doom.render.screen_w > 0 && doom.render.screen_w <= (MAX_INTERNAL_W as i32) {
+        doom.render.screen_w
     } else {
         320
+    };
+    let viewwidth = if doom.render.viewwidth > 0 && doom.render.viewwidth <= max_w {
+        doom.render.viewwidth
+    } else {
+        max_w
     };
     let mut start = start;
     let mut stop = stop;
@@ -451,7 +467,8 @@ pub fn store_wall_range(doom: &mut Doom, start: i32, stop: i32) {
         render.bottomtexture = -1;
         render.maskedtexture = false;
         let vh = render.viewheight;
-        if back.is_none() {
+        match back {
+            None => {
             // Single sided line.
             render.midtexture = mid_tex;
             // A single sided line is terminal, so it must
@@ -474,9 +491,9 @@ pub fn store_wall_range(doom: &mut Doom, start: i32, stop: i32) {
             ds.sprbottomclip = alloc_openings_filled(render, start, width, -1);
             ds.bsilheight = i32::MAX;
             ds.tsilheight = i32::MIN;
-        } else {
-            // Two sided line.
-            let (bfloor, bceil, bfloorpic, bceilpic, blight) = crate::doom::require(back);
+            }
+            Some((bfloor, bceil, bfloorpic, bceilpic, blight)) => {
+                // Two sided line.
             ds.silhouette = 0;
             if ffloor > bfloor {
                 ds.silhouette = SIL_BOTTOM;
@@ -560,6 +577,7 @@ pub fn store_wall_range(doom: &mut Doom, start: i32, stop: i32) {
                 // Masked midtexture.
                 render.maskedtexture = true;
                 ds.maskedtexturecol = alloc_openings(render, start, width);
+            }
             }
         }
         // Calculate rw_offset (only needed for textured lines).
@@ -668,14 +686,12 @@ pub fn store_wall_range(doom: &mut Doom, start: i32, stop: i32) {
     {
         let render = &mut doom.render;
         if (ds.silhouette & SIL_TOP != 0 || render.maskedtexture) && ds.sprtopclip.is_none() {
-            let clip = render.ceilingclip;
-            ds.sprtopclip = alloc_openings_from_clip(render, start, width, &clip);
+            ds.sprtopclip = alloc_openings_from_ceilingclip(render, start, width);
         }
         if (ds.silhouette & SIL_BOTTOM != 0 || render.maskedtexture)
             && ds.sprbottomclip.is_none()
         {
-            let clip = render.floorclip;
-            ds.sprbottomclip = alloc_openings_from_clip(render, start, width, &clip);
+            ds.sprbottomclip = alloc_openings_from_floorclip(render, start, width);
         }
         if render.maskedtexture && (ds.silhouette & SIL_TOP) == 0 {
             ds.silhouette |= SIL_TOP;
@@ -700,7 +716,7 @@ pub fn render_seg_loop(doom: &mut Doom) {
         render,
         rdata,
         wad,
-        video: screen,
+        video,
         ..
     } = &mut *doom;
     // The drawseg being rendered is drawsegs[num_drawsegs]
@@ -713,6 +729,22 @@ pub fn render_seg_loop(doom: &mut Doom) {
     };
     let floorplane = render.floorplane;
     let ceilingplane = render.ceilingplane;
+    let mid_tex_h = if render.midtexture >= 0 {
+        texture_height(rdata, render.midtexture)
+    } else {
+        0
+    };
+    let top_tex_h = if render.toptexture >= 0 {
+        texture_height(rdata, render.toptexture)
+    } else {
+        0
+    };
+    let bot_tex_h = if render.bottomtexture >= 0 {
+        texture_height(rdata, render.bottomtexture)
+    } else {
+        0
+    };
+    let rscale = render.scale;
     while render.rw_x < render.rw_stopx {
         let x = render.rw_x;
         let xi = x as usize;
@@ -731,8 +763,8 @@ pub fn render_seg_loop(doom: &mut Doom) {
             if top <= bottom {
                 if let Some(pi) = ceilingplane {
                     if pi < render.num_visplanes {
-                        render.visplanes[pi].top[xi] = top as u8;
-                        render.visplanes[pi].bottom[xi] = bottom as u8;
+                        render.visplanes[pi].top[xi] = top as u16;
+                        render.visplanes[pi].bottom[xi] = bottom as u16;
                     }
                 }
             }
@@ -750,8 +782,8 @@ pub fn render_seg_loop(doom: &mut Doom) {
             if top <= bottom {
                 if let Some(pi) = floorplane {
                     if pi < render.num_visplanes {
-                        render.visplanes[pi].top[xi] = top as u8;
-                        render.visplanes[pi].bottom[xi] = bottom as u8;
+                        render.visplanes[pi].top[xi] = top as u16;
+                        render.visplanes[pi].bottom[xi] = bottom as u16;
                     }
                 }
             }
@@ -772,8 +804,20 @@ pub fn render_seg_loop(doom: &mut Doom) {
                 .rw_offset
                 .wrapping_sub(fixed_mul(FINETANGENT[tidx], render.rw_distance))
                 >> FRACBITS;
-            // Calculate lighting.
-            let mut index = render.rw_scale >> LIGHTSCALESHIFT;
+            // Calculate lighting (bit-exact fast path for power-of-two scales).
+            let rws = render.rw_scale;
+            let scale_for_light = if rscale == 1 {
+                rws
+            } else if rscale == 2 && rws >= 0 {
+                rws >> 1
+            } else if rscale == 4 && rws >= 0 {
+                rws >> 2
+            } else if rscale > 1 {
+                rws / rscale
+            } else {
+                rws
+            };
+            let mut index = scale_for_light >> LIGHTSCALESHIFT;
             if index >= MAXLIGHTSCALE as i32 || index < 0 {
                 index = MAXLIGHTSCALE as i32 - 1;
             }
@@ -791,9 +835,9 @@ pub fn render_seg_loop(doom: &mut Doom) {
             render.dc_yl = yl;
             render.dc_yh = yh;
             render.dc_texturemid = render.rw_midtexturemid;
-            render.dc_texheight = texture_height(rdata, render.midtexture);
-            let column = get_column(rdata, wad, render.midtexture, texturecolumn);
-            draw_column(render, screen, &column);
+            render.dc_texheight = mid_tex_h;
+            let column = get_column_slice(rdata, wad, render.midtexture, texturecolumn);
+            draw_column(render, video, column);
             render.ceilingclip[xi] = render.viewheight as i16;
             render.floorclip[xi] = -1;
         } else {
@@ -809,9 +853,9 @@ pub fn render_seg_loop(doom: &mut Doom) {
                     render.dc_yl = yl;
                     render.dc_yh = mid;
                     render.dc_texturemid = render.rw_toptexturemid;
-                    render.dc_texheight = texture_height(rdata, render.toptexture);
-                    let column = get_column(rdata, wad, render.toptexture, texturecolumn);
-                    draw_column(render, screen, &column);
+                    render.dc_texheight = top_tex_h;
+                    let column = get_column_slice(rdata, wad, render.toptexture, texturecolumn);
+                    draw_column(render, video, column);
                     render.ceilingclip[xi] = mid as i16;
                 } else {
                     render.ceilingclip[xi] = (yl - 1) as i16;
@@ -834,10 +878,10 @@ pub fn render_seg_loop(doom: &mut Doom) {
                     render.dc_yl = mid;
                     render.dc_yh = yh;
                     render.dc_texturemid = render.rw_bottomtexturemid;
-                    render.dc_texheight = texture_height(rdata, render.bottomtexture);
+                    render.dc_texheight = bot_tex_h;
                     let column =
-                        get_column(rdata, wad, render.bottomtexture, texturecolumn);
-                    draw_column(render, screen, &column);
+                        get_column_slice(rdata, wad, render.bottomtexture, texturecolumn);
+                    draw_column(render, video, column);
                     render.floorclip[xi] = mid as i16;
                 } else {
                     render.floorclip[xi] = (yh + 1) as i16;
@@ -1068,7 +1112,7 @@ pub fn render_masked_seg_range(doom: &mut Doom, ds: usize, x1: i32, x2: i32) {
         render,
         rdata,
         wad,
-        video: screen,
+        video,
         ..
     } = &mut *doom;
     let mut spryscale = dseg
@@ -1085,7 +1129,12 @@ pub fn render_masked_seg_range(doom: &mut Doom, ds: usize, x1: i32, x2: i32) {
         if col_val != SHRT_MAX {
             // Calculate lighting.
             if render.fixedcolormap.is_none() {
-                let mut index = spryscale >> LIGHTSCALESHIFT;
+                let scale_for_light = if render.scale > 1 {
+                    spryscale / render.scale
+                } else {
+                    spryscale
+                };
+                let mut index = scale_for_light >> LIGHTSCALESHIFT;
                 if index >= MAXLIGHTSCALE as i32 || index < 0 {
                     index = MAXLIGHTSCALE as i32 - 1;
                 }
@@ -1106,16 +1155,16 @@ pub fn render_masked_seg_range(doom: &mut Doom, ds: usize, x1: i32, x2: i32) {
             // Draw the texture.
             match single_patch_column(rdata, texnum, col_val) {
                 Some((lump, ofs)) => {
-                    let patch = wad.lump_bytes(lump as usize);
+                    let patch = wad.lump_data(lump as usize);
                     if ofs < patch.len() {
-                        draw_masked_column(render, screen, &patch[ofs..], MASKED_NORMAL);
+                        draw_masked_column(render, video, &patch[ofs..], MASKED_NORMAL);
                     }
                 }
                 None => {
                     let flat = get_column(rdata, wad, texnum, col_val);
                     let mut buf = [0u8; 1024];
                     let n = synthesize_posts(&flat, &mut buf);
-                    draw_masked_column(render, screen, &buf[..n], MASKED_NORMAL);
+                    draw_masked_column(render, video, &buf[..n], MASKED_NORMAL);
                 }
             }
             if col_idx < render.openings.len() {

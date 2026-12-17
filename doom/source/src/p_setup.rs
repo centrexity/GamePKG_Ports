@@ -215,16 +215,16 @@ fn init_level(doom: &mut Doom) {
 
 // P_LoadVertexes: mapvertex_t is 4 bytes (x, y as i16).
 fn load_vertexes(doom: &mut Doom, lump: usize) {
-    let data = doom.wad.lump_bytes(lump);
+    let data = doom.wad.lump_data(lump);
     let count = data.len() / 4;
     let mut vertexes: Vec<Vertex> = Vec::new();
     let mut i: usize = 0;
     while i < count {
         let base = i * 4;
-        vertexes.extend([Vertex {
+        vertexes.push(Vertex {
             x: lump_i16(data, base) << FRACBITS,
             y: lump_i16(data, base + 2) << FRACBITS,
-        }]);
+        });
         i = i + 1;
     }
     doom.level.vertexes = vertexes;
@@ -234,13 +234,13 @@ fn load_vertexes(doom: &mut Doom, lump: usize) {
 // ceilingheight, floorpic[8], ceilingpic[8], lightlevel,
 // special, tag, all shorts except the names).
 fn load_sectors(doom: &mut Doom, lump: usize) {
-    let data = doom.wad.lump_bytes(lump);
+    let data = doom.wad.lump_data(lump);
     let count = data.len() / 26;
     let mut sectors: Vec<Sector> = Vec::new();
     let mut i: usize = 0;
     while i < count {
         let base = i * 26;
-        sectors.extend([Sector {
+        sectors.push(Sector {
             floorheight: lump_i16(data, base) << FRACBITS,
             ceilingheight: lump_i16(data, base + 2) << FRACBITS,
             floorpic: read_lump_name(data, base + 4),
@@ -257,7 +257,7 @@ fn load_sectors(doom: &mut Doom, lump: usize) {
             thinglist: Vec::new(),
             specialdata: None,
             lines: Vec::new(),
-        }]);
+        });
         i = i + 1;
     }
     doom.level.sectors = sectors;
@@ -267,7 +267,7 @@ fn load_sectors(doom: &mut Doom, lump: usize) {
 // (textureoffset, rowoffset, toptexture[8],
 // bottomtexture[8], midtexture[8], sector).
 fn load_sidedefs(doom: &mut Doom, lump: usize) {
-    let data = doom.wad.lump_bytes(lump);
+    let data = doom.wad.lump_data(lump);
     let count = data.len() / 30;
     let mut sides: Vec<Side> = Vec::new();
     let mut i: usize = 0;
@@ -280,7 +280,7 @@ fn load_sidedefs(doom: &mut Doom, lump: usize) {
         } else {
             sector_idx = 0;
         }
-        sides.extend([Side {
+        sides.push(Side {
             textureoffset: lump_i16(data, base) << FRACBITS,
             rowoffset: lump_i16(data, base + 2) << FRACBITS,
             toptexture: read_lump_name(data, base + 4),
@@ -290,7 +290,7 @@ fn load_sidedefs(doom: &mut Doom, lump: usize) {
             bottomtexture_num: -1,
             midtexture_num: -1,
             sector: sector_idx,
-        }]);
+        });
         i = i + 1;
     }
     doom.level.sides = sides;
@@ -301,7 +301,7 @@ fn load_sidedefs(doom: &mut Doom, lump: usize) {
 // BOX order (top, bottom, left, right), the slopetype, and
 // resolves frontsector/backsector from the sidedefs.
 fn load_linedefs(doom: &mut Doom, lump: usize) {
-    let data = doom.wad.lump_bytes(lump);
+    let data = doom.wad.lump_data(lump);
     let count = data.len() / 14;
     let mut lines: Vec<Line> = Vec::new();
     let mut i: usize = 0;
@@ -373,7 +373,7 @@ fn load_linedefs(doom: &mut Doom, lump: usize) {
         } else {
             backsector = None;
         }
-        lines.extend([Line {
+        lines.push(Line {
             v1: v1,
             v2: v2,
             dx: dx,
@@ -387,7 +387,7 @@ fn load_linedefs(doom: &mut Doom, lump: usize) {
             frontsector: frontsector,
             backsector: backsector,
             validcount: 0,
-        }]);
+        });
         i = i + 1;
     }
     doom.level.lines = lines;
@@ -396,17 +396,17 @@ fn load_linedefs(doom: &mut Doom, lump: usize) {
 // P_LoadSubsectors: mapsubsector_t is 4 bytes (numsegs,
 // firstseg). The sector is resolved later by group_lines.
 fn load_subsectors(doom: &mut Doom, lump: usize) {
-    let data = doom.wad.lump_bytes(lump);
+    let data = doom.wad.lump_data(lump);
     let count = data.len() / 4;
     let mut subsectors: Vec<Subsector> = Vec::new();
     let mut i: usize = 0;
     while i < count {
         let base = i * 4;
-        subsectors.extend([Subsector {
+        subsectors.push(Subsector {
             sector: 0,
             firstseg: lump_i16(data, base + 2) as usize,
             numsegs: lump_i16(data, base) as usize,
-        }]);
+        });
         i = i + 1;
     }
     doom.level.subsectors = subsectors;
@@ -415,7 +415,7 @@ fn load_subsectors(doom: &mut Doom, lump: usize) {
 // P_LoadNodes: mapnode_t is 28 bytes (x, y, dx, dy,
 // bbox[2][4], children[2] as u16).
 fn load_nodes(doom: &mut Doom, lump: usize) {
-    let data = doom.wad.lump_bytes(lump);
+    let data = doom.wad.lump_data(lump);
     let count = data.len() / 28;
     let mut nodes: Vec<Node> = Vec::new();
     let mut i: usize = 0;
@@ -431,7 +431,7 @@ fn load_nodes(doom: &mut Doom, lump: usize) {
             }
             j = j + 1;
         }
-        nodes.extend([Node {
+        nodes.push(Node {
             x: lump_i16(data, base) << FRACBITS,
             y: lump_i16(data, base + 2) << FRACBITS,
             dx: lump_i16(data, base + 4) << FRACBITS,
@@ -441,7 +441,7 @@ fn load_nodes(doom: &mut Doom, lump: usize) {
                 lump_u16(data, base + 24) as u16,
                 lump_u16(data, base + 26) as u16,
             ],
-        }]);
+        });
         i = i + 1;
     }
     doom.level.nodes = nodes;
@@ -451,7 +451,7 @@ fn load_nodes(doom: &mut Doom, lump: usize) {
 // linedef, side, offset). u32 is (angle as u32) << 16,
 // per the contract; offset is (offset as i16) << 16.
 fn load_segs(doom: &mut Doom, lump: usize) {
-    let data = doom.wad.lump_bytes(lump);
+    let data = doom.wad.lump_data(lump);
     let count = data.len() / 12;
     let mut segs: Vec<Seg> = Vec::new();
     let mut i: usize = 0;
@@ -478,14 +478,14 @@ fn load_segs(doom: &mut Doom, lump: usize) {
         } else {
             linedef = 0;
         }
-        segs.extend([Seg {
+        segs.push(Seg {
             v1: v1,
             v2: v2,
             angle: (lump_u16(data, base + 4) as u32) << 16,
             linedef: linedef,
             side: lump_i16(data, base + 8),
             offset: lump_i16(data, base + 10) << FRACBITS,
-        }]);
+        });
         i = i + 1;
     }
     doom.level.segs = segs;
@@ -496,7 +496,7 @@ fn load_segs(doom: &mut Doom, lump: usize) {
 // start, in shorts), each pointing at a -1 terminated
 // list of line indices. Blockmap.links starts empty.
 fn load_blockmap(doom: &mut Doom, lump: usize) {
-    let data = doom.wad.lump_bytes(lump);
+    let data = doom.wad.lump_data(lump);
     if data.len() < 8 {
         return;
     }
@@ -523,12 +523,12 @@ fn load_blockmap(doom: &mut Doom, lump: usize) {
                 break;
             }
             if v >= 0 {
-                list.extend([v as usize]);
+                list.push(v as usize);
             }
             pos = pos + 2;
         }
-        lines.extend([list]);
-        links.extend([Vec::new()]);
+        lines.push(list);
+        links.push(Vec::new());
         b = b + 1;
     }
     doom.level.blockmap = Blockmap {
@@ -544,17 +544,17 @@ fn load_blockmap(doom: &mut Doom, lump: usize) {
 // P_LoadReject: copy the lump, zero-padded to the
 // (numsectors^2+7)/8 minimum length.
 fn load_reject(doom: &mut Doom, lump: usize) {
-    let data = doom.wad.lump_bytes(lump);
+    let data = doom.wad.lump_data(lump);
     let mut reject: Vec<u8> = Vec::new();
     let mut i: usize = 0;
     while i < data.len() {
-        reject.extend([data[i]]);
+        reject.push(data[i]);
         i = i + 1;
     }
     let nsec = doom.level.sectors.len();
     let minlen = (nsec * nsec + 7) / 8;
     while reject.len() < minlen {
-        reject.extend([0]);
+        reject.push(0);
     }
     doom.level.reject = reject;
 }
@@ -594,12 +594,12 @@ fn group_lines(doom: &mut Doom) {
         let front = doom.level.lines[li].frontsector;
         let back = doom.level.lines[li].backsector;
         if front < doom.level.sectors.len() {
-            doom.level.sectors[front].lines.extend([li]);
+            doom.level.sectors[front].lines.push(li);
         }
         match back {
             Some(b) => {
                 if b != front && b < doom.level.sectors.len() {
-                    doom.level.sectors[b].lines.extend([li]);
+                    doom.level.sectors[b].lines.push(li);
                 }
             }
             None => (),
@@ -691,19 +691,19 @@ fn group_lines(doom: &mut Doom) {
 // options). Things are pre-parsed into a Vec first so the
 // borrowed lump data does not outlive the spawn calls.
 fn load_things(doom: &mut Doom, lump: usize) {
-    let data = doom.wad.lump_bytes(lump);
+    let data = doom.wad.lump_data(lump);
     let count = data.len() / 10;
     let mut things: Vec<MapThing> = Vec::new();
     let mut i: usize = 0;
     while i < count {
         let base = i * 10;
-        things.extend([MapThing {
+        things.push(MapThing {
             x: lump_i16(data, base),
             y: lump_i16(data, base + 2),
             angle: lump_i16(data, base + 4),
             doomednum: lump_i16(data, base + 6),
             options: lump_i16(data, base + 8),
-        }]);
+        });
         i = i + 1;
     }
     let commercial = doom.identity.mode == GameMode::COMMERCIAL;

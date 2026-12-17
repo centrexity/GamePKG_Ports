@@ -340,12 +340,7 @@ pub fn set_thing_position(doom: &mut Doom, idx: usize) {
         if ss < doom.level.subsectors.len() {
             let sector = doom.level.subsectors[ss].sector;
             if sector < doom.level.sectors.len() {
-                doom.level.sectors[sector].thinglist.extend([idx]);
-                let mut position = doom.level.sectors[sector].thinglist.len() - 1;
-                while position > 0 {
-                    doom.level.sectors[sector].thinglist.swap(position - 1, position);
-                    position -= 1;
-                }
+                doom.level.sectors[sector].thinglist.insert(0, idx);
             }
         }
     }
@@ -354,12 +349,7 @@ pub fn set_thing_position(doom: &mut Doom, idx: usize) {
         let blocky = (y - doom.level.blockmap.orgy) >> MAPBLOCKSHIFT;
         if let Some(bi) = block_index(&doom.level, blockx, blocky) {
             if bi < doom.level.blockmap.links.len() {
-                doom.level.blockmap.links[bi].extend([idx]);
-                let mut position = doom.level.blockmap.links[bi].len() - 1;
-                while position > 0 {
-                    doom.level.blockmap.links[bi].swap(position - 1, position);
-                    position -= 1;
-                }
+                doom.level.blockmap.links[bi].insert(0, idx);
             }
         }
     }
@@ -399,12 +389,12 @@ fn add_line_intercept(
     if frac < 0 {
         return;
     }
-    intercepts.extend([Intercept {
+    intercepts.push(Intercept {
         frac: frac,
         is_line: true,
         thing: None,
         line: Some(line_idx),
-    }]);
+    });
 }
 
 // PIT_AddThingIntercepts (read-only over the level).
@@ -449,18 +439,18 @@ fn add_thing_intercept(
     if frac < 0 {
         return;
     }
-    intercepts.extend([Intercept {
+    intercepts.push(Intercept {
         frac: frac,
         is_line: false,
         thing: Some(thing_idx),
         line: None,
-    }]);
+    });
 }
 
 // P_PathTraverse (collect form): trace a line from (x1, y1)
 // to (x2, y2) through the blockmap, collecting every line /
 // thing intercept, and return them SORTED by frac ascending.
-// PT_EARLYOUT does not change the result — the caller breaks
+// PT_EARLYOUT does not change the result â€” the caller breaks
 // on the first intercept it rejects. No intercept cap: a Vec
 // replaces the C fixed array (the C +61 overrun emulation is
 // not reproduced).

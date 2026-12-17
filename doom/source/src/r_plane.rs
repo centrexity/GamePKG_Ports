@@ -4,21 +4,21 @@
 // - `clear_planes(render)`: reset the visplane list
 //   (R_ClearPlanes).
 // - `find_plane(render, height, picnum, lightlevel) -> usize`:
-//   R_FindPlane — return the visplane index for the given
+//   R_FindPlane â€” return the visplane index for the given
 //   height/picnum/lightlevel, creating it if needed (and
 //   extending its minx/maxx as spans are added).
 // - `check_plane(render, plane, start, stop)`: R_CheckPlane
-//   — extend a visplane's top/bottom arrays over [start,
+//   â€” extend a visplane's top/bottom arrays over [start,
 //   stop], allocating a new plane if the range overlaps.
 //   Returns the visplane index to use (the same plane, or
 //   the new one when the range overlapped).
-// - `make_spans(render, screen, flat, x, t1, b1, t2, b2)`:
-//   R_MakeSpans — draw the flat spans for screen column `x`
+// - `make_spans(render, video, flat, x, t1, b1, t2, b2)`:
+//   R_MakeSpans â€” draw the flat spans for screen column `x`
 //   between the given top/bottom pairs, sampling the 64x64
 //   flat slice `flat` via r_draw::draw_span.
-// - `draw_planes(doom)`: R_DrawPlanes — draw every visplane
+// - `draw_planes(doom)`: R_DrawPlanes â€” draw every visplane
 //   (floor/ceiling spans via make_spans, sky planes via
-//   r_sky::draw_sky_plane).
+//   crate::r_sky::draw_sky_plane).
 //
 // Notes on the C source (r_plane.c), for the next workers:
 // - R_FindPlane maps every sky flat together (height 0,
@@ -48,10 +48,11 @@
 
 use crate::doom::Doom;
 use crate::fixed::{fixed_div, fixed_mul};
-use crate::r_defs::{LIGHTZSHIFT, MAXLIGHTZ, MAXVISPLANES};
+use crate::r_defs::{
+    LIGHTZSHIFT, MAXLIGHTZ, MAXVISPLANES, MAX_INTERNAL_H, MAX_INTERNAL_W, VISPLANE_EMPTY,
+};
 use crate::r_draw::draw_span;
 use crate::r_main::Render;
-use crate::r_sky;
 use crate::tables::{fine_cosine, fine_sine, ANG90};
 use crate::video::Video;
 
@@ -60,27 +61,38 @@ use crate::video::Video;
 // cache, and recompute the base scales from the view
 // angle. A viewwidth of 0 (unset) is treated as the
 // full 320-column screen.
-pub fn clear_planes(render: &mut Render) {
-    let w = if render.viewwidth > 0 && render.viewwidth <= 320 {
-        render.viewwidth
+fn active_screen_w(render: &Render) -> i32 {
+    if render.screen_w > 0 && render.screen_w <= (MAX_INTERNAL_W as i32) {
+        render.screen_w
     } else {
         320
-    };
-    let mut i: i32 = 0;
-    while i < w {
-        render.floorclip[i as usize] = render.viewheight as i16;
-        render.ceilingclip[i as usize] = -1;
-        i = i + 1;
     }
+}
+
+fn active_screen_h(render: &Render) -> i32 {
+    if render.screen_h > 0 && render.screen_h <= (MAX_INTERNAL_H as i32) {
+        render.screen_h
+    } else {
+        200
+    }
+}
+
+pub fn clear_planes(render: &mut Render) {
+    let max_w = active_screen_w(render);
+    let max_h = active_screen_h(render);
+    let w = if render.viewwidth > 0 && render.viewwidth <= max_w {
+        render.viewwidth
+    } else {
+        max_w
+    };
+    let wu = w as usize;
+    render.floorclip[..wu].fill(render.viewheight as i16);
+    render.ceilingclip[..wu].fill(-1);
     render.num_visplanes = 0;
     render.floorplane = None;
     render.ceilingplane = None;
     render.lastopening = 0;
-    let mut y: usize = 0;
-    while y < 200 {
-        render.cachedheight[y] = 0;
-        y = y + 1;
-    }
+    render.cachedheight[..(max_h as usize)].fill(0);
     let angle = render.viewangle.wrapping_sub(ANG90);
     if render.centerxfrac != 0 {
         // fine_cosine / fine_sine take a full angle and
@@ -107,8 +119,10 @@ pub fn find_plane(render: &mut Render, height: i32, picnum: i32, lightlevel: i32
     }
     let mut i: usize = 0;
     while i < render.num_visplanes {
-        let pl = render.visplanes[i];
-        if pl.height == height && pl.picnum == picnum && pl.lightlevel == lightlevel {
+        if render.visplanes[i].height == height
+            && render.visplanes[i].picnum == picnum
+            && render.visplanes[i].lightlevel == lightlevel
+        {
             return i;
         }
         i = i + 1;
@@ -116,15 +130,15 @@ pub fn find_plane(render: &mut Render, height: i32, picnum: i32, lightlevel: i32
     if render.num_visplanes >= MAXVISPLANES {
         return MAXVISPLANES - 1;
     }
+    let max_w = active_screen_w(render);
     let idx = render.num_visplanes;
     render.num_visplanes = render.num_visplanes + 1;
     render.visplanes[idx].height = height;
     render.visplanes[idx].picnum = picnum;
     render.visplanes[idx].lightlevel = lightlevel;
-    render.visplanes[idx].minx = 320;
+    render.visplanes[idx].minx = max_w;
     render.visplanes[idx].maxx = -1;
-    render.visplanes[idx].top = [0xff; 320];
-    render.visplanes[idx].bottom = [0u8; 320];
+    render.visplanes[idx].clear_columns(max_w as usize);
     idx
 }
 
@@ -138,33 +152,43 @@ pub fn check_plane(render: &mut Render, plane: usize, start: i32, stop: i32) -> 
     if plane >= render.num_visplanes || start > stop {
         return plane;
     }
-    let pl = render.visplanes[plane];
+    let max_w = active_screen_w(render);
+    let pl_height = render.visplanes[plane].height;
+    let pl_picnum = render.visplanes[plane].picnum;
+    let pl_lightlevel = render.visplanes[plane].lightlevel;
+    let pl_minx = render.visplanes[plane].minx;
+    let pl_maxx = render.visplanes[plane].maxx;
     let intrl: i32;
     let intrh: i32;
     let unionl: i32;
     let unionh: i32;
-    if start < pl.minx {
-        intrl = pl.minx;
+    if start < pl_minx {
+        intrl = pl_minx;
         unionl = start;
     } else {
-        unionl = pl.minx;
+        unionl = pl_minx;
         intrl = start;
     }
-    if stop > pl.maxx {
-        intrh = pl.maxx;
+    if stop > pl_maxx {
+        intrh = pl_maxx;
         unionh = stop;
     } else {
-        unionh = pl.maxx;
+        unionh = pl_maxx;
         intrh = stop;
     }
     let mut overlap = false;
-    let mut x = intrl;
-    while x <= intrh {
-        if x >= 0 && x < 320 && render.visplanes[plane].top[x as usize] != 0xff {
-            overlap = true;
-            break;
+    let lo = if intrl < 0 { 0 } else { intrl };
+    let hi = if intrh >= max_w { max_w - 1 } else { intrh };
+    if lo <= hi {
+        let slice = &render.visplanes[plane].top[lo as usize..=(hi as usize)];
+        let mut k: usize = 0;
+        while k < slice.len() {
+            if slice[k] != VISPLANE_EMPTY {
+                overlap = true;
+                break;
+            }
+            k = k + 1;
         }
-        x = x + 1;
     }
     if !overlap {
         render.visplanes[plane].minx = unionl;
@@ -176,13 +200,12 @@ pub fn check_plane(render: &mut Render, plane: usize, start: i32, stop: i32) -> 
     }
     let idx = render.num_visplanes;
     render.num_visplanes = render.num_visplanes + 1;
-    render.visplanes[idx].height = pl.height;
-    render.visplanes[idx].picnum = pl.picnum;
-    render.visplanes[idx].lightlevel = pl.lightlevel;
+    render.visplanes[idx].height = pl_height;
+    render.visplanes[idx].picnum = pl_picnum;
+    render.visplanes[idx].lightlevel = pl_lightlevel;
     render.visplanes[idx].minx = start;
     render.visplanes[idx].maxx = stop;
-    render.visplanes[idx].top = [0xff; 320];
-    render.visplanes[idx].bottom = [0u8; 320];
+    render.visplanes[idx].clear_columns(max_w as usize);
     idx
 }
 
@@ -191,8 +214,10 @@ pub fn check_plane(render: &mut Render, plane: usize, start: i32, stop: i32) -> 
 // does (cached distance / steps per row, light from the
 // planezlight row, ds_xfrac/ds_yfrac from the view
 // position and the xtoviewangle of x1).
-fn map_plane(render: &mut Render, screen: &mut Video, flat: &[u8], y: i32, x1: i32, x2: i32) {
-    if y < 0 || y >= 200 || x2 < x1 {
+fn map_plane(render: &mut Render, video: &mut Video, flat: &[u8], y: i32, x1: i32, x2: i32) {
+    let max_w = active_screen_w(render);
+    let max_h = active_screen_h(render);
+    if y < 0 || y >= max_h || x2 < x1 {
         return;
     }
     let yi = y as usize;
@@ -210,8 +235,8 @@ fn map_plane(render: &mut Render, screen: &mut Video, flat: &[u8], y: i32, x1: i
     render.ds_ystep = render.cachedystep[yi];
     let xi = if x1 < 0 {
         0
-    } else if x1 > 319 {
-        319
+    } else if x1 >= max_w {
+        max_w - 1
     } else {
         x1
     };
@@ -250,7 +275,7 @@ fn map_plane(render: &mut Render, screen: &mut Video, flat: &[u8], y: i32, x1: i
     render.ds_y = y;
     render.ds_x1 = x1;
     render.ds_x2 = x2;
-    draw_span(render, screen, flat);
+    draw_span(render, video, flat);
 }
 
 // R_MakeSpans: close the spans that end at column `x`
@@ -260,7 +285,7 @@ fn map_plane(render: &mut Render, screen: &mut Video, flat: &[u8], y: i32, x1: i
 // Out-of-range rows are skipped, never indexed.
 pub fn make_spans(
     render: &mut Render,
-    screen: &mut Video,
+    video: &mut Video,
     flat: &[u8],
     x: i32,
     t1: i32,
@@ -268,36 +293,37 @@ pub fn make_spans(
     t2: i32,
     b2: i32,
 ) {
+    let max_h = active_screen_h(render);
     let mut t1 = t1;
     let mut b1 = b1;
     let mut t2 = t2;
     let mut b2 = b2;
     while t1 < t2 && t1 <= b1 {
-        let s = if t1 >= 0 && t1 < 200 {
+        let s = if t1 >= 0 && t1 < max_h {
             render.spanstart[t1 as usize]
         } else {
             0
         };
-        map_plane(render, screen, flat, t1, s, x - 1);
+        map_plane(render, video, flat, t1, s, x - 1);
         t1 = t1 + 1;
     }
     while b1 > b2 && b1 >= t1 {
-        let s = if b1 >= 0 && b1 < 200 {
+        let s = if b1 >= 0 && b1 < max_h {
             render.spanstart[b1 as usize]
         } else {
             0
         };
-        map_plane(render, screen, flat, b1, s, x - 1);
+        map_plane(render, video, flat, b1, s, x - 1);
         b1 = b1 - 1;
     }
     while t2 < t1 && t2 <= b2 {
-        if t2 >= 0 && t2 < 200 {
+        if t2 >= 0 && t2 < max_h {
             render.spanstart[t2 as usize] = x;
         }
         t2 = t2 + 1;
     }
     while b2 > b1 && b2 >= t2 {
-        if b2 >= 0 && b2 < 200 {
+        if b2 >= 0 && b2 < max_h {
             render.spanstart[b2 as usize] = x;
         }
         b2 = b2 - 1;
@@ -305,7 +331,7 @@ pub fn make_spans(
 }
 
 // R_DrawPlanes: draw every visplane. Sky planes go to
-// r_sky::draw_sky_plane; regular planes set planeheight
+// crate::r_sky::draw_sky_plane; regular planes set planeheight
 // (abs(height - viewz)) and the planezlight row from
 // the lightlevel, then sweep make_spans across the
 // plane. The flat bytes are copied to a local 4096-byte
@@ -314,76 +340,92 @@ pub fn make_spans(
 // the mutable render borrow. A plane whose flat cannot
 // be resolved is skipped.
 pub fn draw_planes(doom: &mut Doom) {
+    let Doom {
+        render,
+        video,
+        wad,
+        rdata,
+        ..
+    } = &mut *doom;
+    let max_w = active_screen_w(render);
+    let empty = VISPLANE_EMPTY as i32;
+    let mut short_flat_buf = [0u8; 4096];
     let mut i: usize = 0;
-    while i < doom.render.num_visplanes {
-        let pl = doom.render.visplanes[i];
-        if pl.minx <= pl.maxx {
-            if pl.picnum == doom.render.skyflatnum {
-                r_sky::draw_sky_plane(
-                    &mut doom.render,
-                    &mut doom.video,
-                    &doom.wad,
-                    &mut doom.rdata,
-                    i,
-                );
+    while i < render.num_visplanes {
+        let pl_minx = render.visplanes[i].minx;
+        let pl_maxx = render.visplanes[i].maxx;
+        let pl_picnum = render.visplanes[i].picnum;
+        let pl_height = render.visplanes[i].height;
+        let pl_lightlevel = render.visplanes[i].lightlevel;
+        if pl_minx <= pl_maxx {
+            if pl_picnum == render.skyflatnum {
+                crate::r_sky::draw_sky_plane(render, video, wad, rdata, i);
             } else {
-                let pic = pl.picnum;
-                let mut flat_buf = [0u8; 4096];
-                let mut have_flat = false;
-                if pic >= 0 && (pic as usize) < doom.rdata.flattranslation.len() {
-                    let translated = doom.rdata.flattranslation[pic as usize];
-                    let lump = doom.rdata.firstflat + translated;
-                    if lump >= 0 {
-                        let data = doom.wad.lump_bytes(lump as usize);
-                        let n = if data.len() > 4096 { 4096 } else { data.len() };
-                        flat_buf[..n].copy_from_slice(&data[..n]);
-                        have_flat = true;
-                    }
-                }
-                if have_flat {
-                    let d = pl.height.wrapping_sub(doom.render.viewz);
-                    doom.render.planeheight = if d < 0 { d.wrapping_neg() } else { d };
-                    let mut light = (pl.lightlevel >> 4) + doom.render.extralight;
+                let pic = pl_picnum;
+                let flat_slice: Option<&[u8]> =
+                    if pic >= 0 && (pic as usize) < rdata.flattranslation.len() {
+                        let translated = rdata.flattranslation[pic as usize];
+                        let lump = rdata.firstflat + translated;
+                        if lump >= 0 {
+                            let data = wad.lump_data(lump as usize);
+                            if data.len() >= 4096 {
+                                Some(&data[..4096])
+                            } else {
+                                short_flat_buf.fill(0);
+                                short_flat_buf[..data.len()].copy_from_slice(data);
+                                Some(&short_flat_buf[..])
+                            }
+                        } else {
+                            None
+                        }
+                    } else {
+                        None
+                    };
+                if let Some(flat_data) = flat_slice {
+                    let d = pl_height.wrapping_sub(render.viewz);
+                    render.planeheight = if d < 0 { d.wrapping_neg() } else { d };
+                    let mut light = (pl_lightlevel >> 4) + render.extralight;
                     if light >= 16 {
                         light = 15;
                     }
                     if light < 0 {
                         light = 0;
                     }
-                    doom.render.planezlight_light = light;
-                    // 0xff sentinels just past each end of
-                    // the plane (guarded: minx == 0 has no
-                    // top[-1] in the guest).
-                    if pl.maxx + 1 >= 0 && pl.maxx + 1 < 320 {
-                        doom.render.visplanes[i].top[(pl.maxx + 1) as usize] = 0xff;
+                    render.planezlight_light = light;
+                    if pl_maxx + 1 >= 0 && pl_maxx + 1 < max_w {
+                        render.visplanes[i].top[(pl_maxx + 1) as usize] = VISPLANE_EMPTY;
                     }
-                    if pl.minx - 1 >= 0 && pl.minx - 1 < 320 {
-                        doom.render.visplanes[i].top[(pl.minx - 1) as usize] = 0xff;
+                    if pl_minx - 1 >= 0 && pl_minx - 1 < max_w {
+                        render.visplanes[i].top[(pl_minx - 1) as usize] = VISPLANE_EMPTY;
                     }
-                    let stop = pl.maxx + 1;
-                    let mut x = pl.minx;
+                    let stop = pl_maxx + 1;
+                    let mut x = pl_minx;
+                    let mut t1 = if x - 1 >= 0 && x - 1 < max_w {
+                        render.visplanes[i].top[(x - 1) as usize] as i32
+                    } else {
+                        empty
+                    };
+                    let mut b1 = if x - 1 >= 0 && x - 1 < max_w {
+                        render.visplanes[i].bottom[(x - 1) as usize] as i32
+                    } else {
+                        0
+                    };
                     while x <= stop {
-                        let t1 = if x - 1 >= 0 && x - 1 < 320 {
-                            doom.render.visplanes[i].top[(x - 1) as usize] as i32
+                        let t2 = if x >= 0 && x < max_w {
+                            render.visplanes[i].top[x as usize] as i32
                         } else {
-                            0xff
+                            empty
                         };
-                        let b1 = if x - 1 >= 0 && x - 1 < 320 {
-                            doom.render.visplanes[i].bottom[(x - 1) as usize] as i32
-                        } else {
-                            0
-                        };
-                        let t2 = if x >= 0 && x < 320 {
-                            doom.render.visplanes[i].top[x as usize] as i32
-                        } else {
-                            0xff
-                        };
-                        let b2 = if x >= 0 && x < 320 {
-                            doom.render.visplanes[i].bottom[x as usize] as i32
+                        let b2 = if x >= 0 && x < max_w {
+                            render.visplanes[i].bottom[x as usize] as i32
                         } else {
                             0
                         };
-                        make_spans(&mut doom.render, &mut doom.video, &flat_buf, x, t1, b1, t2, b2);
+                        if t1 != t2 || b1 != b2 {
+                            make_spans(render, video, flat_data, x, t1, b1, t2, b2);
+                        }
+                        t1 = t2;
+                        b1 = b2;
                         x = x + 1;
                     }
                 }

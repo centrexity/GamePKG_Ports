@@ -1,9 +1,9 @@
-// st_stuff.c — the status bar (STBAR).
+// st_stuff.c â€” the status bar (STBAR).
 //
 // The bar occupies rows 168..199 (ST_Y=168, ST_HEIGHT=32).
 // ST_Drawer is called from D_Display after the player view;
 // ST_Ticker runs every level tic (and consumes one M_Random
-// per tic, exactly as vanilla does — the face's straight
+// per tic, exactly as vanilla does â€” the face's straight
 // look is st_randomnumber % 3).
 //
 // The guest redraws the whole bar every display (STBAR patch
@@ -18,7 +18,6 @@ use crate::g_game::GamePlayer;
 use crate::info::{AmmoType, PowerType, WEAPONINFO};
 use crate::p_mobj::Mobj;
 use crate::tables::{ANG180, ANG45};
-use crate::v_video;
 use crate::video::Video;
 use crate::wad::Wad;
 
@@ -89,6 +88,7 @@ pub struct StatusBar {
     pub statusbar_on: bool,
     pub first_time: bool,
     pub sbar: Option<usize>,
+    pub armsbg: Option<usize>,
     pub tallnum: [Option<usize>; 10],
     pub shortnum: [Option<usize>; 10],
     pub tallpercent: Option<usize>,
@@ -117,6 +117,7 @@ impl StatusBar {
             statusbar_on: true,
             first_time: true,
             sbar: None,
+            armsbg: None,
             tallnum: [None; 10],
             shortnum: [None; 10],
             tallpercent: None,
@@ -280,7 +281,7 @@ fn update_face_widget(st: &mut StatusBar, plyr: &GamePlayer, mobjs: &[Mobj]) {
 // number is clamped (-9 for width 2, -99 for width 3) and
 // gets a minus sign 8 pixels left of the leftmost digit.
 fn draw_num(
-    screen: &mut Video,
+    video: &mut Video,
     wad: &Wad,
     patches: &[Option<usize>; 10],
     minus: Option<usize>,
@@ -304,7 +305,7 @@ fn draw_num(
         return;
     }
     let w: i32 = match patches[0] {
-        Some(idx) => match v_video::patch_width(wad.lump_bytes(idx)) {
+        Some(idx) => match crate::v_video::patch_width(wad.lump_data(idx)) {
             Some(w) => w as i32,
             None => 0,
         },
@@ -316,28 +317,28 @@ fn draw_num(
     let mut dx = x;
     if n == 0 {
         if let Some(idx) = patches[0] {
-            v_video::draw_patch(screen, dx - w, y, wad.lump_bytes(idx));
+            crate::v_video::draw_patch(video, dx - w, y, wad.lump_data(idx));
         }
     }
     while n != 0 && numdigits > 0 {
         dx = dx - w;
         let d = (n % 10) as usize;
         if let Some(idx) = patches[d] {
-            v_video::draw_patch(screen, dx, y, wad.lump_bytes(idx));
+            crate::v_video::draw_patch(video, dx, y, wad.lump_data(idx));
         }
         n = n / 10;
         numdigits = numdigits - 1;
     }
     if neg {
         if let Some(idx) = minus {
-            v_video::draw_patch(screen, dx - 8, y, wad.lump_bytes(idx));
+            crate::v_video::draw_patch(video, dx - 8, y, wad.lump_data(idx));
         }
     }
 }
 
 // STlib_drawPercent: the % patch at (x, y), then the number.
 fn draw_percent(
-    screen: &mut Video,
+    video: &mut Video,
     wad: &Wad,
     patches: &[Option<usize>; 10],
     percent: Option<usize>,
@@ -347,14 +348,14 @@ fn draw_percent(
     num: i32,
 ) {
     if let Some(idx) = percent {
-        v_video::draw_patch(screen, x, y, wad.lump_bytes(idx));
+        crate::v_video::draw_patch(video, x, y, wad.lump_data(idx));
     }
-    draw_num(screen, wad, patches, minus, x, y, 3, num);
+    draw_num(video, wad, patches, minus, x, y, 3, num);
 }
 
 // STlib_drawMultIcon: draw the indexed patch, unless -1.
 fn draw_multicon(
-    screen: &mut Video,
+    video: &mut Video,
     wad: &Wad,
     patches: &[Option<usize>; 42],
     x: i32,
@@ -365,7 +366,7 @@ fn draw_multicon(
         return;
     }
     if let Some(idx) = patches[inum as usize] {
-        v_video::draw_patch(screen, x, y, wad.lump_bytes(idx));
+        crate::v_video::draw_patch(video, x, y, wad.lump_data(idx));
     }
 }
 
@@ -399,6 +400,7 @@ impl Doom {
         }
         // Resolve the patches (ST_loadData / ST_loadGraphics).
         st.sbar = self.wad.find_str("STBAR");
+        st.armsbg = self.wad.find_str("STARMS");
         st.tallpercent = self.wad.find_str("STTPRCNT");
         st.sttminus = self.wad.find_str("STTMINUS");
         let mut d: usize = 0;
@@ -529,7 +531,7 @@ impl Doom {
     pub fn st_ticker(&mut self) {
         let cp = self.game.console_player;
         self.st.clock = self.st.clock + 1;
-        self.st.random_number = self.random.next_byte() as i32;
+        self.st.random_number = self.random.next_rnd() as i32;
         // ST_updateWidgets: keyboxes and the face.
         let mut i: usize = 0;
         while i < 3 {
@@ -559,7 +561,7 @@ impl Doom {
     // ST_doPaletteStuff (st_stuff.c): damage red (palettes
     // 1..8), bonus gold (9..12), radiation green (13);
     // berserk fades out slowly (12 - strength>>6). Chex
-    // Quest never shows red — it shows the radiation
+    // Quest never shows red â€” it shows the radiation
     // palette instead.
     fn st_do_palette_stuff(&mut self) {
         let cp = self.game.console_player;
@@ -620,13 +622,13 @@ impl Doom {
         let deathmatch = self.game.deathmatch != 0;
         // Background.
         if let Some(idx) = self.st.sbar {
-            let patch = self.wad.lump_bytes(idx);
-            v_video::draw_patch(&mut self.video, 0, ST_Y, patch);
+            let patch = self.wad.lump_data(idx);
+            crate::v_video::draw_patch(&mut self.video, 0, ST_Y, patch);
         }
         if self.game.netgame {
             if let Some(idx) = self.st.faceback {
-                let patch = self.wad.lump_bytes(idx);
-                v_video::draw_patch(&mut self.video, 0, ST_Y, patch);
+                let patch = self.wad.lump_data(idx);
+                crate::v_video::draw_patch(&mut self.video, 0, ST_Y, patch);
             }
         }
         let p = &self.game.players[cp];
@@ -697,9 +699,9 @@ impl Doom {
         );
         // Arms background and weapon icons.
         if !deathmatch {
-            if let Some(idx) = self.wad.find_str("STARMS") {
-                let patch = self.wad.lump_bytes(idx);
-                v_video::draw_patch(&mut self.video, ST_ARMSBGX, ST_ARMSBGY, patch);
+            if let Some(idx) = self.st.armsbg {
+                let patch = self.wad.lump_data(idx);
+                crate::v_video::draw_patch(&mut self.video, ST_ARMSBGX, ST_ARMSBGY, patch);
             }
             let mut w: usize = 0;
             while w < 6 {
@@ -709,12 +711,12 @@ impl Doom {
                     // Yellow: the shortnum digit for the
                     // weapon number (arms[i][1]).
                     if let Some(idx) = shortnum[w + 2] {
-                        let patch = self.wad.lump_bytes(idx);
-                        v_video::draw_patch(&mut self.video, x, y, patch);
+                        let patch = self.wad.lump_data(idx);
+                        crate::v_video::draw_patch(&mut self.video, x, y, patch);
                     }
                 } else if let Some(idx) = self.st.arms_grey[w] {
-                    let patch = self.wad.lump_bytes(idx);
-                    v_video::draw_patch(&mut self.video, x, y, patch);
+                    let patch = self.wad.lump_data(idx);
+                    crate::v_video::draw_patch(&mut self.video, x, y, patch);
                 }
                 w = w + 1;
             }
@@ -735,8 +737,8 @@ impl Doom {
             let kb = self.st.keyboxes[k];
             if kb >= 0 && (kb as usize) < 6 {
                 if let Some(idx) = self.st.keys[kb as usize] {
-                    let patch = self.wad.lump_bytes(idx);
-                    v_video::draw_patch(&mut self.video, ST_KEY0X, ST_KEY_YS[k], patch);
+                    let patch = self.wad.lump_data(idx);
+                    crate::v_video::draw_patch(&mut self.video, ST_KEY0X, ST_KEY_YS[k], patch);
                 }
             }
             k = k + 1;

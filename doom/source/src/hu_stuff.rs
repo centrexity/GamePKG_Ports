@@ -17,7 +17,6 @@
 // text to erase from a persistent buffer.
 
 use crate::doom::Doom;
-use crate::v_video;
 use crate::video::{SCREEN_W, Video};
 use crate::wad::Wad;
 
@@ -54,7 +53,7 @@ pub fn font_lump_name(ch: u8) -> [u8; 8] {
 pub fn font_patch<'a>(wad: &'a Wad, ch: u8) -> Option<&'a [u8]> {
     let name = font_lump_name(ch);
     match wad.find(&name) {
-        Some(idx) => Some(wad.lump_bytes(idx)),
+        Some(idx) => Some(wad.lump_data(idx)),
         None => None,
     }
 }
@@ -73,7 +72,7 @@ pub fn to_upper(c: u8) -> u8 {
 // '\n' starts a new line 12 pixels down; drawing stops at
 // the right screen edge. text is raw bytes (the menu and HUD
 // strings are ASCII).
-pub fn draw_text(screen: &mut Video, wad: &Wad, x: i32, y: i32, text: &[u8]) {
+pub fn draw_text(video: &mut Video, wad: &Wad, x: i32, y: i32, text: &[u8]) {
     let mut cx = x;
     let mut cy = y;
     let mut i: usize = 0;
@@ -100,7 +99,7 @@ pub fn draw_text(screen: &mut Video, wad: &Wad, x: i32, y: i32, text: &[u8]) {
                 continue;
             }
         };
-        let w = match v_video::patch_width(patch) {
+        let w = match crate::v_video::patch_width(patch) {
             Some(w) => w as i32,
             None => {
                 cx = cx + 4;
@@ -110,7 +109,7 @@ pub fn draw_text(screen: &mut Video, wad: &Wad, x: i32, y: i32, text: &[u8]) {
         if cx + w > SCREEN_W as i32 {
             break;
         }
-        v_video::draw_patch(screen, cx, cy, patch);
+        crate::v_video::draw_patch(video, cx, cy, patch);
         cx = cx + w;
     }
 }
@@ -132,7 +131,7 @@ pub fn text_width(wad: &Wad, text: &[u8]) -> i32 {
             continue;
         }
         match font_patch(wad, g) {
-            Some(p) => match v_video::patch_width(p) {
+            Some(p) => match crate::v_video::patch_width(p) {
                 Some(pw) => w = w + pw as i32,
                 None => w = w + 4,
             },
@@ -146,7 +145,7 @@ pub fn text_width(wad: &Wad, text: &[u8]) -> i32 {
 // one glyph height per newline in the string.
 pub fn text_height(wad: &Wad, text: &[u8]) -> i32 {
     let h: i32 = match font_patch(wad, HU_FONTSTART) {
-        Some(p) => match v_video::patch_height(p) {
+        Some(p) => match crate::v_video::patch_height(p) {
             Some(ph) => ph as i32,
             None => 0,
         },
@@ -261,22 +260,22 @@ impl Doom {
     pub fn hu_drawer(&mut self) {
         if self.hu.message_on && self.hu.message_len > 0 {
             let text: [u8; HU_MSGWIDTH] = self.hu.message;
-            let msg_len = self.hu.message_len;
+            let len = self.hu.message_len;
             let wad = &self.wad;
-            draw_text(&mut self.video, wad, HU_MSGX, HU_MSGY, &text[..msg_len]);
+            draw_text(&mut self.video, wad, HU_MSGX, HU_MSGY, &text[..len]);
         }
         if self.hu.title_len > 0 {
             let text: [u8; HU_MSGWIDTH] = self.hu.title;
-            let title_len = self.hu.title_len;
+            let len = self.hu.title_len;
             let h: i32 = match font_patch(&self.wad, HU_FONTSTART) {
-                Some(p) => match v_video::patch_height(p) {
+                Some(p) => match crate::v_video::patch_height(p) {
                     Some(ph) => ph as i32,
                     None => 0,
                 },
                 None => 0,
             };
             let wad = &self.wad;
-            draw_text(&mut self.video, wad, 0, 167 - h, &text[..title_len]);
+            draw_text(&mut self.video, wad, 0, 167 - h, &text[..len]);
         }
     }
 

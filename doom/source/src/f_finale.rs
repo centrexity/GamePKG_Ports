@@ -1,4 +1,4 @@
-// f_finale.c — the end-of-episode finale.
+// f_finale.c â€” the end-of-episode finale.
 //
 // Stages: TEXT (the episode text typed onto a tiled flat
 // at 3 tics per character, then TEXTWAIT tics) ->
@@ -14,8 +14,7 @@ use crate::g_game::{GameAction, GameState};
 use crate::hu_stuff;
 use crate::info::{MobjType, StateNum, MOBJINFO, STATES};
 use crate::p_pspr::FF_FRAMEMASK;
-use crate::sounds::MusicId;
-use crate::v_video;
+use crate::sounds::{MusicId, SfxId};
 
 pub const TEXTSPEED: i32 = 3;
 pub const TEXTWAIT: i32 = 250;
@@ -242,7 +241,7 @@ impl Doom {
     // this episode/map (Chex Quest: level 5), set the
     // finale state. The victory music starts here too
     // (mus_victor for Doom 1, mus_read_m for commercial),
-    // looping — the same S_ChangeMusic call as vanilla.
+    // looping â€” the same S_ChangeMusic call as vanilla.
     pub fn start_finale(&mut self) {
         if self.identity.mode == GameMode::COMMERCIAL {
             self.s_change_music(MusicId::READM, true);
@@ -304,16 +303,20 @@ impl Doom {
         }
         self.finale.cast_death = true;
         let ty = CASTORDER[self.finale.cast_num].1;
-        let st = MOBJINFO[ty.as_usize()].deathstate;
+        let info = &MOBJINFO[ty.as_usize()];
+        let st = info.deathstate;
+        let deathsound = SfxId::from_i32(info.deathsound);
         self.finale.cast_state = st;
         self.finale.cast_tics = STATES[st.as_usize()].tics;
         self.finale.cast_frames = 0;
         self.finale.cast_attacking = false;
+        if deathsound != SfxId::NONE {
+            self.s_start_sound(None, deathsound);
+        }
         true
     }
 
-    // F_CastTicker (f_finale.c). Sounds are phase 5 sound
-    // work; the state machine is exact without them.
+    // F_CastTicker (f_finale.c).
     fn f_cast_ticker(&mut self) {
         self.finale.cast_tics = self.finale.cast_tics - 1;
         if self.finale.cast_tics > 0 {
@@ -329,7 +332,12 @@ impl Doom {
                 self.finale.cast_num = 0;
             }
             let ty = CASTORDER[self.finale.cast_num].1;
-            let nst = MOBJINFO[ty.as_usize()].seestate;
+            let info = &MOBJINFO[ty.as_usize()];
+            let seesound = SfxId::from_i32(info.seesound);
+            if seesound != SfxId::NONE {
+                self.s_start_sound(None, seesound);
+            }
+            let nst = info.seestate;
             self.finale.cast_state = nst;
             self.finale.cast_frames = 0;
         } else {
@@ -345,24 +353,48 @@ impl Doom {
                 let nst = state.next;
                 self.finale.cast_state = nst;
                 self.finale.cast_frames = self.finale.cast_frames + 1;
+                // Vanilla cast attack sound effects (f_finale.c).
+                let sfx = match nst {
+                    StateNum::PLAYATK1 => SfxId::DSHTGN,
+                    StateNum::POSSATK2 => SfxId::PISTOL,
+                    StateNum::SPOSATK2 => SfxId::SHOTGN,
+                    StateNum::VILEATK2 => SfxId::VILATK,
+                    StateNum::SKELFIST2 => SfxId::SKESWG,
+                    StateNum::SKELFIST4 => SfxId::PUNCH,
+                    StateNum::SKELMISS2 => SfxId::FIRSHT,
+                    StateNum::FATTATK8 | StateNum::FATTATK5 | StateNum::FATTATK2 => SfxId::FIRSHT,
+                    StateNum::CPOSATK2 | StateNum::CPOSATK3 | StateNum::CPOSATK4 => SfxId::SHOTGN,
+                    StateNum::TROOATK3 => SfxId::CLAW,
+                    StateNum::SARGATK2 => SfxId::SGTATK,
+                    StateNum::BOSSATK2 | StateNum::BOS2ATK2 | StateNum::HEADATK2 => SfxId::FIRSHT,
+                    StateNum::SKULLATK2 => SfxId::SKLATK,
+                    StateNum::SPIDATK2 | StateNum::SPIDATK3 => SfxId::SHOTGN,
+                    StateNum::BSPIATK2 => SfxId::PLASMA,
+                    StateNum::CYBERATK2 | StateNum::CYBERATK4 | StateNum::CYBERATK6 => SfxId::RLAUNC,
+                    StateNum::PAINATK3 => SfxId::SKLATK,
+                    _ => SfxId::NONE,
+                };
+                if sfx != SfxId::NONE {
+                    self.s_start_sound(None, sfx);
+                }
             }
         }
         if self.finale.cast_frames == 12 {
             // go into attack frame
             self.finale.cast_attacking = true;
             let ty = CASTORDER[self.finale.cast_num].1;
-            let mobj = &MOBJINFO[ty.as_usize()];
+            let info = &MOBJINFO[ty.as_usize()];
             let nst = if self.finale.cast_on_melee != 0 {
-                mobj.meleestate
+                info.meleestate
             } else {
-                mobj.missilestate
+                info.missilestate
             };
             self.finale.cast_on_melee = self.finale.cast_on_melee ^ 1;
             let nst = if nst == StateNum::NULL {
                 if self.finale.cast_on_melee != 0 {
-                    mobj.meleestate
+                    info.meleestate
                 } else {
-                    mobj.missilestate
+                    info.missilestate
                 }
             } else {
                 nst
@@ -422,7 +454,7 @@ impl Doom {
             self.finale.stage = FinaleStage::ARTSCREEN;
             self.game.wipe_state = None;
             // Episode 3 plays mus_bunny here (S_StartMusic,
-            // i.e. not looping — the same call as vanilla).
+            // i.e. not looping â€” the same call as vanilla).
             if self.game.episode == 3 {
                 self.s_start_music(MusicId::BUNNY);
             }
@@ -436,14 +468,18 @@ impl Doom {
         // Tile the 64x64 flat.
         let flat_idx = self.wad.find_str(self.finale.flat);
         if let Some(idx) = flat_idx {
-            let flat = self.wad.lump_bytes(idx);
+            let flat = self.wad.lump_data(idx);
             if flat.len() >= 4096 {
+                let s = if self.video.scale >= 1 { self.video.scale } else { 1 };
+                let w = self.video.width;
+                let h = self.video.height;
                 let mut y: usize = 0;
-                while y < 200 {
-                    let row = (y & 63) * 64;
+                while y < h {
+                    let row = ((y / s) & 63) * 64;
+                    let dst_row = y * w;
                     let mut x: usize = 0;
-                    while x < 320 {
-                        self.video.frame[y * 320 + x] = flat[row + (x & 63)];
+                    while x < w {
+                        self.video.frame[dst_row + x] = flat[row + ((x / s) & 63)];
                         x = x + 1;
                     }
                     y = y + 1;
@@ -476,11 +512,11 @@ impl Doom {
                 continue;
             }
             if let Some(patch) = hu_stuff::font_patch(&self.wad, up) {
-                let w = v_video::patch_width(patch).unwrap_or(0) as i32;
+                let w = crate::v_video::patch_width(patch).unwrap_or(0) as i32;
                 if cx + w > 320 {
                     break;
                 }
-                v_video::draw_patch(&mut self.video, cx, cy, patch);
+                crate::v_video::draw_patch(&mut self.video, cx, cy, patch);
                 cx = cx + w;
             }
         }
@@ -489,11 +525,11 @@ impl Doom {
     // F_CastPrint (f_finale.c): the cast name, centred at
     // y=180 in the HU font.
     fn f_cast_print(&mut self, text: &str) {
-        let text_bytes = text.as_bytes();
+        let bytes = text.as_bytes();
         let mut width: i32 = 0;
         let mut i: usize = 0;
-        while i < text_bytes.len() {
-            let c = text_bytes[i];
+        while i < bytes.len() {
+            let c = bytes[i];
             i = i + 1;
             let up = if c >= b'a' && c <= b'z' { c - 32 } else { c };
             if up < hu_stuff::HU_FONTSTART || up > hu_stuff::HU_FONTEND {
@@ -501,13 +537,13 @@ impl Doom {
                 continue;
             }
             if let Some(patch) = hu_stuff::font_patch(&self.wad, up) {
-                width = width + v_video::patch_width(patch).unwrap_or(0) as i32;
+                width = width + crate::v_video::patch_width(patch).unwrap_or(0) as i32;
             }
         }
         let mut cx: i32 = 160 - width / 2;
         let mut j: usize = 0;
-        while j < text_bytes.len() {
-            let c = text_bytes[j];
+        while j < bytes.len() {
+            let c = bytes[j];
             j = j + 1;
             let up = if c >= b'a' && c <= b'z' { c - 32 } else { c };
             if up < hu_stuff::HU_FONTSTART || up > hu_stuff::HU_FONTEND {
@@ -515,8 +551,8 @@ impl Doom {
                 continue;
             }
             if let Some(patch) = hu_stuff::font_patch(&self.wad, up) {
-                let w = v_video::patch_width(patch).unwrap_or(0) as i32;
-                v_video::draw_patch(&mut self.video, cx, 180, patch);
+                let w = crate::v_video::patch_width(patch).unwrap_or(0) as i32;
+                crate::v_video::draw_patch(&mut self.video, cx, 180, patch);
                 cx = cx + w;
             }
         }
@@ -526,8 +562,8 @@ impl Doom {
     // the current frame in the middle of the screen.
     fn f_cast_drawer(&mut self) {
         if let Some(idx) = self.wad.find_str("BOSSBACK") {
-            let patch = self.wad.lump_bytes(idx);
-            v_video::draw_patch(&mut self.video, 0, 0, patch);
+            let patch = self.wad.lump_data(idx);
+            crate::v_video::draw_patch(&mut self.video, 0, 0, patch);
         }
         let name = CASTORDER[self.finale.cast_num].0;
         self.f_cast_print(name);
@@ -539,15 +575,15 @@ impl Doom {
             let frame_idx = (state.frame & FF_FRAMEMASK) as usize;
             if frame_idx < sprdef.frames.len() {
                 let sprframe = sprdef.frames[frame_idx];
-                let lump_index = sprframe.lump[0];
+                let lump = sprframe.lump[0];
                 let flip = sprframe.flip[0];
-                if lump_index >= 0 {
-                    let widx = (self.rdata.firstspritelump as i32 + lump_index) as usize;
-                    let patch = self.wad.lump_bytes(widx);
+                if lump >= 0 {
+                    let widx = (self.rdata.firstspritelump as i32 + lump) as usize;
+                    let patch = self.wad.lump_data(widx);
                     if flip {
-                        v_video::draw_patch_flipped(&mut self.video, 160, 170, patch);
+                        crate::v_video::draw_patch_flipped(&mut self.video, 160, 170, patch);
                     } else {
-                        v_video::draw_patch(&mut self.video, 160, 170, patch);
+                        crate::v_video::draw_patch(&mut self.video, 160, 170, patch);
                     }
                 }
             }
@@ -569,12 +605,12 @@ impl Doom {
         while x < 320 {
             if x + scrolled < 320 {
                 if let Some(idx) = p1 {
-                    let patch = self.wad.lump_bytes(idx);
-                    v_video::draw_patch_col(&mut self.video, patch, (x + scrolled) as usize, x);
+                    let patch = self.wad.lump_data(idx);
+                    crate::v_video::draw_patch_col(&mut self.video, patch, (x + scrolled) as usize, x);
                 }
             } else if let Some(idx) = p2 {
-                let patch = self.wad.lump_bytes(idx);
-                v_video::draw_patch_col(
+                let patch = self.wad.lump_data(idx);
+                crate::v_video::draw_patch_col(
                     &mut self.video,
                     patch,
                     (x + scrolled - 320) as usize,
@@ -588,8 +624,8 @@ impl Doom {
         }
         if self.finale.count < 1180 {
             if let Some(idx) = self.wad.find_str("END0") {
-                let patch = self.wad.lump_bytes(idx);
-                v_video::draw_patch(&mut self.video, (320 - 13 * 8) / 2, (200 - 8 * 8) / 2, patch);
+                let patch = self.wad.lump_data(idx);
+                crate::v_video::draw_patch(&mut self.video, (320 - 13 * 8) / 2, (200 - 8 * 8) / 2, patch);
             }
             self.finale.bunny_last_stage = 0;
             return;
@@ -598,17 +634,18 @@ impl Doom {
         if stage > 6 {
             stage = 6;
         }
-        // The pistol sound on a stage change is phase 5
-        // sound work.
-        self.finale.bunny_last_stage = stage;
+        if stage > self.finale.bunny_last_stage {
+            self.s_start_sound(None, SfxId::PISTOL);
+            self.finale.bunny_last_stage = stage;
+        }
         let mut name = [0u8; 8];
         name[0] = b'E';
         name[1] = b'N';
         name[2] = b'D';
         name[3] = b'0' + stage as u8;
         if let Some(idx) = self.wad.find(&name) {
-            let patch = self.wad.lump_bytes(idx);
-            v_video::draw_patch(&mut self.video, (320 - 13 * 8) / 2, (200 - 8 * 8) / 2, patch);
+            let patch = self.wad.lump_data(idx);
+            crate::v_video::draw_patch(&mut self.video, (320 - 13 * 8) / 2, (200 - 8 * 8) / 2, patch);
         }
     }
 
@@ -631,8 +668,8 @@ impl Doom {
             _ => return,
         };
         if let Some(idx) = self.wad.find_str(lumpname) {
-            let patch = self.wad.lump_bytes(idx);
-            v_video::draw_patch(&mut self.video, 0, 0, patch);
+            let patch = self.wad.lump_data(idx);
+            crate::v_video::draw_patch(&mut self.video, 0, 0, patch);
         }
     }
 

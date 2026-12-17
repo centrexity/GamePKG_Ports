@@ -4,7 +4,7 @@
 // routines (new game, episode, skill, options, sound,
 // load/save, read-this, quit). The menu is an overlay on
 // the running game: opening it does NOT pause (vanilla
-// Chocolate behaviour — the pause key is the only pause).
+// Chocolate behaviour â€” the pause key is the only pause).
 //
 // Sounds (sfx_swtchx / sfx_pstop / sfx_stnmnt / sfx_oof /
 // sfx_pistol) and the palette gamma are phase 5; the menu
@@ -20,38 +20,36 @@ use crate::d_iwad::{logical_mission, GameMission, GameMode, GameVersion, Skill};
 use crate::doom::Doom;
 use crate::g_game::{GameAction, GameState};
 use crate::hu_stuff;
-use crate::input;
 use crate::m_config::{binding_from_index, key_name, BINDING_LABELS, NUM_BINDINGS};
 use crate::sounds::{SfxId, QUIT_SOUNDS, QUIT_SOUNDS_COMMERCIAL};
-use crate::v_video;
 
 pub const LINEHEIGHT: i32 = 16;
 pub const SKULLXOFF: i32 = -32;
 pub const SAVESTRINGSIZE: usize = 24;
 
 // Menu key bindings (m_controls.c defaults).
-pub const KEY_MENU_ACTIVATE: u8 = input::KEY_ESCAPE;
-pub const KEY_MENU_UP: u8 = input::KEY_UPARROW;
-pub const KEY_MENU_DOWN: u8 = input::KEY_DOWNARROW;
-pub const KEY_MENU_LEFT: u8 = input::KEY_LEFTARROW;
-pub const KEY_MENU_RIGHT: u8 = input::KEY_RIGHTARROW;
-pub const KEY_MENU_BACK: u8 = input::KEY_BACKSPACE;
-pub const KEY_MENU_FORWARD: u8 = input::KEY_ENTER;
+pub const KEY_MENU_ACTIVATE: u8 = crate::input::KEY_ESCAPE;
+pub const KEY_MENU_UP: u8 = crate::input::KEY_UPARROW;
+pub const KEY_MENU_DOWN: u8 = crate::input::KEY_DOWNARROW;
+pub const KEY_MENU_LEFT: u8 = crate::input::KEY_LEFTARROW;
+pub const KEY_MENU_RIGHT: u8 = crate::input::KEY_RIGHTARROW;
+pub const KEY_MENU_BACK: u8 = crate::input::KEY_BACKSPACE;
+pub const KEY_MENU_FORWARD: u8 = crate::input::KEY_ENTER;
 pub const KEY_MENU_CONFIRM: u8 = b'y';
 pub const KEY_MENU_ABORT: u8 = b'n';
-pub const KEY_MENU_HELP: u8 = input::KEY_F1;
-pub const KEY_MENU_SAVE: u8 = input::KEY_F2;
-pub const KEY_MENU_LOAD: u8 = input::KEY_F3;
-pub const KEY_MENU_VOLUME: u8 = input::KEY_F4;
-pub const KEY_MENU_DETAIL: u8 = input::KEY_F5;
-pub const KEY_MENU_QSAVE: u8 = input::KEY_F6;
-pub const KEY_MENU_ENDGAME: u8 = input::KEY_F7;
-pub const KEY_MENU_MESSAGES: u8 = input::KEY_F8;
-pub const KEY_MENU_QLOAD: u8 = input::KEY_F9;
-pub const KEY_MENU_QUIT: u8 = input::KEY_F10;
-pub const KEY_MENU_GAMMA: u8 = input::KEY_F11;
-pub const KEY_MENU_INCSCREEN: u8 = input::KEY_EQUALS;
-pub const KEY_MENU_DECSCREEN: u8 = input::KEY_MINUS;
+pub const KEY_MENU_HELP: u8 = crate::input::KEY_F1;
+pub const KEY_MENU_SAVE: u8 = crate::input::KEY_F2;
+pub const KEY_MENU_LOAD: u8 = crate::input::KEY_F3;
+pub const KEY_MENU_VOLUME: u8 = crate::input::KEY_F4;
+pub const KEY_MENU_DETAIL: u8 = crate::input::KEY_F5;
+pub const KEY_MENU_QSAVE: u8 = crate::input::KEY_F6;
+pub const KEY_MENU_ENDGAME: u8 = crate::input::KEY_F7;
+pub const KEY_MENU_MESSAGES: u8 = crate::input::KEY_F8;
+pub const KEY_MENU_QLOAD: u8 = crate::input::KEY_F9;
+pub const KEY_MENU_QUIT: u8 = crate::input::KEY_F10;
+pub const KEY_MENU_GAMMA: u8 = crate::input::KEY_F11;
+pub const KEY_MENU_INCSCREEN: u8 = crate::input::KEY_EQUALS;
+pub const KEY_MENU_DECSCREEN: u8 = crate::input::KEY_MINUS;
 // Screenshot is unbound (0) in the default bindings.
 pub const KEY_MENU_SCREENSHOT: u8 = 0;
 
@@ -562,7 +560,7 @@ impl Doom {
         self.menu.screen_size = size;
         self.menu.show_messages = cfg.show_messages;
         self.menu.detail_level = cfg.detail_level;
-        self.menu.usegamma = cfg.usegamma;
+        self.menu.usegamma = cfg.usegamma; self.video.set_gamma(self.menu.usegamma as u8);
         self.apply_view_size();
     }
 
@@ -595,6 +593,14 @@ impl Doom {
             self.menu.screenblocks,
             self.menu.detail_level,
         );
+        if self.game.state == crate::g_game::GameState::LEVEL {
+            crate::r_draw::fill_back_screen(
+                &mut self.render,
+                &mut self.video,
+                &self.wad,
+                &self.rdata,
+            );
+        }
     }
 
     // M_Ticker: animate the skull (10 tics on the first
@@ -655,18 +661,18 @@ impl Doom {
         needs_input: bool,
     ) {
         let mut buf: [u8; 256] = [0u8; 256];
-        let mut used_count: usize = 0;
+        let mut len: usize = 0;
         let mut p: usize = 0;
         while p < parts.len() {
             let mut i: usize = 0;
-            while i < parts[p].len() && used_count < 255 {
-                buf[used_count] = parts[p][i];
-                used_count = used_count + 1;
+            while i < parts[p].len() && len < 255 {
+                buf[len] = parts[p][i];
+                len = len + 1;
                 i = i + 1;
             }
             p = p + 1;
         }
-        self.start_message(&buf[..used_count], routine, needs_input);
+        self.start_message(&buf[..len], routine, needs_input);
     }
 
     // M_StopMessage: clear a message, restoring the menu
@@ -795,7 +801,7 @@ impl Doom {
     }
 
     // The message routines (M_StartMessage's routine).
-    pub fn message_routine(&mut self, routine: MessageRoutine, key: u8) {
+    pub fn run_message_routine(&mut self, routine: MessageRoutine, key: u8) {
         match routine {
             MessageRoutine::ENDGAMERESPONSE => {
                 if key != KEY_MENU_CONFIRM {
@@ -892,7 +898,7 @@ impl Doom {
                     return;
                 }
                 let epi = self.menu.epi;
-                self.defer_init_new(Skill::from_index(choice), epi + 1, 1);
+                self.defer_init_new(Skill::from_i32(choice), epi + 1, 1);
                 self.clear_menus();
             }
             MenuRoutine::LOADGAME => {
@@ -944,29 +950,29 @@ impl Doom {
                 // endstring = quit message + "\n\n" + DOSY.
                 let msg = self.select_end_message();
                 let mut buf: [u8; 160] = [0u8; 160];
-                let mut used_count: usize = 0;
+                let mut len: usize = 0;
                 let mb = msg.as_bytes();
                 let mut i: usize = 0;
-                while i < mb.len() && used_count < 160 {
-                    buf[used_count] = mb[i];
-                    used_count = used_count + 1;
+                while i < mb.len() && len < 160 {
+                    buf[len] = mb[i];
+                    len = len + 1;
                     i = i + 1;
                 }
                 let nl = b"\n\n";
                 let mut i: usize = 0;
-                while i < nl.len() && used_count < 160 {
-                    buf[used_count] = nl[i];
-                    used_count = used_count + 1;
+                while i < nl.len() && len < 160 {
+                    buf[len] = nl[i];
+                    len = len + 1;
                     i = i + 1;
                 }
                 let db = DOSY.as_bytes();
                 let mut i: usize = 0;
-                while i < db.len() && used_count < 160 {
-                    buf[used_count] = db[i];
-                    used_count = used_count + 1;
+                while i < db.len() && len < 160 {
+                    buf[len] = db[i];
+                    len = len + 1;
                     i = i + 1;
                 }
-                self.start_message(&buf[..used_count], Some(MessageRoutine::QUITRESPONSE), true);
+                self.start_message(&buf[..len], Some(MessageRoutine::QUITRESPONSE), true);
             }
             MenuRoutine::CHANGEMESSAGES => {
                 self.menu.show_messages = !self.menu.show_messages;
@@ -1101,7 +1107,7 @@ impl Doom {
         // Save-game string input.
         if self.menu.save_string_enter {
             match key {
-                input::KEY_BACKSPACE => {
+                crate::input::KEY_BACKSPACE => {
                     if self.menu.save_char_index > 0 {
                         self.menu.save_char_index = self.menu.save_char_index - 1;
                         let slot = self.menu.save_slot;
@@ -1110,7 +1116,7 @@ impl Doom {
                         self.menu.savegame_lens[slot] = i;
                     }
                 }
-                input::KEY_ESCAPE => {
+                crate::input::KEY_ESCAPE => {
                     self.menu.save_string_enter = false;
                     let slot = self.menu.save_slot;
                     let old = self.menu.save_old_string;
@@ -1118,7 +1124,7 @@ impl Doom {
                     self.menu.savegame_strings[slot] = old;
                     self.menu.savegame_lens[slot] = old_len;
                 }
-                input::KEY_ENTER => {
+                crate::input::KEY_ENTER => {
                     self.menu.save_string_enter = false;
                     let slot = self.menu.save_slot;
                     if self.menu.savegame_lens[slot] > 0 {
@@ -1160,8 +1166,8 @@ impl Doom {
         // selected action. Escape cancels; any other key
         // becomes the new binding and is persisted.
         if self.menu.binding_capture.is_some() && self.menu.current == MenuId::CONTROLS {
-            let idx = crate::doom::require(self.menu.binding_capture);
-            if key == input::KEY_ESCAPE {
+            let idx = match self.menu.binding_capture { Some(v) => v, None => 0 };
+            if key == crate::input::KEY_ESCAPE {
                 self.menu.binding_capture = None;
                 return true;
             }
@@ -1176,7 +1182,7 @@ impl Doom {
         if self.menu.message_to_print {
             if self.menu.message_needs_input
                 && key != b' '
-                && key != input::KEY_ESCAPE
+                && key != crate::input::KEY_ESCAPE
                 && key != KEY_MENU_CONFIRM
                 && key != KEY_MENU_ABORT
             {
@@ -1185,7 +1191,7 @@ impl Doom {
             let routine = self.menu.message_routine;
             self.menu.message_to_print = false;
             if let Some(r) = routine {
-                self.message_routine(r, key);
+                self.run_message_routine(r, key);
             }
             self.s_start_sound(None, SfxId::SWTCHX);
             self.menu.active = false;
@@ -1266,7 +1272,7 @@ impl Doom {
                 let cp = self.game.console_player;
                 let msg = GAMMAMSG[self.menu.usegamma as usize];
                 self.set_player_message(cp, msg);
-                // The palette gamma (I_SetPalette) is phase 5.
+                self.video.set_gamma(self.menu.usegamma as u8);
                 self.sync_config_from_menu();
                 return true;
             }
@@ -1358,16 +1364,16 @@ impl Doom {
             return true;
         }
         // Keyboard shortcuts (case-sensitive lowercase).
-        // Vanilla only moves the skull (itemOn = i) — it does
+        // Vanilla only moves the skull (itemOn = i) â€” it does
         // NOT call the routine or set lastOn. The vanilla
         // quirk: null keys (Pause / CapsLock / ScrLck /
         // NumLock, which carry no char) also trigger the
         // search.
         if ch != 0
-            || key == input::KEY_PAUSE
-            || key == input::KEY_CAPSLOCK
-            || key == input::KEY_SCRLCK
-            || key == input::KEY_NUMLOCK
+            || key == crate::input::KEY_PAUSE
+            || key == crate::input::KEY_CAPSLOCK
+            || key == crate::input::KEY_SCRLCK
+            || key == crate::input::KEY_NUMLOCK
         {
             let count = self.menu_item_count(self.menu.current);
             let mut i = self.menu.item_on + 1;
@@ -1397,48 +1403,48 @@ impl Doom {
     pub fn draw_thermo(&mut self, x: i32, y: i32, width: i32, dot: i32) {
         let mut xx = x;
         if let Some(idx) = self.wad.find_str("M_THERML") {
-            let patch = self.wad.lump_bytes(idx);
-            v_video::draw_patch(&mut self.video, xx, y, patch);
+            let patch = self.wad.lump_data(idx);
+            crate::v_video::draw_patch(&mut self.video, xx, y, patch);
         }
         xx = xx + 8;
         let mut i: i32 = 0;
         while i < width {
             if let Some(idx) = self.wad.find_str("M_THERMM") {
-                let patch = self.wad.lump_bytes(idx);
-                v_video::draw_patch(&mut self.video, xx, y, patch);
+                let patch = self.wad.lump_data(idx);
+                crate::v_video::draw_patch(&mut self.video, xx, y, patch);
             }
             xx = xx + 8;
             i = i + 1;
         }
         if let Some(idx) = self.wad.find_str("M_THERMR") {
-            let patch = self.wad.lump_bytes(idx);
-            v_video::draw_patch(&mut self.video, xx, y, patch);
+            let patch = self.wad.lump_data(idx);
+            crate::v_video::draw_patch(&mut self.video, xx, y, patch);
         }
         if let Some(idx) = self.wad.find_str("M_THERMO") {
-            let patch = self.wad.lump_bytes(idx);
-            v_video::draw_patch(&mut self.video, (x + 8) + dot * 8, y, patch);
+            let patch = self.wad.lump_data(idx);
+            crate::v_video::draw_patch(&mut self.video, (x + 8) + dot * 8, y, patch);
         }
     }
 
     // M_DrawSaveLoadBorder: left cap, 24 middles, right cap.
     pub fn draw_save_load_border(&mut self, x: i32, y: i32) {
         if let Some(idx) = self.wad.find_str("M_LSLEFT") {
-            let patch = self.wad.lump_bytes(idx);
-            v_video::draw_patch(&mut self.video, x - 8, y + 7, patch);
+            let patch = self.wad.lump_data(idx);
+            crate::v_video::draw_patch(&mut self.video, x - 8, y + 7, patch);
         }
         let mut xx = x;
         let mut i: i32 = 0;
         while i < 24 {
             if let Some(idx) = self.wad.find_str("M_LSCNTR") {
-                let patch = self.wad.lump_bytes(idx);
-                v_video::draw_patch(&mut self.video, xx, y + 7, patch);
+                let patch = self.wad.lump_data(idx);
+                crate::v_video::draw_patch(&mut self.video, xx, y + 7, patch);
             }
             xx = xx + 8;
             i = i + 1;
         }
         if let Some(idx) = self.wad.find_str("M_LSRGHT") {
-            let patch = self.wad.lump_bytes(idx);
-            v_video::draw_patch(&mut self.video, xx, y + 7, patch);
+            let patch = self.wad.lump_data(idx);
+            crate::v_video::draw_patch(&mut self.video, xx, y + 7, patch);
         }
     }
 
@@ -1446,8 +1452,8 @@ impl Doom {
     // are skipped (the menu lumps all exist in the WAD).
     pub fn draw_patch_named(&mut self, name: &str, x: i32, y: i32) {
         if let Some(idx) = self.wad.find_str(name) {
-            let patch = self.wad.lump_bytes(idx);
-            v_video::draw_patch(&mut self.video, x, y, patch);
+            let patch = self.wad.lump_data(idx);
+            crate::v_video::draw_patch(&mut self.video, x, y, patch);
         }
     }
 
@@ -1498,7 +1504,7 @@ impl Doom {
                     let val: &[u8] = if self.menu.binding_capture == Some(i) {
                         b"PRESS A KEY"
                     } else {
-                        let id = crate::doom::require(binding_from_index(i));
+                        let id = match binding_from_index(i) { Some(id) => id, None => crate::m_config::BindingId::UP };
                         key_name(self.config.binding(id)).as_bytes()
                     };
                     hu_stuff::draw_text(&mut self.video, &self.wad, def.x + 160, y, val);
@@ -1518,7 +1524,7 @@ impl Doom {
                 // 280,185); Ultimate / Chex show HELP1; Final
                 // shows HELP; commercial 1.9 shows HELP (skull
                 // at 330,165).
-                let (patch_name, sx, sy) = match self.identity.version {
+                let (lump, sx, sy) = match self.identity.version {
                     GameVersion::EXEULTIMATE | GameVersion::EXECHEX => ("HELP1", 330, 175),
                     GameVersion::EXEFINAL => ("HELP", 330, 175),
                     _ => {
@@ -1529,7 +1535,7 @@ impl Doom {
                         }
                     }
                 };
-                self.draw_patch_named(patch_name, 0, 0);
+                self.draw_patch_named(lump, 0, 0);
                 self.menu.read1_x = sx;
                 self.menu.read1_y = sy;
             }
@@ -1603,18 +1609,18 @@ impl Doom {
         if self.menu.message_to_print {
             // Horizontally and vertically centre the message.
             let msg: [u8; 256] = self.menu.message;
-            let line_total = self.menu.message_len;
-            let text = &msg[..line_total];
+            let len = self.menu.message_len;
+            let text = &msg[..len];
             let height = hu_stuff::text_height(&self.wad, text);
             let mut y = 200 / 2 - height / 2;
             // One font-glyph height per line (M_Drawer uses
             // hu_font[0]->height).
             let line_h = hu_stuff::text_height(&self.wad, b"!");
             let mut start: usize = 0;
-            while start < line_total {
+            while start < len {
                 // Find the next newline (or the end).
                 let mut end = start;
-                while end < line_total && msg[end] != b'\n' {
+                while end < len && msg[end] != b'\n' {
                     end = end + 1;
                 }
                 let line = &msg[start..end];
@@ -1622,7 +1628,7 @@ impl Doom {
                 let x = 320 / 2 - w / 2;
                 hu_stuff::draw_text(&mut self.video, &self.wad, x, y, line);
                 y = y + line_h;
-                if end < line_total {
+                if end < len {
                     start = end + 1;
                 } else {
                     start = end;

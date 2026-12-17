@@ -58,12 +58,12 @@ impl Zone {
     pub fn new(capacity: usize) -> Zone {
         let mut blocks: Vec<ZoneBlock> = Vec::new();
         if capacity > 0 {
-            blocks.extend([ZoneBlock {
+            blocks.push(ZoneBlock {
                 offset: 0,
                 size: capacity,
                 tag: PU_FREE,
                 free: true,
-            }]);
+            });
         }
         let mut mem: Vec<u8> = Vec::new();
         mem.resize(capacity, 0u8);
@@ -78,11 +78,11 @@ impl Zone {
         (size + ALIGN - 1) & !(ALIGN - 1)
     }
 
-    // Index of the live block whose payload starts at zone_ptr, if any.
-    fn block_at(&self, zone_ptr: ZonePtr) -> Option<usize> {
+    // Index of the live block whose payload starts at zptr, if any.
+    fn block_at(&self, zptr: ZonePtr) -> Option<usize> {
         let mut i: usize = 0;
         while i < self.blocks.len() {
-            if self.blocks[i].offset == zone_ptr.0 && !self.blocks[i].free {
+            if self.blocks[i].offset == zptr.0 && !self.blocks[i].free {
                 return Some(i);
             }
             i = i + 1;
@@ -112,7 +112,7 @@ impl Zone {
         }
     }
 
-    pub fn allocate(&mut self, size: usize, tag: u32) -> Option<ZonePtr> {
+    pub fn z_alloc(&mut self, size: usize, tag: u32) -> Option<ZonePtr> {
         let need = Zone::align_up(if size == 0 { 1 } else { size });
         let mut i: usize = 0;
         while i < self.blocks.len() {
@@ -124,17 +124,15 @@ impl Zone {
                     self.blocks[i].size = need;
                     self.blocks[i].tag = tag;
                     self.blocks[i].free = false;
-                    self.blocks.extend([ZoneBlock {
-                        offset: offset + need,
-                        size: rest,
-                        tag: PU_FREE,
-                        free: true,
-                    }]);
-                    let mut position = self.blocks.len() - 1;
-                    while position > i + 1 {
-                        self.blocks.swap(position - 1, position);
-                        position -= 1;
-                    }
+                    self.blocks.insert(
+                        i + 1,
+                        ZoneBlock {
+                            offset: offset + need,
+                            size: rest,
+                            tag: PU_FREE,
+                            free: true,
+                        },
+                    );
                 } else {
                     // Remainder too small to split; take the whole block.
                     self.blocks[i].tag = tag;
@@ -148,8 +146,8 @@ impl Zone {
         None
     }
 
-    pub fn free(&mut self, zone_ptr: ZonePtr) {
-        let i = match self.block_at(zone_ptr) {
+    pub fn z_free(&mut self, zptr: ZonePtr) {
+        let i = match self.block_at(zptr) {
             Some(i) => i,
             None => return,
         };
@@ -170,43 +168,43 @@ impl Zone {
         while i < self.blocks.len() {
             let b = &self.blocks[i];
             if !b.free && b.tag >= low && b.tag <= high {
-                targets.extend([b.offset]);
+                targets.push(b.offset);
             }
             i = i + 1;
         }
         let mut j: usize = 0;
         while j < targets.len() {
-            self.free(ZonePtr(targets[j]));
+            self.z_free(ZonePtr(targets[j]));
             j = j + 1;
         }
     }
 
-    pub fn change_tag(&mut self, zone_ptr: ZonePtr, tag: u32) {
-        let i = match self.block_at(zone_ptr) {
+    pub fn change_tag(&mut self, zptr: ZonePtr, tag: u32) {
+        let i = match self.block_at(zptr) {
             Some(i) => i,
             None => return,
         };
         self.blocks[i].tag = tag;
     }
 
-    pub fn read_bytes(&self, zone_ptr: ZonePtr, len: usize) -> &[u8] {
-        let i = match self.block_at(zone_ptr) {
+    pub fn z_bytes(&self, zptr: ZonePtr, len: usize) -> &[u8] {
+        let i = match self.block_at(zptr) {
             Some(i) => i,
             None => return &[],
         };
         let avail = self.blocks[i].size;
         let n = if len < avail { len } else { avail };
-        &self.mem[zone_ptr.0..zone_ptr.0 + n]
+        &self.mem[zptr.0..zptr.0 + n]
     }
 
-    pub fn bytes_mut(&mut self, zone_ptr: ZonePtr, len: usize) -> &mut [u8] {
-        let i = match self.block_at(zone_ptr) {
+    pub fn bytes_mut(&mut self, zptr: ZonePtr, len: usize) -> &mut [u8] {
+        let i = match self.block_at(zptr) {
             Some(i) => i,
             None => return &mut [],
         };
         let avail = self.blocks[i].size;
         let n = if len < avail { len } else { avail };
-        let start = zone_ptr.0;
+        let start = zptr.0;
         &mut self.mem[start..start + n]
     }
 
@@ -214,7 +212,7 @@ impl Zone {
         self.used_bytes
     }
 
-    pub fn zone_capacity(&self) -> usize {
+    pub fn z_capacity(&self) -> usize {
         self.mem.len()
     }
 }

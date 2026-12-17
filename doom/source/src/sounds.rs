@@ -4,7 +4,7 @@
 // transcribed into Rust (no C pasted). SfxId values are the
 // indices into SFX_INFO and match the sfxenum_t order, so the
 // mobjinfo sound fields (plain i32 in info.rs) convert with
-// SfxId::from_index. MusicId values match musicenum_t order.
+// SfxId::from_i32. MusicId values match musicenum_t order.
 
 pub const NUMSFX: usize = 109;
 pub const NUMMUSIC: usize = 68;
@@ -144,7 +144,7 @@ impl SfxId {
     }
 
     // Raw i32 (from mobjinfo) -> id; 0 / out of range -> None.
-    pub fn from_index(v: i32) -> SfxId {
+    pub fn from_i32(v: i32) -> SfxId {
         if v > 0 && (v as usize) < NUMSFX {
             SfxId::from_usize(v as usize)
         } else {
@@ -290,7 +290,7 @@ const fn sfx_info(name: &'static str, priority: i32) -> SfxInfo {
     }
 }
 
-pub static SFX_INFO: [SfxInfo; NUMSFX] = [
+pub const SFX_INFO: [SfxInfo; NUMSFX] = [
     sfx_info("none", 0),
     sfx_info("pistol", 64),
     sfx_info("shotgn", 64),
@@ -576,7 +576,7 @@ impl MusicId {
 }
 
 // S_music names, in MusicId order (index 0 is unused).
-pub static MUSIC_NAMES: [&str; NUMMUSIC] = [
+pub const MUSIC_NAMES: [&str; NUMMUSIC] = [
     "",
     "e1m1", "e1m2", "e1m3", "e1m4", "e1m5", "e1m6", "e1m7", "e1m8", "e1m9",
     "e2m1", "e2m2", "e2m3", "e2m4", "e2m5", "e2m6", "e2m7", "e2m8", "e2m9",
@@ -591,7 +591,7 @@ pub static MUSIC_NAMES: [&str; NUMMUSIC] = [
 
 // The quit-confirm sounds (m_menu.c quitsounds /
 // quitsounds2), picked by (gametic >> 2) & 7.
-pub static QUIT_SOUNDS: [SfxId; 8] = [
+pub const QUIT_SOUNDS: [SfxId; 8] = [
     SfxId::PLDETH,
     SfxId::DMPAIN,
     SfxId::POPAIN,
@@ -602,7 +602,7 @@ pub static QUIT_SOUNDS: [SfxId; 8] = [
     SfxId::SGTATK,
 ];
 
-pub static QUIT_SOUNDS_COMMERCIAL: [SfxId; 8] = [
+pub const QUIT_SOUNDS_COMMERCIAL: [SfxId; 8] = [
     SfxId::VILACT,
     SfxId::GETPOW,
     SfxId::BOSCUB,

@@ -22,7 +22,7 @@
 //
 // Music changes (idmus) change the music via the
 // mixer (S_ChangeMusic, looping) when the selection is
-// valid, and set the message either way — the same as
+// valid, and set the message either way â€” the same as
 // ST_Responder in vanilla. Doom 1 v1.9 bug fixed in
 // Ultimate: the commercial formula is used when gamemode
 // is commercial or the version is pre-Ultimate.
@@ -56,7 +56,7 @@ impl CheatSeq {
 
     // cht_CheckCheat (m_cheat.c): true when the sequence
     // (and its parameters) just completed.
-    pub fn check_key(&mut self, key: u8) -> bool {
+    pub fn check_cheat(&mut self, key: u8) -> bool {
         if self.chars_read < self.sequence.len() {
             if key == self.sequence[self.chars_read] {
                 self.chars_read = self.chars_read + 1;
@@ -160,14 +160,14 @@ impl Doom {
     // ST_Responder's cheat half (st_stuff.c). `ch` is the
     // character of the key-down event (ev->data2). Returns
     // true when a cheat consumed the key (cheats never
-    // consume keys in vanilla — ST_Responder returns false
-    // — so this returns false; the effects are the point).
+    // consume keys in vanilla â€” ST_Responder returns false
+    // â€” so this returns false; the effects are the point).
     // Vanilla's ST_Responder has NO demoplayback guard:
     // cheats are blocked during non-singledemo demos only
     // because G_Responder's menu-popup branch (g_game.c)
     // consumes any key first, which the port mirrors in
     // g_responder. In singledemo (-playdemo) that branch
-    // is skipped and cheats work, as in vanilla — so there
+    // is skipped and cheats work, as in vanilla â€” so there
     // is no demo guard here either. (An earlier draft of
     // this port blocked cheats whenever demo_playback was
     // set; that was stricter than vanilla and is removed.)
@@ -178,7 +178,7 @@ impl Doom {
         let cp = self.game.console_player;
         // The automap cheat (iddt) is checked in
         // AM_Responder, i.e. only while the map is up.
-        if self.game.automap_active && self.cheats.amap.check_key(ch) {
+        if self.game.automap_active && self.cheats.amap.check_cheat(ch) {
             self.am.cheating = (self.am.cheating + 1) % 3;
         }
         if self.game.netgame {
@@ -187,7 +187,7 @@ impl Doom {
         let nightmare = self.game.skill == Skill::NIGHTMARE;
         if !nightmare {
             // 'dqd' god mode.
-            if self.cheats.god.check_key(ch) {
+            if self.cheats.god.check_cheat(ch) {
                 self.game.players[cp].cheats = self.game.players[cp].cheats ^ CF_GODMODE;
                 if (self.game.players[cp].cheats & CF_GODMODE) != 0 {
                     if let Some(mo) = self.game.players[cp].mo {
@@ -202,7 +202,7 @@ impl Doom {
                 }
             }
             // 'fa' arsenal without keys.
-            else if self.cheats.ammonokey.check_key(ch) {
+            else if self.cheats.ammonokey.check_cheat(ch) {
                 self.game.players[cp].armorpoints = 200;
                 self.game.players[cp].armortype = 2;
                 let mut i: usize = 0;
@@ -219,7 +219,7 @@ impl Doom {
                 self.set_player_message(cp, "Ammo (no keys) Added");
             }
             // 'kfa' arsenal with keys.
-            else if self.cheats.ammo.check_key(ch) {
+            else if self.cheats.ammo.check_cheat(ch) {
                 self.game.players[cp].armorpoints = 200;
                 self.game.players[cp].armortype = 2;
                 let mut i: usize = 0;
@@ -246,7 +246,7 @@ impl Doom {
             // used when gamemode is commercial or the
             // version is pre-Ultimate. mus_runnin is
             // MusicId 33, mus_e1m1 is MusicId 1.
-            else if self.cheats.mus.check_key(ch) {
+            else if self.cheats.mus.check_cheat(ch) {
                 let buf = self.cheats.mus.parameter_buf;
                 let commercial = self.identity.mode == GameMode::COMMERCIAL
                     || (self.identity.version as u8) < (GameVersion::EXEULTIMATE as u8);
@@ -274,9 +274,9 @@ impl Doom {
             // Noclip: idspispopd for Doom 1, idclip for
             // commercial.
             else if (self.identity.mode != GameMode::COMMERCIAL
-                && self.cheats.noclip.check_key(ch))
+                && self.cheats.noclip.check_cheat(ch))
                 || (self.identity.mode == GameMode::COMMERCIAL
-                    && self.cheats.commercial_noclip.check_key(ch))
+                    && self.cheats.commercial_noclip.check_cheat(ch))
             {
                 self.game.players[cp].cheats = self.game.players[cp].cheats ^ CF_NOCLIP;
                 if (self.game.players[cp].cheats & CF_NOCLIP) != 0 {
@@ -288,7 +288,7 @@ impl Doom {
             // 'behold?' power-up cheats (each fed the key).
             let mut i: usize = 0;
             while i < 6 {
-                if self.cheats.powerup[i].check_key(ch) {
+                if self.cheats.powerup[i].check_cheat(ch) {
                     let pw = BEHOLD_POWERS[i];
                     let pi = pw.as_usize();
                     if self.game.players[cp].powers[pi] == 0 {
@@ -303,17 +303,17 @@ impl Doom {
                 i = i + 1;
             }
             // 'behold' (bare) shows the power-up menu.
-            if self.cheats.powerup[6].check_key(ch) {
+            if self.cheats.powerup[6].check_cheat(ch) {
                 self.set_player_message(cp, "inVuln, Str, Inviso, Rad, Allmap, or Lite-amp");
             }
             // 'choppers' chainsaw + invulnerability.
-            else if self.cheats.choppers.check_key(ch) {
+            else if self.cheats.choppers.check_cheat(ch) {
                 self.game.players[cp].weaponowned[WeaponType::CHAINSAW.as_usize()] = true;
                 self.game.players[cp].powers[PowerType::INVULNERABILITY.as_usize()] = 1;
                 self.set_player_message(cp, "... doesn't suck - GM");
             }
             // 'mypos' prints the position.
-            else if self.cheats.mypos.check_key(ch) {
+            else if self.cheats.mypos.check_cheat(ch) {
                 if let Some(mo) = self.game.players[cp].mo {
                     if mo < self.level.mobjs.len() {
                         let (angle, x, y) = (
@@ -352,7 +352,7 @@ impl Doom {
             }
         }
         // 'clev' change-level cheat (not gated on skill).
-        if self.cheats.clev.check_key(ch) {
+        if self.cheats.clev.check_cheat(ch) {
             let buf = self.cheats.clev.parameter_buf;
             let (mut epsd, map): (i32, i32) = if self.identity.mode == GameMode::COMMERCIAL
             {

@@ -1,4 +1,4 @@
-// am_map.c — the automap.
+// am_map.c â€” the automap.
 //
 // Toggle on Tab (or the gamepad X button, which the input
 // pump maps to KEY_TAB). Follow mode is on by default;
@@ -19,7 +19,6 @@
 
 use crate::doom::Doom;
 use crate::fixed::{fixed_div, fixed_mul, FRACUNIT};
-use crate::input;
 use crate::p_mapdata::MAPBLOCKSIZE;
 use crate::tables::{fine_cosine, fine_sine};
 use crate::video::Video;
@@ -516,14 +515,14 @@ impl Doom {
     // (vanilla lets them fall through).
     pub fn am_responder(&mut self, key: u8) -> bool {
         if !self.game.automap_active {
-            if key == input::KEY_TAB {
+            if key == crate::input::KEY_TAB {
                 self.am_start();
                 return true;
             }
             return false;
         }
         match key {
-            input::KEY_TAB => {
+            crate::input::KEY_TAB => {
                 self.am.bigstate = false;
                 self.am_stop();
                 true
@@ -578,17 +577,17 @@ impl Doom {
                 self.set_player_message(cp, "All Marks Cleared");
                 true
             }
-            input::KEY_RIGHTARROW | input::KEY_LEFTARROW | input::KEY_UPARROW
-            | input::KEY_DOWNARROW | input::KEY_EQUALS | input::KEY_MINUS => {
+            crate::input::KEY_RIGHTARROW | crate::input::KEY_LEFTARROW | crate::input::KEY_UPARROW
+            | crate::input::KEY_DOWNARROW | crate::input::KEY_EQUALS | crate::input::KEY_MINUS => {
                 // Pan/zoom are held-state (the ticker reads
                 // DoomKeys); the edge itself is eaten only
-                // when it can act — pan keys do nothing
+                // when it can act â€” pan keys do nothing
                 // while following.
                 match key {
-                    input::KEY_RIGHTARROW
-                    | input::KEY_LEFTARROW
-                    | input::KEY_UPARROW
-                    | input::KEY_DOWNARROW => !self.am.followplayer,
+                    crate::input::KEY_RIGHTARROW
+                    | crate::input::KEY_LEFTARROW
+                    | crate::input::KEY_UPARROW
+                    | crate::input::KEY_DOWNARROW => !self.am.followplayer,
                     _ => true,
                 }
             }
@@ -608,9 +607,9 @@ impl Doom {
             self.am_do_follow_player();
         }
         // Zoom: '=' zooms in, '-' zooms out (held).
-        let (zoom_mtof, zoom_ftom) = if self.keys.is_down(input::KEY_EQUALS) {
+        let (zoom_mtof, zoom_ftom) = if self.keys.is_down(crate::input::KEY_EQUALS) {
             (AM_M_ZOOMIN, AM_M_ZOOMOUT)
-        } else if self.keys.is_down(input::KEY_MINUS) {
+        } else if self.keys.is_down(crate::input::KEY_MINUS) {
             (AM_M_ZOOMOUT, AM_M_ZOOMIN)
         } else {
             (FRACUNIT, FRACUNIT)
@@ -624,14 +623,14 @@ impl Doom {
         if !self.am.followplayer {
             let mut px: i32 = 0;
             let mut py: i32 = 0;
-            if self.keys.is_down(input::KEY_RIGHTARROW) {
+            if self.keys.is_down(crate::input::KEY_RIGHTARROW) {
                 px = ftom(&self.am, AM_F_PANINC);
-            } else if self.keys.is_down(input::KEY_LEFTARROW) {
+            } else if self.keys.is_down(crate::input::KEY_LEFTARROW) {
                 px = -ftom(&self.am, AM_F_PANINC);
             }
-            if self.keys.is_down(input::KEY_UPARROW) {
+            if self.keys.is_down(crate::input::KEY_UPARROW) {
                 py = ftom(&self.am, AM_F_PANINC);
-            } else if self.keys.is_down(input::KEY_DOWNARROW) {
+            } else if self.keys.is_down(crate::input::KEY_DOWNARROW) {
                 py = -ftom(&self.am, AM_F_PANINC);
             }
             self.am.m_paninc_x = px;
@@ -744,25 +743,34 @@ impl Doom {
     // AM_drawFline (am_map.c): Bresenham. Out-of-bounds
     // endpoints draw nothing (vanilla prints a debug
     // counter and returns).
-    fn am_draw_fline(screen: &mut Video, am: &Automap, ax: i32, ay: i32, bx: i32, by: i32, color: u8) {
+    fn am_draw_fline(video: &mut Video, am: &Automap, ax: i32, ay: i32, bx: i32, by: i32, color: u8) {
         if ax < 0 || ax >= am.f_w || ay < 0 || ay >= am.f_h
             || bx < 0 || bx >= am.f_w || by < 0 || by >= am.f_h
         {
             return;
         }
-        let dx = bx - ax;
+        let s = if video.scale >= 1 { video.scale as i32 } else { 1 };
+        let stride = video.width;
+        let sax = ax * s;
+        let say = ay * s;
+        let sbx = bx * s;
+        let sby = by * s;
+        let dx = sbx - sax;
         let ax2 = 2 * dx.abs();
         let sx = if dx < 0 { -1 } else { 1 };
-        let dy = by - ay;
+        let dy = sby - say;
         let ay2 = 2 * dy.abs();
         let sy = if dy < 0 { -1 } else { 1 };
-        let mut x = ax;
-        let mut y = ay;
+        let mut x = sax;
+        let mut y = say;
         if ax2 > ay2 {
             let mut d = ay2 - ax2 / 2;
             loop {
-                screen.frame[(y as usize) * 320 + (x as usize)] = color;
-                if x == bx {
+                let idx = (y as usize) * stride + (x as usize);
+                if idx < video.frame.len() {
+                    video.frame[idx] = color;
+                }
+                if x == sbx {
                     return;
                 }
                 if d >= 0 {
@@ -775,8 +783,11 @@ impl Doom {
         } else {
             let mut d = ax2 - ay2 / 2;
             loop {
-                screen.frame[(y as usize) * 320 + (x as usize)] = color;
-                if y == by {
+                let idx = (y as usize) * stride + (x as usize);
+                if idx < video.frame.len() {
+                    video.frame[idx] = color;
+                }
+                if y == sby {
                     return;
                 }
                 if d >= 0 {
@@ -791,7 +802,7 @@ impl Doom {
 
     // AM_drawMline: clip, then draw.
     fn am_draw_mline(
-        screen: &mut Video,
+        video: &mut Video,
         am: &Automap,
         ax: i32,
         ay: i32,
@@ -800,7 +811,7 @@ impl Doom {
         color: u8,
     ) {
         if let Some((fax, fay, fbx, fby)) = Self::am_clip_mline(am, ax, ay, bx, by) {
-            Self::am_draw_fline(screen, am, fax, fay, fbx, fby, color);
+            Self::am_draw_fline(video, am, fax, fay, fbx, fby, color);
         }
     }
 
@@ -817,7 +828,7 @@ impl Doom {
     // character (the player arrow / thing triangle) at
     // (x, y), scaled and rotated.
     fn am_draw_line_character(
-        screen: &mut Video,
+        video: &mut Video,
         am: &Automap,
         guy: &[((i32, i32), (i32, i32))],
         scale: i32,
@@ -850,7 +861,7 @@ impl Doom {
             }
             bx = bx + x;
             by = by + y;
-            Self::am_draw_mline(screen, am, ax, ay, bx, by, color);
+            Self::am_draw_mline(video, am, ax, ay, bx, by, color);
             i = i + 1;
         }
     }
@@ -890,7 +901,7 @@ impl Doom {
                         } else if (flags & ML_SECRET) != 0 {
                             // Secret door: SECRETWALLCOLORS
                             // when cheating, WALLCOLORS
-                            // otherwise — both are REDS.
+                            // otherwise â€” both are REDS.
                             AM_WALLCOLORS + lightlev
                         } else if self.level.sectors[b].floorheight
                             != self.level.sectors[front].floorheight
@@ -1037,7 +1048,7 @@ impl Doom {
                     && fy <= self.am.f_h - 6
                 {
                     if let Some(idx) = self.am.marknums[i] {
-                        let patch = self.wad.lump_bytes(idx);
+                        let patch = self.wad.lump_data(idx);
                         crate::v_video::draw_patch(&mut self.video, fx, fy, patch);
                     }
                 }
@@ -1052,12 +1063,17 @@ impl Doom {
         if !self.game.automap_active {
             return;
         }
-        // Clear the view rows (0..167) to BACKGROUND.
+        // Clear the view rows (0..167 * scale) to BACKGROUND.
+        let s = if self.video.scale >= 1 { self.video.scale } else { 1 };
+        let clear_h = (self.am.f_h as usize) * s;
+        let clear_w = (self.am.f_w as usize) * s;
+        let stride = self.video.width;
         let mut y: usize = 0;
-        while y < (self.am.f_h as usize) {
+        while y < clear_h && y < self.video.height {
+            let row = y * stride;
             let mut x: usize = 0;
-            while x < (self.am.f_w as usize) {
-                self.video.frame[y * 320 + x] = AM_BACKGROUND;
+            while x < clear_w && x < stride {
+                self.video.frame[row + x] = AM_BACKGROUND;
                 x = x + 1;
             }
             y = y + 1;
@@ -1070,11 +1086,8 @@ impl Doom {
         if self.am.cheating == 2 {
             self.am_draw_things();
         }
-        // Crosshair: a single pixel at the centre.
-        let cx = (self.am.f_w * (self.am.f_h + 1)) / 2;
-        if (cx as usize) < 320 * 168 {
-            self.video.frame[cx as usize] = AM_XHAIRCOLORS;
-        }
+        // Crosshair: a virtual pixel at the centre.
+        self.video.put_virtual_pixel(self.am.f_w / 2, self.am.f_h / 2, AM_XHAIRCOLORS);
         self.am_draw_marks();
     }
 }

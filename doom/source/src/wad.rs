@@ -20,7 +20,7 @@ pub enum WadError {
     BADMAGIC,
     BADDIRECTORY,
     BADLUMP,
-    // The WAD opened, BUT it holds neither MAP01 nor E1M1, SO
+    // The WAD opened, but it holds neither MAP01 nor E1M1, so
     // d_iwad cannot identify it as a DOOM IWAD.
     UNKNOWNIWAD,
 }
@@ -74,11 +74,11 @@ impl Wad {
             if end > (data.len() as u64) {
                 return Err(WadError::BADLUMP);
             }
-            lumps.extend([WadLump {
+            lumps.push(WadLump {
                 name: name,
                 position: position,
                 size: size,
-            }]);
+            });
             i = i + 1;
         }
         Ok(Wad {
@@ -91,7 +91,7 @@ impl Wad {
         self.lumps.len()
     }
 
-    pub fn lump_at(&self, index: usize) -> Option<&WadLump> {
+    pub fn get_lump(&self, index: usize) -> Option<&WadLump> {
         self.lumps.get(index)
     }
 
@@ -128,7 +128,7 @@ impl Wad {
         self.find(&padded)
     }
 
-    pub fn lump_bytes(&self, index: usize) -> &[u8] {
+    pub fn lump_data(&self, index: usize) -> &[u8] {
         let lump = match self.lumps.get(index) {
             Some(l) => l,
             None => return &[],
@@ -141,7 +141,7 @@ impl Wad {
         &self.data[start..end]
     }
 
-    pub fn data_len(&self) -> usize {
+    pub fn wad_len(&self) -> usize {
         self.data.len()
     }
 }

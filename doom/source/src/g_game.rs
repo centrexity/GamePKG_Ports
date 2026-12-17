@@ -22,7 +22,6 @@ use crate::d_iwad::{
 };
 use crate::doom::Doom;
 use crate::info::WeaponType;
-use crate::input;
 use crate::p_pspr::Psprite;
 use crate::r_data::{flat_num_for_name, texture_num_for_name};
 use crate::r_defs::SKYFLATNAME;
@@ -132,7 +131,7 @@ impl PartialEq for PlayerState {
 impl Eq for PlayerState {}
 
 // Sky texture for the current game (G_InitNew sets it once
-// per game, not per level — the vanilla "sky never changes"
+// per game, not per level â€” the vanilla "sky never changes"
 // behaviour). The texture itself is resolved by the renderer
 // in phase 4.
 pub enum SkyTexture {
@@ -344,7 +343,7 @@ impl Game {
             action: GameAction::NOTHING,
             old_state: GameState::DEMOSCREEN,
             // C's gameskill global (g_game.c) is zero-
-            // initialised, i.e. sk_baby — so is this. It is
+            // initialised, i.e. sk_baby â€” so is this. It is
             // inert: init_new / do_play_demo / the load
             // path all set it before any level runs, and
             // setup_level stores the skill it is passed
@@ -415,10 +414,10 @@ impl Doom {
     // Set the console player's HUD message (players[i].message
     // in the C code). Truncated to the buffer.
     pub fn set_player_message(&mut self, player: usize, text: &str) {
-        let text_bytes = text.as_bytes();
+        let bytes = text.as_bytes();
         let mut i: usize = 0;
-        while i < text_bytes.len() && i < 128 {
-            self.game.players[player].message[i] = text_bytes[i];
+        while i < bytes.len() && i < 128 {
+            self.game.players[player].message[i] = bytes[i];
             i = i + 1;
         }
         self.game.players[player].message_len = i;
@@ -426,10 +425,10 @@ impl Doom {
 
     // The byte-slice form, for messages built at runtime
     // (e.g. "Marked Spot 3").
-    pub fn set_player_message_buf(&mut self, player: usize, raw: &[u8], count: usize) {
+    pub fn set_player_message_buf(&mut self, player: usize, bytes: &[u8], len: usize) {
         let mut i: usize = 0;
-        while i < count && i < raw.len() && i < 128 {
-            self.game.players[player].message[i] = raw[i];
+        while i < len && i < bytes.len() && i < 128 {
+            self.game.players[player].message[i] = bytes[i];
             i = i + 1;
         }
         self.game.players[player].message_len = i;
@@ -500,6 +499,18 @@ impl Doom {
             side = side + SIDEMOVE[speed];
         }
         // Chat character: HU_dequeueChatChar, no chat in phase 2.
+        let mdx = self.mouse_dx;
+        self.mouse_dx = 0;
+        self.mouse_dy = 0;
+        if mdx != 0 {
+            let sens = self.config.mouse_sensitivity + 5;
+            let mousex = (mdx.wrapping_mul(sens)) / 10;
+            if strafe {
+                side = side + mousex.wrapping_mul(2);
+            } else {
+                cmd.angleturn = cmd.angleturn.wrapping_sub((mousex.wrapping_mul(8)) as i16);
+            }
+        }
         cmd.chatchar = 0;
         if keys.is_down(key_fire) {
             cmd.buttons |= BT_ATTACK;
@@ -550,7 +561,7 @@ impl Doom {
     // when it starts (attract loop vs --demo).
     fn hash_demo_tic(&mut self, fwd: i8, side: i8, angle: i16, buttons: u8) {
         let mut h = self.game.demo_hash;
-        let ticcmd: [u8; 5] = [
+        let bytes: [u8; 5] = [
             fwd as u8,
             side as u8,
             (angle & 0xff) as u8,
@@ -558,8 +569,8 @@ impl Doom {
             buttons,
         ];
         let mut i: usize = 0;
-        while i < ticcmd.len() {
-            h = (h ^ (ticcmd[i] as u32)).wrapping_mul(0x01000193);
+        while i < bytes.len() {
+            h = (h ^ (bytes[i] as u32)).wrapping_mul(0x01000193);
             i = i + 1;
         }
         self.game.demo_hash = h;
@@ -625,7 +636,7 @@ impl Doom {
             if self.game.single_demo {
                 self.game.single_demo_done = true;
             } else {
-                self.advance_demo();
+                self.queue_advance_demo();
             }
             return true;
         }
@@ -652,24 +663,24 @@ impl Doom {
     pub fn do_play_demo(&mut self) {
         self.game.action = GameAction::NOTHING;
         let name = self.game.demo_name;
-        let demo_bytes: Vec<u8> = match self.wad.find(&name) {
+        let bytes: Vec<u8> = match self.wad.find(&name) {
             Some(idx) => {
-                let raw_lump = self.wad.lump_bytes(idx);
+                let lump = self.wad.lump_data(idx);
                 let mut buf: Vec<u8> = Vec::new();
                 let mut i: usize = 0;
-                while i < raw_lump.len() {
-                    buf.extend([raw_lump[i]]);
+                while i < lump.len() {
+                    buf.push(lump[i]);
                     i = i + 1;
                 }
                 buf
             }
             None => Vec::new(),
         };
-        if demo_bytes.len() < 13 {
-            self.advance_demo();
+        if bytes.len() < 13 {
+            self.queue_advance_demo();
             return;
         }
-        self.game.demo_buffer = demo_bytes;
+        self.game.demo_buffer = bytes;
         self.game.demo_pos = 0;
         let version = self.game.demo_buffer[0];
         self.game.demo_version = version;
@@ -679,11 +690,11 @@ impl Doom {
         } else if version == DOOM_191_VERSION {
             self.game.longtics = true;
         } else {
-            // "Demo is from a different game version!" — the C
+            // "Demo is from a different game version!" â€” the C
             // code prints the warning and plays it anyway.
             self.game.longtics = false;
         }
-        let skill = Skill::from_index(self.game.demo_buffer[1] as i32);
+        let skill = Skill::from_i32(self.game.demo_buffer[1] as i32);
         let episode = self.game.demo_buffer[2] as i32;
         let map = self.game.demo_buffer[3] as i32;
         self.game.deathmatch = self.game.demo_buffer[4] as i32;
@@ -720,7 +731,7 @@ impl Doom {
 
     // The sky for a game (G_InitNew): commercial maps use
     // SKY1/2/3 by map number, Doom 1 by episode. Set once
-    // per game, not per level — the vanilla "sky never
+    // per game, not per level â€” the vanilla "sky never
     // changes" behaviour.
     fn sky_for(&self, episode: i32, map: i32) -> SkyTexture {
         if self.identity.mode == GameMode::COMMERCIAL {
@@ -893,7 +904,7 @@ impl Doom {
         self.start_intermission();
     }
 
-    // G_DoVictory (g_game.c): the episode is done — start
+    // G_DoVictory (g_game.c): the episode is done â€” start
     // the finale (f_finale).
     pub fn do_victory(&mut self) {
         self.game.action = GameAction::NOTHING;
@@ -920,7 +931,7 @@ impl Doom {
         self.game.action = GameAction::WORLDDONE;
     }
 
-    // G_DoWorldDone (g_game.c): the intermission is done —
+    // G_DoWorldDone (g_game.c): the intermission is done â€”
     // load the next level (wminfo.next is 0-based).
     pub fn do_world_done(&mut self) {
         self.game.action = GameAction::NOTHING;
@@ -932,7 +943,7 @@ impl Doom {
 
     // G_DoReborn (g_game.c): single player reloads the
     // level; netgame reborns at a deathmatch start spot
-    // (phase 5 — no netgame in phase 3, so a netgame reborn
+    // (phase 5 â€” no netgame in phase 3, so a netgame reborn
     // reloads too rather than stranding the player).
     pub fn do_reborn(&mut self, _player: usize) {
         self.game.action = GameAction::LOADLEVEL;
@@ -946,7 +957,7 @@ impl Doom {
         // Set the sky map (G_DoLoadLevel, first thing, before
         // P_SetupLevel): skyflatnum is the F_SKY1 flat, and
         // skytexture is the game's sky (set once per game in
-        // init_new — the vanilla "sky never changes" behaviour)
+        // init_new â€” the vanilla "sky never changes" behaviour)
         // except on commercial Final Doom / Chex, where the
         // C code re-picks it per level by map number.
         self.render.skyflatnum = flat_num_for_name(&self.rdata, &self.wad, &SKYFLATNAME);
@@ -1026,7 +1037,7 @@ impl Doom {
     pub fn g_responder(&mut self, key: u8, ch: u8) -> bool {
         // Spy mode (F12) during a level, even during a demo.
         if self.game.state == GameState::LEVEL
-            && key == input::KEY_F12
+            && key == crate::input::KEY_F12
             && (self.game.single_demo || !self.game.netgame)
         {
             let mut dp = self.game.display_player;
@@ -1070,7 +1081,7 @@ impl Doom {
             self.f_cast_responder();
         }
         // Pause: the key sets sendpause; the ticcmd carries it.
-        if key == input::KEY_PAUSE {
+        if key == crate::input::KEY_PAUSE {
             self.game.send_pause = true;
         }
         // next/prev weapon keys are unbound (0) in the
@@ -1087,7 +1098,7 @@ impl Doom {
     pub fn g_ticker(&mut self) {
         // Player reborns (G_DoReborn): single player queues
         // a level reload; netgame reborns at a deathmatch
-        // spot (phase 5 — no netgame in phase 3).
+        // spot (phase 5 â€” no netgame in phase 3).
         let mut i: usize = 0;
         while i < MAXPLAYERS {
             if self.game.player_in_game[i] && self.game.players[i].state == PlayerState::REBORN {
@@ -1191,4 +1202,3 @@ impl Doom {
         }
     }
 }
-

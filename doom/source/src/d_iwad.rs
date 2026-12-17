@@ -166,7 +166,7 @@ impl Skill {
     // index). Values above Nightmare clamp to Nightmare, as
     // G_InitNew does; values below Baby clamp to Baby except
     // -1, which is NoItems.
-    pub fn from_index(value: i32) -> Skill {
+    pub fn from_i32(value: i32) -> Skill {
         if value <= -1 {
             Skill::NOITEMS
         } else if value <= 0 {

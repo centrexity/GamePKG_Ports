@@ -10,13 +10,15 @@
 // no unsafe. Pointer fields from the C code become indices or
 // Option<usize> offsets (None = null).
 
-
 // ---- constants (doomdef.h / r_main.h / r_plane.h / r_bsp.c / r_sky.h) ----
+pub const MAX_INTERNAL_W: usize = 1280;
+pub const MAX_INTERNAL_H: usize = 800;
+pub const VISPLANE_EMPTY: u16 = 0xffff;
 pub const MAXVISPLANES: usize = 128;
 pub const MAXDRAWSEGS: usize = 256;
 pub const MAXSEGS: usize = 32;
 pub const MAXVISSPRITES: usize = 128;
-pub const MAXOPENINGS: usize = 320 * 64; // 20480
+pub const MAXOPENINGS: usize = MAX_INTERNAL_W * 64;
 pub const LIGHTLEVELS: usize = 16;
 pub const MAXLIGHTSCALE: usize = 48;
 pub const MAXLIGHTZ: usize = 128;
@@ -152,31 +154,51 @@ pub struct VisPlane {
     pub lightlevel: i32,
     pub minx: i32,
     pub maxx: i32,
-    pub top: [u8; 320],
-    pub bottom: [u8; 320],
+    pub top: Vec<u16>,
+    pub bottom: Vec<u16>,
 }
 
 impl VisPlane {
     pub fn new() -> VisPlane {
+        let mut top: Vec<u16> = Vec::new();
+        top.resize(MAX_INTERNAL_W, VISPLANE_EMPTY);
+        let mut bottom: Vec<u16> = Vec::new();
+        bottom.resize(MAX_INTERNAL_W, 0u16);
         VisPlane {
             height: 0,
             picnum: 0,
             lightlevel: 0,
             minx: 0,
             maxx: -1,
-            top: [0u8; 320],
-            bottom: [0u8; 320],
+            top: top,
+            bottom: bottom,
         }
+    }
+
+    pub fn clear_columns(&mut self, width: usize) {
+        let n = if width > self.top.len() {
+            self.top.len()
+        } else {
+            width
+        };
+        self.top[..n].fill(VISPLANE_EMPTY);
+        self.bottom[..n].fill(0);
     }
 }
 
 impl Clone for VisPlane {
     fn clone(&self) -> VisPlane {
-        *self
+        VisPlane {
+            height: self.height,
+            picnum: self.picnum,
+            lightlevel: self.lightlevel,
+            minx: self.minx,
+            maxx: self.maxx,
+            top: self.top.clone(),
+            bottom: self.bottom.clone(),
+        }
     }
 }
-
-impl Copy for VisPlane {}
 
 // ---- drawseg (r_defs.h drawseg_t) ----
 // The C pointers (sprtopclip / sprbottomclip /

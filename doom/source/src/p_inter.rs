@@ -81,14 +81,14 @@ const MEGASPHERE_HEALTH: i32 = 200;
 
 
 // The damage-thrust angle is the canonical
-// R_PointToAngle2 (crate::r_bsp::point_to_angle2) —
+// R_PointToAngle2 (crate::r_bsp::point_to_angle2) â€”
 // vanilla p_inter.c P_DamageMobj calls R_PointToAngle2
 // (r_main.c), whose octant table returns ANG90-1 /
 // ANG180-1 / ANG270-1 on the cardinals. A local copy
 // used here before (Phase 3 transcription) returned
 // ANG90 / ANG180 / ANG270 on the cardinals and
-// ANG270-tantoangle in the south-west octant — off by
-// one from C — and was kept only because swapping it in
+// ANG270-tantoangle in the south-west octant â€” off by
+// one from C â€” and was kept only because swapping it in
 // Phase 4 moved the scripted-play hash while the sim
 // was otherwise pinned. The sim-remediation pass
 // re-verified it: the canonical copy is what C does,
@@ -724,8 +724,9 @@ pub fn kill_mobj(doom: &mut Doom, source: Option<usize>, target: usize) {
         doom.level.mobjs[target].flags &= !MF_SOLID;
         doom.game.players[tp].state = PlayerState::DEAD;
         crate::p_pspr::drop_weapon(doom, tp);
-        // The C code stops the automap here when the console
-        // player dies; there is no automap state in Phase 3.
+        if tp == doom.game.console_player && doom.game.automap_active {
+            doom.am_stop();
+        }
     }
 
     let info = MOBJINFO[target_type.as_usize()];
@@ -848,7 +849,7 @@ pub fn damage_mobj(
             // serves player targets only; monster thrust is the
             // same math applied inline, exactly like the C code.
             if let Some(p) = player_opt {
-                crate::p_user::apply_thrust(doom, p, ang, thrust);
+                crate::p_user::p_thrust(doom, p, ang, thrust);
             } else {
                 doom.level.mobjs[target].momx += fixed_mul(thrust, fine_cosine(ang));
                 doom.level.mobjs[target].momy += fixed_mul(thrust, fine_sine(ang));

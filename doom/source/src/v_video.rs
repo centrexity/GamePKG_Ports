@@ -125,7 +125,7 @@ fn patch_valid(patch: &[u8], info: &PatchInfo) -> bool {
     true
 }
 
-fn draw_patch_inner(screen: &mut Video, x: i32, y: i32, patch: &[u8], flipped: bool) {
+fn draw_patch_inner(video: &mut Video, x: i32, y: i32, patch: &[u8], flipped: bool) {
     let info = match parse_header(patch) {
         Some(i) => i,
         None => return,
@@ -135,6 +135,9 @@ fn draw_patch_inner(screen: &mut Video, x: i32, y: i32, patch: &[u8], flipped: b
     }
     let ox = x.wrapping_sub(info.left);
     let oy = y.wrapping_sub(info.top);
+    let s = video.scale;
+    let stride = video.width;
+    let flen = video.frame.len();
     let mut col: usize = 0;
     while col < info.width {
         let dx = ox.wrapping_add(col as i32);
@@ -149,22 +152,92 @@ fn draw_patch_inner(screen: &mut Video, x: i32, y: i32, patch: &[u8], flipped: b
                     continue;
                 }
             };
+            let bx = (dx as usize) * s;
             loop {
                 let topdelta = patch[pos];
                 if topdelta == 0xff {
                     break;
                 }
                 let length = patch[pos + 1] as usize;
+                let y_start = oy.wrapping_add(topdelta as i32);
                 let mut k: usize = 0;
-                while k < length {
-                    let dy = oy
-                        .wrapping_add(topdelta as i32)
-                        .wrapping_add(k as i32);
-                    if dy >= 0 && dy < SCREEN_H as i32 {
-                        screen.frame[dy as usize * SCREEN_W + dx as usize] =
-                            patch[pos + 3 + k];
+                if y_start < 0 {
+                    let skip = (-y_start) as usize;
+                    if skip >= length {
+                        pos = pos + 4 + length;
+                        continue;
                     }
-                    k = k + 1;
+                    k = skip;
+                }
+                let mut k_end = length;
+                let y_end = y_start.wrapping_add(length as i32);
+                if y_end > SCREEN_H as i32 {
+                    let over = (y_end - (SCREEN_H as i32)) as usize;
+                    if over >= k_end {
+                        pos = pos + 4 + length;
+                        continue;
+                    }
+                    k_end = k_end - over;
+                }
+                if k < k_end {
+                    let dy0 = (y_start + (k as i32)) as usize;
+                    if s == 1 {
+                        let mut dst = dy0 * stride + bx;
+                        while k < k_end {
+                            if dst < flen {
+                                video.frame[dst] = patch[pos + 3 + k];
+                            }
+                            dst = dst + stride;
+                            k = k + 1;
+                        }
+                    } else if s == 2 {
+                        let row_step = stride * 2;
+                        let mut dst = dy0 * row_step + bx;
+                        while k < k_end {
+                            let px = patch[pos + 3 + k];
+                            if dst + stride + 1 < flen {
+                                video.frame[dst] = px;
+                                video.frame[dst + 1] = px;
+                                video.frame[dst + stride] = px;
+                                video.frame[dst + stride + 1] = px;
+                            }
+                            dst = dst + row_step;
+                            k = k + 1;
+                        }
+                    } else if s == 4 {
+                        let row_step = stride * 4;
+                        let mut dst = dy0 * row_step + bx;
+                        while k < k_end {
+                            let px = patch[pos + 3 + k];
+                            let quad = [px, px, px, px];
+                            if dst + stride * 3 + 4 <= flen {
+                                video.frame[dst..dst + 4].copy_from_slice(&quad);
+                                video.frame[dst + stride..dst + stride + 4].copy_from_slice(&quad);
+                                video.frame[dst + stride * 2..dst + stride * 2 + 4]
+                                    .copy_from_slice(&quad);
+                                video.frame[dst + stride * 3..dst + stride * 3 + 4]
+                                    .copy_from_slice(&quad);
+                            }
+                            dst = dst + row_step;
+                            k = k + 1;
+                        }
+                    } else {
+                        let row_step = stride * s;
+                        let mut dst = dy0 * row_step + bx;
+                        while k < k_end {
+                            let px = patch[pos + 3 + k];
+                            let mut sy: usize = 0;
+                            while sy < s {
+                                let r = dst + sy * stride;
+                                if r + s <= flen {
+                                    video.frame[r..r + s].fill(px);
+                                }
+                                sy = sy + 1;
+                            }
+                            dst = dst + row_step;
+                            k = k + 1;
+                        }
+                    }
                 }
                 pos = pos + 4 + length;
             }
@@ -173,8 +246,8 @@ fn draw_patch_inner(screen: &mut Video, x: i32, y: i32, patch: &[u8], flipped: b
     }
 }
 
-pub fn draw_patch(screen: &mut Video, x: i32, y: i32, patch: &[u8]) {
-    draw_patch_inner(screen, x, y, patch, false);
+pub fn draw_patch(video: &mut Video, x: i32, y: i32, patch: &[u8]) {
+    draw_patch_inner(video, x, y, patch, false);
 }
 
 // Patch width / height from the header (v_video.c reads
@@ -210,8 +283,8 @@ pub fn patch_offsets(patch: &[u8]) -> (i32, i32) {
     (lo, to)
 }
 
-pub fn draw_patch_flipped(screen: &mut Video, x: i32, y: i32, patch: &[u8]) {
-    draw_patch_inner(screen, x, y, patch, true);
+pub fn draw_patch_flipped(video: &mut Video, x: i32, y: i32, patch: &[u8]) {
+    draw_patch_inner(video, x, y, patch, true);
 }
 
 // Draw one column of a patch (F_DrawPatchCol): patch
@@ -219,7 +292,7 @@ pub fn draw_patch_flipped(screen: &mut Video, x: i32, y: i32, patch: &[u8]) {
 // patch's top offset down. Used by the episode-3 bunny
 // scroll, which takes each screen column from one of two
 // full-screen patches.
-pub fn draw_patch_col(screen: &mut Video, patch: &[u8], src_col: usize, dst_x: i32) {
+pub fn draw_patch_col(video: &mut Video, patch: &[u8], src_col: usize, dst_x: i32) {
     let info = match parse_header(patch) {
         Some(i) => i,
         None => return,
@@ -245,7 +318,7 @@ pub fn draw_patch_col(screen: &mut Video, patch: &[u8], src_col: usize, dst_x: i
         while k < length {
             let dy = oy.wrapping_add(topdelta as i32).wrapping_add(k as i32);
             if dy >= 0 && dy < SCREEN_H as i32 {
-                screen.frame[dy as usize * SCREEN_W + dst_x as usize] = patch[pos + 3 + k];
+                video.put_virtual_pixel(dst_x, dy, patch[pos + 3 + k]);
             }
             k = k + 1;
         }
@@ -256,7 +329,7 @@ pub fn draw_patch_col(screen: &mut Video, patch: &[u8], src_col: usize, dst_x: i
 // Raw block copy (V_DrawBlock): `src` is `w` * `h` bytes,
 // row-major with row length `w`. Clipped to the frame; a short
 // `src` copies only the bytes that exist, never reading past it.
-pub fn draw_block(screen: &mut Video, x: i32, y: i32, w: usize, h: usize, src: &[u8]) {
+pub fn draw_block(video: &mut Video, x: i32, y: i32, w: usize, h: usize, src: &[u8]) {
     if w == 0 || h == 0 {
         return;
     }
@@ -297,16 +370,37 @@ pub fn draw_block(screen: &mut Video, x: i32, y: i32, w: usize, h: usize, src: &
         return;
     }
     let mut r: usize = 0;
-    while r < ch {
-        let src_row = (src_y + r) * w + src_x;
-        if src_row >= src.len() {
-            break;
+    if video.scale == 1 {
+        while r < ch {
+            let src_row = (src_y + r) * w + src_x;
+            if src_row >= src.len() {
+                break;
+            }
+            let avail = src.len() - src_row;
+            let n = if cw < avail { cw } else { avail };
+            let dst_row = (dst_y as usize + r) * SCREEN_W + dst_x as usize;
+            video.frame[dst_row..dst_row + n]
+                .copy_from_slice(&src[src_row..src_row + n]);
+            r = r + 1;
         }
-        let avail = src.len() - src_row;
-        let n = if cw < avail { cw } else { avail };
-        let dst_row = (dst_y as usize + r) * SCREEN_W + dst_x as usize;
-        screen.frame[dst_row..dst_row + n]
-            .copy_from_slice(&src[src_row..src_row + n]);
-        r = r + 1;
+    } else {
+        while r < ch {
+            let src_row = (src_y + r) * w + src_x;
+            if src_row >= src.len() {
+                break;
+            }
+            let avail = src.len() - src_row;
+            let n = if cw < avail { cw } else { avail };
+            let mut c: usize = 0;
+            while c < n {
+                video.put_virtual_pixel(
+                    dst_x + (c as i32),
+                    dst_y + (r as i32),
+                    src[src_row + c],
+                );
+                c = c + 1;
+            }
+            r = r + 1;
+        }
     }
 }

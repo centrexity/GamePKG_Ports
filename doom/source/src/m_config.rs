@@ -8,12 +8,12 @@
 // its own working copies of the scalar settings (screen size,
 // volumes, sensitivity, messages, detail, gamma); the two
 // are synced by `apply_to_menu` / `collect_from_menu` in
-// m_menu.rs — the menu is the UI, the config is the record.
+// m_menu.rs â€” the menu is the UI, the config is the record.
 //
 // Bindings are DOOM key codes (doomkeys.h), exactly the
 // values `build_ticcmd` compares against. Defaults are the
 // vanilla ones (m_controls.c): arrows move/turn, ','/'.'
-// strafe (KEY_STRAFE_L/R — the guest's HID layer translates
+// strafe (KEY_STRAFE_L/R â€” the guest's HID layer translates
 // the physical comma/period keys to those codes, as vanilla's
 // i_input table translates the AT scancodes to the action
 // keys), Ctrl fires (KEY_FIRE), Space uses (KEY_USE), Alt
@@ -22,8 +22,6 @@
 // the physical keys to these action codes, so rebinding a
 // key in the controls menu takes effect in build_ticcmd
 // (it reads the config, not hardcoded codes).
-
-use crate::input;
 
 // One rebindable keyboard binding (m_controls.c).
 // The order is the controls-menu order.
@@ -133,17 +131,17 @@ impl Copy for Config {}
 impl Config {
     pub fn defaults() -> Config {
         Config {
-            key_up: input::KEY_UPARROW,
-            key_down: input::KEY_DOWNARROW,
-            key_left: input::KEY_LEFTARROW,
-            key_right: input::KEY_RIGHTARROW,
-            key_strafe_left: input::KEY_STRAFE_L,
-            key_strafe_right: input::KEY_STRAFE_R,
-            key_fire: input::KEY_FIRE,
-            key_use: input::KEY_USE,
-            key_strafe: input::KEY_RALT,
-            key_speed: input::KEY_RSHIFT,
-            key_map: input::KEY_TAB,
+            key_up: crate::input::KEY_UPARROW,
+            key_down: crate::input::KEY_DOWNARROW,
+            key_left: crate::input::KEY_LEFTARROW,
+            key_right: crate::input::KEY_RIGHTARROW,
+            key_strafe_left: crate::input::KEY_STRAFE_L,
+            key_strafe_right: crate::input::KEY_STRAFE_R,
+            key_fire: crate::input::KEY_FIRE,
+            key_use: crate::input::KEY_USE,
+            key_strafe: crate::input::KEY_RALT,
+            key_speed: crate::input::KEY_RSHIFT,
+            key_map: crate::input::KEY_TAB,
             mouse_fire: 0,
             mouse_strafe: 1,
             mouse_forward: 2,
@@ -258,7 +256,7 @@ pub fn encode_config(cfg: &Config) -> [u8; CONFIG_RECORD_LEN] {
 // not match, or a value is out of range (volumes 0..15,
 // sensitivity 0..9, screenblocks 3..11, detail 0..1,
 // gamma 0..4). Out-of-range values are a corrupt record,
-// not defaults — the caller falls back to defaults.
+// not defaults â€” the caller falls back to defaults.
 pub fn decode_config(rec: &[u8]) -> Option<Config> {
     if rec.len() < CONFIG_RECORD_LEN {
         return None;
@@ -319,19 +317,19 @@ pub fn decode_config(rec: &[u8]) -> Option<Config> {
 // special keys by name). Unknown codes show as "???".
 pub fn key_name(key: u8) -> &'static str {
     match key {
-        input::KEY_UPARROW => "UP ARROW",
-        input::KEY_DOWNARROW => "DOWN ARROW",
-        input::KEY_LEFTARROW => "LEFT ARROW",
-        input::KEY_RIGHTARROW => "RIGHT ARROW",
-        input::KEY_STRAFE_L => "COMMA",
-        input::KEY_STRAFE_R => "PERIOD",
-        input::KEY_FIRE => "CTRL",
-        input::KEY_USE => "SPACE",
-        input::KEY_RALT => "ALT",
-        input::KEY_RSHIFT => "SHIFT",
-        input::KEY_TAB => "TAB",
-        input::KEY_ENTER => "ENTER",
-        input::KEY_ESCAPE => "ESC",
+        crate::input::KEY_UPARROW => "UP ARROW",
+        crate::input::KEY_DOWNARROW => "DOWN ARROW",
+        crate::input::KEY_LEFTARROW => "LEFT ARROW",
+        crate::input::KEY_RIGHTARROW => "RIGHT ARROW",
+        crate::input::KEY_STRAFE_L => "COMMA",
+        crate::input::KEY_STRAFE_R => "PERIOD",
+        crate::input::KEY_FIRE => "CTRL",
+        crate::input::KEY_USE => "SPACE",
+        crate::input::KEY_RALT => "ALT",
+        crate::input::KEY_RSHIFT => "SHIFT",
+        crate::input::KEY_TAB => "TAB",
+        crate::input::KEY_ENTER => "ENTER",
+        crate::input::KEY_ESCAPE => "ESC",
         b'a' => "A",
         b'b' => "B",
         b'c' => "C",

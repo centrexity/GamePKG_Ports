@@ -1,5 +1,5 @@
 // The vanilla sound system (s_sound.c), reimplemented in
-// Rust — no C pasted.
+// Rust â€” no C pasted.
 //
 // SFX: DS* lumps are 11025 Hz 8-bit unsigned samples with an
 // 8-byte header (u16 format 3, u16 rate, u32 sample count).
@@ -8,7 +8,7 @@
 // listener (the console player's mobj) exactly as
 // S_AdjustSoundParams computes them. Music is the MUS/OPL
 // player in s_mus.rs. The mixer renders stereo 48 kHz PCM16
-// and submits it through gamepkg::audio_submit_stereo in
+// and submits it through crate::gamepkg::audio_submit_stereo in
 // <= 800-frame calls.
 //
 // Determinism: sound never touches the sim RNG
@@ -22,7 +22,6 @@
 
 use crate::d_iwad::GameMode;
 use crate::fixed::{FRACUNIT};
-use crate::gamepkg;
 use crate::r_bsp::point_to_angle2;
 use crate::s_mus::MusicPlayer;
 use crate::sounds::{MusicId, SfxId, MUSIC_NAMES, NUMMUSIC, NUMSFX, SFX_INFO};
@@ -118,7 +117,7 @@ impl SoundSystem {
         let mut cache: Vec<Option<Vec<u8>>> = Vec::new();
         let mut i: usize = 0;
         while i < NUMSFX {
-            cache.extend([None]);
+            cache.push(None);
             i = i + 1;
         }
         let mut music_scratch: Vec<f32> = Vec::new();
@@ -219,7 +218,7 @@ impl SoundSystem {
             Some(l) => l,
             None => return false,
         };
-        let data = wad.lump_bytes(lump);
+        let data = wad.lump_data(lump);
         if data.len() < 8 {
             return false;
         }
@@ -239,7 +238,7 @@ impl SoundSystem {
         let mut samples: Vec<u8> = Vec::new();
         let mut i: usize = 0;
         while i < n {
-            samples.extend([data[8 + i]]);
+            samples.push(data[8 + i]);
             i = i + 1;
         }
         if rate != 0 {
@@ -459,90 +458,222 @@ impl SoundSystem {
         self.started[n] = self.started[n] + 1;
         self.started_total = self.started_total + 1;
         if self.log.len() < MAX_LOG {
-            self.log.extend([(tic, n as u8)]);
+            self.log.push((tic, n as u8));
         }
     }
-    // Mix frames of audio (SFX + music) into interleaved
-    // stereo i16 in out (length >= frames * 2). Advances
-    // channel positions and updates the stats. The caller
-    // submits out in <= 800-frame chunks.
+
+    pub fn inject_sfx(&mut self, sfx: SfxId, data: Vec<u8>) {
+        let idx = sfx.as_usize();
+        self.cache_rate[idx] = SFX_SAMPLE_RATE;
+        self.cache[idx] = Some(data);
+    }
+
+    // Mix frames of audio (SFX + music) into interleaved stereo i16 in out
+    // (length >= frames * 2) using GamePKG's 8-wide SIMD f32 helpers
+    // (AVX2/SSE2/NEON/generic depending on build target).
     pub fn render_tic(&mut self, frames: usize, out: &mut [i16]) {
-        // Music first, into the scratch buffer.
         let mut mframes = frames;
         if mframes > self.music_scratch.len() {
             mframes = self.music_scratch.len();
         }
-        self.music.render_audio(&mut self.music_scratch, mframes);
+        self.music.render_music(&mut self.music_scratch, mframes);
+        // Music volume is already applied to OPL2 carrier Total Level
+        // registers in s_mus::set_music_volume; avoid double attenuation here.
+        let music_scale = if self.music_volume <= 0 {
+            0.0f32
+        } else {
+            32767.0f32
+        };
+        let music_scale_v = [music_scale; 8];
+
+        // Hoist active channels and per-channel gain vectors once per tic
+        // (eliminates per-8-sample float divisions and idle-channel checks).
+        let mut active_chs = [0usize; SFX_CHANNELS];
+        let mut ch_lg = [[0.0f32; 8]; SFX_CHANNELS];
+        let mut ch_rg = [[0.0f32; 8]; SFX_CHANNELS];
+        let mut num_active: usize = 0;
+        let mut c: usize = 0;
+        while c < SFX_CHANNELS {
+            if self.channels[c].active {
+                let sep = self.channels[c].sep;
+                let lg = if 255 - sep > 127 { 127 } else { 255 - sep };
+                let rg = if sep > 127 { 127 } else { sep };
+                let vol_scale = (256.0f32 * (self.channels[c].volume as f32)) / 127.0f32;
+                ch_lg[num_active] = [(vol_scale * (lg as f32)) / 127.0f32; 8];
+                ch_rg[num_active] = [(vol_scale * (rg as f32)) / 127.0f32; 8];
+                active_chs[num_active] = c;
+                num_active = num_active + 1;
+            }
+            c = c + 1;
+        }
+
         let mut f: usize = 0;
+        while f + 8 <= frames {
+            let mv = [
+                self.music_scratch[f],
+                self.music_scratch[f + 1],
+                self.music_scratch[f + 2],
+                self.music_scratch[f + 3],
+                self.music_scratch[f + 4],
+                self.music_scratch[f + 5],
+                self.music_scratch[f + 6],
+                self.music_scratch[f + 7],
+            ];
+            let m8 = crate::gamepkg::simd_f32x8_mul(mv, music_scale_v);
+            let mut mix_l = m8;
+            let mut mix_r = m8;
+            let mut ai: usize = 0;
+            while ai < num_active {
+                let c = active_chs[ai];
+                if self.channels[c].active {
+                    let sfx_idx = self.channels[c].sfx.as_usize();
+                    let step = self.channels[c].step;
+                    let mut pos = self.channels[c].pos;
+                    let mut s8 = [0.0f32; 8];
+                    let mut ended = false;
+                    match &self.cache[sfx_idx] {
+                        None => {
+                            ended = true;
+                        }
+                        Some(d) => {
+                            let dlen = d.len();
+                            let mut k: usize = 0;
+                            while k < 8 {
+                                let p = (pos >> 16) as usize;
+                                if p >= dlen {
+                                    ended = true;
+                                    break;
+                                }
+                                s8[k] = ((d[p] as i32) - 128) as f32;
+                                pos = pos.wrapping_add(step);
+                                k = k + 1;
+                            }
+                        }
+                    }
+                    mix_l = crate::gamepkg::simd_f32x8_mul_add(s8, ch_lg[ai], mix_l);
+                    mix_r = crate::gamepkg::simd_f32x8_mul_add(s8, ch_rg[ai], mix_r);
+                    if ended {
+                        self.channels[c].active = false;
+                        self.channels[c].sfx = SfxId::NONE;
+                    } else {
+                        self.channels[c].pos = pos;
+                    }
+                }
+                ai = ai + 1;
+            }
+            let mut cl = [0.0f32; 8];
+            let mut cr = [0.0f32; 8];
+            let dst = &mut out[f * 2..f * 2 + 16];
+            let mut k: usize = 0;
+            while k < 8 {
+                let mut left = mix_l[k] as i32;
+                let mut right = mix_r[k] as i32;
+                if left > 32767 {
+                    left = 32767;
+                } else if left < -32768 {
+                    left = -32768;
+                }
+                if right > 32767 {
+                    right = 32767;
+                } else if right < -32768 {
+                    right = -32768;
+                }
+                dst[k * 2] = left as i16;
+                dst[k * 2 + 1] = right as i16;
+                cl[k] = left as f32;
+                cr[k] = right as f32;
+                if left != 0 || right != 0 {
+                    self.non_silent_frames = self.non_silent_frames + 1;
+                }
+                k = k + 1;
+            }
+            let peak_l = crate::gamepkg::simd_f32x8_max(crate::gamepkg::simd_f32x8_abs(cl)) as i32;
+            let peak_r = crate::gamepkg::simd_f32x8_max(crate::gamepkg::simd_f32x8_abs(cr)) as i32;
+            let pmax = if peak_l > peak_r { peak_l } else { peak_r };
+            let p16 = if pmax > 32767 { 32767i16 } else { pmax as i16 };
+            if p16 > self.peak {
+                self.peak = p16;
+            }
+            let e_l = crate::gamepkg::simd_f32x8_dot(cl, cl) as u64;
+            let e_r = crate::gamepkg::simd_f32x8_dot(cr, cr) as u64;
+            self.sum_sq = self.sum_sq + e_l + e_r;
+            self.samples_rendered = self.samples_rendered + 16;
+            f = f + 8;
+        }
         while f < frames {
-            let mut left: i32 = 0;
-            let mut right: i32 = 0;
-            // Music (mono, duplicated; scaled by the music
-            // volume, 0..127).
+            let mut left: f32 = 0.0;
+            let mut right: f32 = 0.0;
             let mv = self.music_scratch[f];
             if mv != 0.0 {
-                let m = ((mv * 32767.0 * (self.music_volume as f32 / 127.0)) as i32)
-                    .max(-32768)
-                    .min(32767);
-                left = left + m;
-                right = right + m;
+                let mut m = mv * music_scale;
+                if m > 32767.0 {
+                    m = 32767.0;
+                } else if m < -32768.0 {
+                    m = -32768.0;
+                }
+                left = m;
+                right = m;
             }
-            // SFX channels.
             let mut c: usize = 0;
             while c < SFX_CHANNELS {
                 if self.channels[c].active {
                     let sfx_idx = self.channels[c].sfx.as_usize();
-                    let len = match &self.cache[sfx_idx] {
-                        Some(d) => d.len(),
-                        None => 0,
-                    };
                     let pos = (self.channels[c].pos >> 16) as usize;
-                    if len == 0 || pos >= len {
-                        self.channels[c].active = false;
-                        self.channels[c].sfx = SfxId::NONE;
-                    } else {
-                        let sample = crate::doom::require(self.cache[sfx_idx].as_ref())[pos] as i32;
-                        let v = ((sample - 128) * 256 * self.channels[c].volume) / 127;
-                        let sep = self.channels[c].sep;
-                        let mut lg = (255 - sep) as i32;
-                        if lg > 127 {
-                            lg = 127;
+                    let sample_opt = match &self.cache[sfx_idx] {
+                        Some(d) => {
+                            if pos < d.len() {
+                                Some(d[pos] as i32)
+                            } else {
+                                None
+                            }
                         }
-                        let mut rg = sep;
-                        if rg > 127 {
-                            rg = 127;
+                        None => None,
+                    };
+                    match sample_opt {
+                        None => {
+                            self.channels[c].active = false;
+                            self.channels[c].sfx = SfxId::NONE;
                         }
-                        left = left + (v * lg) / 127;
-                        right = right + (v * rg) / 127;
-                        self.channels[c].pos = self.channels[c].pos.wrapping_add(self.channels[c].step);
+                        Some(sample) => {
+                            let sep = self.channels[c].sep;
+                            let lg = if 255 - sep > 127 { 127 } else { 255 - sep };
+                            let rg = if sep > 127 { 127 } else { sep };
+                            let v = ((sample - 128) as f32)
+                                * (256.0f32 * (self.channels[c].volume as f32) / 127.0f32);
+                            left = left + (v * (lg as f32)) / 127.0f32;
+                            right = right + (v * (rg as f32)) / 127.0f32;
+                            self.channels[c].pos =
+                                self.channels[c].pos.wrapping_add(self.channels[c].step);
+                        }
                     }
                 }
                 c = c + 1;
             }
-            if left > 32767 {
-                left = 32767;
+            let mut li = left as i32;
+            let mut ri = right as i32;
+            if li > 32767 {
+                li = 32767;
+            } else if li < -32768 {
+                li = -32768;
             }
-            if left < -32768 {
-                left = -32768;
+            if ri > 32767 {
+                ri = 32767;
+            } else if ri < -32768 {
+                ri = -32768;
             }
-            if right > 32767 {
-                right = 32767;
-            }
-            if right < -32768 {
-                right = -32768;
-            }
-            out[f * 2] = left as i16;
-            out[f * 2 + 1] = right as i16;
-            let a0 = if left < 0 { -left } else { left };
-            let a1 = if right < 0 { -right } else { right };
+            out[f * 2] = li as i16;
+            out[f * 2 + 1] = ri as i16;
+            let a0 = if li < 0 { -li } else { li };
+            let a1 = if ri < 0 { -ri } else { ri };
             let p = if a0 > a1 { a0 } else { a1 };
             if (p as i16) > self.peak {
                 self.peak = p as i16;
             }
-            self.sum_sq = self.sum_sq + (left as i64 * left as i64) as u64
-                + (right as i64 * right as i64) as u64;
+            self.sum_sq = self.sum_sq
+                + (li as i64 * li as i64) as u64
+                + (ri as i64 * ri as i64) as u64;
             self.samples_rendered = self.samples_rendered + 2;
-            if left != 0 || right != 0 {
+            if li != 0 || ri != 0 {
                 self.non_silent_frames = self.non_silent_frames + 1;
             }
             f = f + 1;
@@ -612,7 +743,7 @@ impl Doom {
     // floors, plats, switches): the sector's centre, as the
     // C soundorg mobj sits at the sector centre. The centre
     // is the midpoint of the sector's vertex bounding box
-    // in map coordinates — NOT the stored blockbox, which
+    // in map coordinates â€” NOT the stored blockbox, which
     // the guest keeps in blockmap block units (p_setup.rs)
     // and would put the origin near (0, 0), silencing
     // every sector sound by distance.
@@ -718,7 +849,7 @@ impl Doom {
     // table once, then the D_<name> MUS lump (intro plays
     // introa for the OPL device, as in s_sound.c). If the
     // lump is absent, vanilla I_Errors (W_GetNumForName,
-    // w_wad.c) — the guest aborts the same way
+    // w_wad.c) â€” the guest aborts the same way
     // (crate::doom::i_error) with the vanilla message.
     pub fn s_change_music(&mut self, id: MusicId, looping: bool) {
         if id == MusicId::NONE {
@@ -734,11 +865,11 @@ impl Doom {
         // GENMIDI first.
         if !self.sound.music.loaded {
             if let Some(idx) = self.wad.find_str("GENMIDI") {
-                let data = self.wad.lump_bytes(idx);
+                let data = self.wad.lump_data(idx);
                 let mut lump: Vec<u8> = Vec::new();
                 let mut i: usize = 0;
                 while i < data.len() {
-                    lump.extend([data[i]]);
+                    lump.push(data[i]);
                     i = i + 1;
                 }
                 self.sound.music.load_genmidi(&lump);
@@ -747,17 +878,42 @@ impl Doom {
         let mus_idx = match self.music_lump(name) {
             Some(l) => l,
             None => {
-                // Vanilla's message names the missing music lump. The guest
-                // cannot call the Rust UTF-8 validator directly, so report a
-                // static description of the same fatal condition.
-                crate::doom::i_error("W_GetNumForName: music lump not found!");
+                // Vanilla's message is "W_GetNumForName:
+                // d_<name> not found!" (namebuf is built as
+                // "d_%s" in S_ChangeMusic). Built by hand â€”
+                // no format! macro in the guest.
+                let mut buf = [0u8; 40];
+                let head = b"W_GetNumForName: d_";
+                let mut k: usize = 0;
+                while k < head.len() {
+                    buf[k] = head[k];
+                    k = k + 1;
+                }
+                let nb = name.as_bytes();
+                let mut j: usize = 0;
+                while j < nb.len() {
+                    buf[k] = nb[j];
+                    k = k + 1;
+                    j = j + 1;
+                }
+                let tail = b" not found!";
+                let mut j: usize = 0;
+                while j < tail.len() {
+                    buf[k] = tail[j];
+                    k = k + 1;
+                    j = j + 1;
+                }
+                crate::doom::i_error(
+                    core::str::from_utf8(&buf[..k])
+                        .unwrap_or("W_GetNumForName: ? not found!"),
+                );
             }
         };
-        let data = self.wad.lump_bytes(mus_idx);
+        let data = self.wad.lump_data(mus_idx);
         let mut mus: Vec<u8> = Vec::new();
         let mut i: usize = 0;
         while i < data.len() {
-            mus.extend([data[i]]);
+            mus.push(data[i]);
             i = i + 1;
         }
         if self.sound.music.start_song(&mus, looping) {
@@ -889,7 +1045,7 @@ impl Doom {
             if frames - sent < chunk {
                 chunk = frames - sent;
             }
-            let _ = crate::native_tick::nt_audio_submit_stereo(&out[sent * 2..(sent + chunk) * 2]);
+            let _ = crate::gamepkg::audio(&out[sent * 2..(sent + chunk) * 2], 2);
             sent = sent + chunk;
         }
     }

@@ -16,7 +16,7 @@
 // - `onground` is a C file-global set by P_MovePlayer /
 //   P_DeathThink and read by P_CalcHeight. The guest has
 //   no statics, so P_CalcHeight recomputes it from
-//   `mo.z <= mo.floorz` — the same value both call sites
+//   `mo.z <= mo.floorz` â€” the same value both call sites
 //   store before calling it.
 // - P_PlayerInSpecialSector's default arm calls I_Error
 //   in C. The guest ignores unknown specials: by the time
@@ -72,7 +72,7 @@ const ANG5: u32 = ANG90 / 18;
 // place vanilla applies it: upstream uses BT_WEAPONMASK
 // exactly once, in P_PlayerThink (p_user.c:281); p_pspr
 // works with pendingweapon/readyweapon, which this block
-// sets. Verified in Phase 6 — no second use to reconcile.
+// sets. Verified in Phase 6 â€” no second use to reconcile.
 const BT_WEAPONMASK: u8 = 8 + 16 + 32;
 
 
@@ -91,7 +91,7 @@ fn player_mobj(doom: &Doom, player_idx: usize) -> Option<usize> {
 // P_Thrust
 // Moves the given origin along a given angle.
 //
-pub fn apply_thrust(doom: &mut Doom, player_idx: usize, angle: u32, move_: i32) {
+pub fn p_thrust(doom: &mut Doom, player_idx: usize, angle: u32, move_: i32) {
     let mo_idx = match player_mobj(doom, player_idx) {
         Some(m) => m,
         None => return,
@@ -195,11 +195,11 @@ pub fn move_player(doom: &mut Doom, player_idx: usize) {
 
     if forwardmove != 0 && onground {
         let angle = doom.level.mobjs[mo_idx].angle;
-        apply_thrust(doom, player_idx, angle, (forwardmove as i32) * 2048);
+        p_thrust(doom, player_idx, angle, (forwardmove as i32) * 2048);
     }
     if sidemove != 0 && onground {
         let angle = doom.level.mobjs[mo_idx].angle.wrapping_sub(ANG90);
-        apply_thrust(doom, player_idx, angle, (sidemove as i32) * 2048);
+        p_thrust(doom, player_idx, angle, (sidemove as i32) * 2048);
     }
 
     if (forwardmove != 0 || sidemove != 0) && doom.level.mobjs[mo_idx].state == StateNum::PLAY {

@@ -118,6 +118,12 @@ const HID_UP: u32 = 0x52;
 const HID_LEFT_CTRL: u32 = 0xe0;
 const HID_LEFT_SHIFT: u32 = 0xe1;
 const HID_LEFT_ALT: u32 = 0xe2;
+const HID_RIGHT_CTRL: u32 = 0xe4;
+const HID_RIGHT_SHIFT: u32 = 0xe5;
+const HID_RIGHT_ALT: u32 = 0xe6;
+const HID_KP_ENTER: u32 = 0x58;
+const HID_KP_PLUS: u32 = 0x57;
+const HID_KP_MINUS: u32 = 0x56;
 // Letters a-z are HID usages 0x04-0x1d, digits 1-0 are 0x1e-0x27.
 const HID_A: u32 = 0x04;
 const HID_Z: u32 = 0x1d;
@@ -153,19 +159,19 @@ pub fn hid_to_doom_key(hid: u32) -> Option<u8> {
         HID_RIGHT => Some(KEY_RIGHTARROW),
         HID_UP => Some(KEY_UPARROW),
         HID_DOWN => Some(KEY_DOWNARROW),
-        HID_ENTER => Some(KEY_ENTER),
+        HID_ENTER | HID_KP_ENTER => Some(KEY_ENTER),
         HID_ESCAPE => Some(KEY_ESCAPE),
         HID_TAB => Some(KEY_TAB),
         HID_SPACE => Some(KEY_USE),
         HID_BACKSPACE => Some(KEY_BACKSPACE),
         HID_COMMA => Some(KEY_STRAFE_L),
         HID_PERIOD => Some(KEY_STRAFE_R),
-        HID_MINUS => Some(KEY_MINUS),
-        HID_EQUALS => Some(KEY_EQUALS),
+        HID_MINUS | HID_KP_MINUS => Some(KEY_MINUS),
+        HID_EQUALS | HID_KP_PLUS => Some(KEY_EQUALS),
         HID_PAUSE => Some(KEY_PAUSE),
-        HID_LEFT_CTRL => Some(KEY_FIRE),
-        HID_LEFT_SHIFT => Some(KEY_SHIFT),
-        HID_LEFT_ALT => Some(KEY_RALT),
+        HID_LEFT_CTRL | HID_RIGHT_CTRL => Some(KEY_FIRE),
+        HID_LEFT_SHIFT | HID_RIGHT_SHIFT => Some(KEY_SHIFT),
+        HID_LEFT_ALT | HID_RIGHT_ALT => Some(KEY_RALT),
         _ => {
             if hid >= HID_F1 && hid <= HID_F12 {
                 let f = [
@@ -198,10 +204,21 @@ pub fn hid_to_doom_key(hid: u32) -> Option<u8> {
 pub fn hid_to_doom_key_secondary(hid: u32) -> Option<u8> {
     match hid {
         HID_SPACE => Some(KEY_SPACE),
-        HID_LEFT_CTRL => Some(KEY_CTRL),
+        HID_LEFT_CTRL | HID_RIGHT_CTRL => Some(KEY_CTRL),
         HID_COMMA => Some(KEY_COMMA),
         HID_PERIOD => Some(KEY_PERIOD),
         _ => None,
+    }
+}
+
+pub fn apply_native_key_event(keys: &mut DoomKeys, down: bool, code: u32) {
+    match hid_to_doom_key(code) {
+        Some(key) => keys.set(key, down),
+        None => (),
+    }
+    match hid_to_doom_key_secondary(code) {
+        Some(key) => keys.set(key, down),
+        None => (),
     }
 }
 

@@ -1,4 +1,4 @@
-// wi_stuff.c — the level-end intermission screens.
+// wi_stuff.c â€” the level-end intermission screens.
 //
 // Single-player states: StatCount (kills/items/secrets
 // counted up by 2 per tic, then time/par by 3, with a
@@ -10,7 +10,7 @@
 // (the guest never runs a netgame) and are not built.
 //
 // The animated background (WIA{epsd}{anim}{frame} patches
-// on the WIMAP{epsd} map) runs on bcnt with M_Random —
+// on the WIMAP{epsd} map) runs on bcnt with M_Random â€”
 // the same stream vanilla uses, separate from P_Random,
 // so it cannot desync demos.
 
@@ -18,7 +18,6 @@ use crate::d_iwad::GameMode;
 use crate::doom::Doom;
 use crate::g_game::{GameState, BT_ATTACK, BT_USE, TICRATE};
 use crate::sounds::{MusicId, SfxId};
-use crate::v_video;
 use crate::wad::Wad;
 
 pub const WI_TITLEY: i32 = 2;
@@ -336,7 +335,7 @@ impl Intermission {
 // ending at x, `digits` columns (digits < 0: variable
 // length, 0 -> 1 digit). Returns the left edge x.
 fn wi_draw_num(
-    screen: &mut crate::video::Video,
+    video: &mut crate::video::Video,
     wad: &Wad,
     num: &[Option<usize>; 10],
     wiminus: Option<usize>,
@@ -368,7 +367,7 @@ fn wi_draw_num(
         return 0;
     }
     let fontwidth: i32 = match num[0] {
-        Some(idx) => match v_video::patch_width(wad.lump_bytes(idx)) {
+        Some(idx) => match crate::v_video::patch_width(wad.lump_data(idx)) {
             Some(w) => w as i32,
             None => 0,
         },
@@ -379,7 +378,7 @@ fn wi_draw_num(
         x = x - fontwidth;
         let d = (n % 10) as usize;
         if let Some(idx) = num[d] {
-            v_video::draw_patch(screen, x, y, wad.lump_bytes(idx));
+            crate::v_video::draw_patch(video, x, y, wad.lump_data(idx));
         }
         n = n / 10;
         digits = digits - 1;
@@ -387,7 +386,7 @@ fn wi_draw_num(
     if neg {
         x = x - 8;
         if let Some(idx) = wiminus {
-            v_video::draw_patch(screen, x, y, wad.lump_bytes(idx));
+            crate::v_video::draw_patch(video, x, y, wad.lump_data(idx));
         }
     }
     x
@@ -395,7 +394,7 @@ fn wi_draw_num(
 
 // WI_drawPercent: the % patch at (x, y), then the number.
 fn wi_draw_percent(
-    screen: &mut crate::video::Video,
+    video: &mut crate::video::Video,
     wad: &Wad,
     num: &[Option<usize>; 10],
     percent: Option<usize>,
@@ -408,15 +407,15 @@ fn wi_draw_percent(
         return;
     }
     if let Some(idx) = percent {
-        v_video::draw_patch(screen, x, y, wad.lump_bytes(idx));
+        crate::v_video::draw_patch(video, x, y, wad.lump_data(idx));
     }
-    wi_draw_num(screen, wad, num, wiminus, x, y, p, -1);
+    wi_draw_num(video, wad, num, wiminus, x, y, p, -1);
 }
 
 // WI_drawTime: mm:ss with 2-digit groups, or the "sucks"
 // patch when the time overflows 61*59 seconds.
 fn wi_draw_time(
-    screen: &mut crate::video::Video,
+    video: &mut crate::video::Video,
     wad: &Wad,
     num: &[Option<usize>; 10],
     wiminus: Option<usize>,
@@ -434,9 +433,9 @@ fn wi_draw_time(
         let mut x = x;
         loop {
             let n = (t / div) % 60;
-            x = wi_draw_num(screen, wad, num, wiminus, x, y, n, 2);
+            x = wi_draw_num(video, wad, num, wiminus, x, y, n, 2);
             let colon_w: i32 = match colon {
-                Some(idx) => match v_video::patch_width(wad.lump_bytes(idx)) {
+                Some(idx) => match crate::v_video::patch_width(wad.lump_data(idx)) {
                     Some(w) => w as i32,
                     None => 0,
                 },
@@ -446,7 +445,7 @@ fn wi_draw_time(
             div = div * 60;
             if div == 60 || t / div != 0 {
                 if let Some(idx) = colon {
-                    v_video::draw_patch(screen, x, y, wad.lump_bytes(idx));
+                    crate::v_video::draw_patch(video, x, y, wad.lump_data(idx));
                 }
             }
             if t / div == 0 {
@@ -456,11 +455,11 @@ fn wi_draw_time(
     } else {
         // "sucks"
         if let Some(idx) = sucks {
-            let w: i32 = match v_video::patch_width(wad.lump_bytes(idx)) {
+            let w: i32 = match crate::v_video::patch_width(wad.lump_data(idx)) {
                 Some(w) => w as i32,
                 None => 0,
             };
-            v_video::draw_patch(screen, x - w, y, wad.lump_bytes(idx));
+            crate::v_video::draw_patch(video, x - w, y, wad.lump_data(idx));
         }
     }
 }
@@ -639,7 +638,7 @@ impl Doom {
                         // shares episode 2 anim 4's patches.
                         anim.patches[f] = self.wi.anims[4].patches[f];
                     } else {
-                        // WIA{epsd}{j:02}{i:02} — 8 chars:
+                        // WIA{epsd}{j:02}{i:02} â€” 8 chars:
                         // W I A epsd 0 j 0 i.
                         let mut name = [0u8; 8];
                         name[0] = b'W';
@@ -654,7 +653,7 @@ impl Doom {
                     }
                     f = f + 1;
                 }
-                self.wi.anims.extend([anim]);
+                self.wi.anims.push(anim);
                 j = j + 1;
             }
         }
@@ -702,11 +701,11 @@ impl Doom {
             a.ctr = -1;
             match a.def.kind {
                 AnimKind::ALWAYS => {
-                    a.nexttic = bcnt + 1 + (self.random.next_byte() as i32 % a.def.period);
+                    a.nexttic = bcnt + 1 + (self.random.next_rnd() as i32 % a.def.period);
                 }
                 AnimKind::RANDOM => {
                     a.nexttic =
-                        bcnt + 1 + a.def.data1 + (self.random.next_byte() as i32 % a.def.data1);
+                        bcnt + 1 + a.def.data1 + (self.random.next_rnd() as i32 % a.def.data1);
                 }
                 AnimKind::LEVEL => {
                     a.nexttic = bcnt + 1;
@@ -748,7 +747,7 @@ impl Doom {
                             // the table (the ANIM macro's
                             // trailing fields are all zero).
                             self.wi.anims[i].nexttic =
-                                bcnt + (self.random.next_byte() as i32 % data1);
+                                bcnt + (self.random.next_rnd() as i32 % data1);
                         } else {
                             self.wi.anims[i].nexttic = bcnt + period;
                         }
@@ -920,7 +919,7 @@ impl Doom {
     // WI_Ticker (wi_stuff.c): bcnt, accelerate, dispatch.
     // At bcnt == 1 the intermission music starts
     // (mus_inter, or mus_dm2int for commercial games),
-    // looping — the same S_ChangeMusic call as vanilla.
+    // looping â€” the same S_ChangeMusic call as vanilla.
     pub fn wi_ticker(&mut self) {
         self.wi.bcnt = self.wi.bcnt + 1;
         if self.wi.bcnt == 1 {
@@ -950,15 +949,15 @@ impl Doom {
         }
         let y = WI_TITLEY;
         if let Some(idx) = self.wi.lnames[last as usize] {
-            let patch = self.wad.lump_bytes(idx);
-            let w = v_video::patch_width(patch).unwrap_or(0) as i32;
-            let h = v_video::patch_height(patch).unwrap_or(0) as i32;
-            v_video::draw_patch(&mut self.video, (320 - w) / 2, y, patch);
+            let patch = self.wad.lump_data(idx);
+            let w = crate::v_video::patch_width(patch).unwrap_or(0) as i32;
+            let h = crate::v_video::patch_height(patch).unwrap_or(0) as i32;
+            crate::v_video::draw_patch(&mut self.video, (320 - w) / 2, y, patch);
             let y2 = y + (5 * h) / 4;
             if let Some(fidx) = self.wi.finished {
-                let fpatch = self.wad.lump_bytes(fidx);
-                let fw = v_video::patch_width(fpatch).unwrap_or(0) as i32;
-                v_video::draw_patch(&mut self.video, (320 - fw) / 2, y2, fpatch);
+                let fpatch = self.wad.lump_data(fidx);
+                let fw = crate::v_video::patch_width(fpatch).unwrap_or(0) as i32;
+                crate::v_video::draw_patch(&mut self.video, (320 - fw) / 2, y2, fpatch);
             }
         }
     }
@@ -971,16 +970,16 @@ impl Doom {
         }
         let y = WI_TITLEY;
         if let Some(idx) = self.wi.entering {
-            let patch = self.wad.lump_bytes(idx);
-            let w = v_video::patch_width(patch).unwrap_or(0) as i32;
-            v_video::draw_patch(&mut self.video, (320 - w) / 2, y, patch);
+            let patch = self.wad.lump_data(idx);
+            let w = crate::v_video::patch_width(patch).unwrap_or(0) as i32;
+            crate::v_video::draw_patch(&mut self.video, (320 - w) / 2, y, patch);
         }
         if let Some(idx) = self.wi.lnames[next as usize] {
-            let patch = self.wad.lump_bytes(idx);
-            let w = v_video::patch_width(patch).unwrap_or(0) as i32;
-            let h = v_video::patch_height(patch).unwrap_or(0) as i32;
+            let patch = self.wad.lump_data(idx);
+            let w = crate::v_video::patch_width(patch).unwrap_or(0) as i32;
+            let h = crate::v_video::patch_height(patch).unwrap_or(0) as i32;
             let y2 = y + (5 * h) / 4;
-            v_video::draw_patch(&mut self.video, (320 - w) / 2, y2, patch);
+            crate::v_video::draw_patch(&mut self.video, (320 - w) / 2, y2, patch);
         }
     }
 
@@ -996,16 +995,16 @@ impl Doom {
         let mut i: usize = 0;
         while i < 2 {
             if let Some(idx) = patches[i] {
-                let patch = self.wad.lump_bytes(idx);
-                let (lo, to) = v_video::patch_offsets(patch);
-                let w = v_video::patch_width(patch).unwrap_or(0) as i32;
-                let h = v_video::patch_height(patch).unwrap_or(0) as i32;
+                let patch = self.wad.lump_data(idx);
+                let (lo, to) = crate::v_video::patch_offsets(patch);
+                let w = crate::v_video::patch_width(patch).unwrap_or(0) as i32;
+                let h = crate::v_video::patch_height(patch).unwrap_or(0) as i32;
                 let left = nx - lo;
                 let top = ny - to;
                 let right = left + w;
                 let bottom = top + h;
                 if left >= 0 && right < 320 && top >= 0 && bottom < 200 {
-                    v_video::draw_patch(&mut self.video, nx, ny, patch);
+                    crate::v_video::draw_patch(&mut self.video, nx, ny, patch);
                     return;
                 }
             }
@@ -1017,20 +1016,20 @@ impl Doom {
     fn wi_draw_stats(&mut self) {
         let lh: i32 = match self.wi.num[0] {
             Some(idx) => {
-                let h = v_video::patch_height(self.wad.lump_bytes(idx)).unwrap_or(0) as i32;
+                let h = crate::v_video::patch_height(self.wad.lump_data(idx)).unwrap_or(0) as i32;
                 (3 * h) / 2
             }
             None => 0,
         };
         if let Some(idx) = self.wi.background {
-            let patch = self.wad.lump_bytes(idx);
-            v_video::draw_patch(&mut self.video, 0, 0, patch);
+            let patch = self.wad.lump_data(idx);
+            crate::v_video::draw_patch(&mut self.video, 0, 0, patch);
         }
         self.wi_draw_animated_back();
         self.wi_draw_lf();
         if let Some(idx) = self.wi.kills {
-            let patch = self.wad.lump_bytes(idx);
-            v_video::draw_patch(&mut self.video, SP_STATSX, SP_STATSY, patch);
+            let patch = self.wad.lump_data(idx);
+            crate::v_video::draw_patch(&mut self.video, SP_STATSX, SP_STATSY, patch);
         }
         let num = self.wi.num;
         let percent = self.wi.percent;
@@ -1046,8 +1045,8 @@ impl Doom {
             self.wi.cnt_kills,
         );
         if let Some(idx) = self.wi.items {
-            let patch = self.wad.lump_bytes(idx);
-            v_video::draw_patch(&mut self.video, SP_STATSX, SP_STATSY + lh, patch);
+            let patch = self.wad.lump_data(idx);
+            crate::v_video::draw_patch(&mut self.video, SP_STATSX, SP_STATSY + lh, patch);
         }
         wi_draw_percent(
             &mut self.video,
@@ -1060,8 +1059,8 @@ impl Doom {
             self.wi.cnt_items,
         );
         if let Some(idx) = self.wi.sp_secret {
-            let patch = self.wad.lump_bytes(idx);
-            v_video::draw_patch(&mut self.video, SP_STATSX, SP_STATSY + 2 * lh, patch);
+            let patch = self.wad.lump_data(idx);
+            crate::v_video::draw_patch(&mut self.video, SP_STATSX, SP_STATSY + 2 * lh, patch);
         }
         wi_draw_percent(
             &mut self.video,
@@ -1074,8 +1073,8 @@ impl Doom {
             self.wi.cnt_secret,
         );
         if let Some(idx) = self.wi.timepatch {
-            let patch = self.wad.lump_bytes(idx);
-            v_video::draw_patch(&mut self.video, SP_TIMEX, SP_TIMEY, patch);
+            let patch = self.wad.lump_data(idx);
+            crate::v_video::draw_patch(&mut self.video, SP_TIMEX, SP_TIMEY, patch);
         }
         let colon = self.wi.colon;
         let sucks = self.wi.sucks;
@@ -1092,8 +1091,8 @@ impl Doom {
         );
         if self.wi.wbs.epsd < 3 {
             if let Some(idx) = self.wi.par {
-                let patch = self.wad.lump_bytes(idx);
-                v_video::draw_patch(&mut self.video, 320 / 2 + SP_TIMEX, SP_TIMEY, patch);
+                let patch = self.wad.lump_data(idx);
+                crate::v_video::draw_patch(&mut self.video, 320 / 2 + SP_TIMEX, SP_TIMEY, patch);
             }
             wi_draw_time(
                 &mut self.video,
@@ -1122,8 +1121,8 @@ impl Doom {
             if ctr >= 0 {
                 let (x, y) = (self.wi.anims[i].def.x, self.wi.anims[i].def.y);
                 if let Some(idx) = self.wi.anims[i].patches[ctr as usize] {
-                    let patch = self.wad.lump_bytes(idx);
-                    v_video::draw_patch(&mut self.video, x, y, patch);
+                    let patch = self.wad.lump_data(idx);
+                    crate::v_video::draw_patch(&mut self.video, x, y, patch);
                 }
             }
             i = i + 1;
@@ -1133,8 +1132,8 @@ impl Doom {
     // WI_drawShowNextLoc.
     fn wi_draw_show_next_loc(&mut self) {
         if let Some(idx) = self.wi.background {
-            let patch = self.wad.lump_bytes(idx);
-            v_video::draw_patch(&mut self.video, 0, 0, patch);
+            let patch = self.wad.lump_data(idx);
+            crate::v_video::draw_patch(&mut self.video, 0, 0, patch);
         }
         self.wi_draw_animated_back();
         let commercial = self.identity.mode == crate::d_iwad::GameMode::COMMERCIAL;

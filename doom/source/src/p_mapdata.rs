@@ -4,7 +4,7 @@
 // All map data lives in `Level`, owned by `Doom` (doom.rs). The
 // loading functions (P_Load*) live in p_setup.rs; the BSP point
 // lookup is implemented here. Texture references are NAMES
-// ([u8; 8]), not indices — the C code resolves them to texture
+// ([u8; 8]), not indices â€” the C code resolves them to texture
 // numbers at load via R_TextureNumForName, but the renderer owns
 // texture numbers (Phase 4); the sim only ever compares names
 // (switches), so names are stored.
@@ -102,7 +102,7 @@ pub struct Side {
     // Texture numbers resolved from the names at level load
     // (r_data::resolve_level_textures); -1 means no texture
     // (the C code stores a 0 / "-" name, which resolves to
-    // texture 0 / -1 respectively — the guest uses -1 as the
+    // texture 0 / -1 respectively â€” the guest uses -1 as the
     // no-texture sentinel, matching r_data's lookup).
     pub toptexture_num: i32,
     pub bottomtexture_num: i32,
@@ -312,7 +312,7 @@ impl Level {
 // the point (x, y) lies on. Returns 0 (front) or 1 (back). This is
 // the side test R_PointInSubsector actually calls; it shares the
 // cross-product sign convention of P_PointOnDivlineSide
-// (p_maputl.c) — right < left is the front side — but shifts the
+// (p_maputl.c) â€” right < left is the front side â€” but shifts the
 // node deltas by FRACBITS instead of shifting both operands by 8,
 // so it is implemented inline here rather than depending on
 // p_maputl (and the contract's "P_PointOnLineSide" paraphrase

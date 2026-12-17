@@ -148,7 +148,7 @@ fn generate_lookup(tex: &mut Texture, wad: &Wad) {
     let mut patchcount: Vec<i32> = Vec::new();
     let mut x: usize = 0;
     while x < width as usize {
-        patchcount.extend([0]);
+        patchcount.push(0);
         x = x + 1;
     }
     // Copy the patch list out first so the borrow of the
@@ -156,14 +156,14 @@ fn generate_lookup(tex: &mut Texture, wad: &Wad) {
     let mut patches: Vec<TexPatch> = Vec::new();
     let mut p: usize = 0;
     while p < tex.patches.len() {
-        patches.extend([tex.patches[p]]);
+        patches.push(tex.patches[p]);
         p = p + 1;
     }
     let mut i: usize = 0;
     while i < patches.len() {
         let patch = patches[i];
         if patch.patch >= 0 {
-            let pdata = wad.lump_bytes(patch.patch as usize);
+            let pdata = wad.lump_data(patch.patch as usize);
             if pdata.len() >= 8 {
                 let pwidth = match read_u16(pdata, 0) {
                     Some(v) => v as i32,
@@ -275,20 +275,20 @@ fn generate_composite(tex: &mut Texture, wad: &Wad) {
     let mut block: Vec<u8> = Vec::new();
     let mut i: usize = 0;
     while i < size {
-        block.extend([0]);
+        block.push(0);
         i = i + 1;
     }
     let mut patches: Vec<TexPatch> = Vec::new();
     let mut p: usize = 0;
     while p < tex.patches.len() {
-        patches.extend([tex.patches[p]]);
+        patches.push(tex.patches[p]);
         p = p + 1;
     }
     let mut i: usize = 0;
     while i < patches.len() {
         let patch = patches[i];
         if patch.patch >= 0 {
-            let pdata = wad.lump_bytes(patch.patch as usize);
+            let pdata = wad.lump_data(patch.patch as usize);
             if pdata.len() >= 8 {
                 let pwidth = match read_u16(pdata, 0) {
                     Some(v) => v as i32,
@@ -342,7 +342,7 @@ fn init_textures(wad: &Wad) -> Vec<Texture> {
         Some(i) => i,
         None => return textures,
     };
-    let pnames = wad.lump_bytes(pnames_idx);
+    let pnames = wad.lump_data(pnames_idx);
     let nummappatches = match read_u32(pnames, 0) {
         Some(v) => v as usize,
         None => return textures,
@@ -360,8 +360,8 @@ fn init_textures(wad: &Wad) -> Vec<Texture> {
             k = k + 1;
         }
         match wad.find(&name) {
-            Some(lump) => patchlookup.extend([lump as i32]),
-            None => patchlookup.extend([-1]),
+            Some(lump) => patchlookup.push(lump as i32),
+            None => patchlookup.push(-1),
         }
         i = i + 1;
     }
@@ -375,7 +375,7 @@ fn init_textures(wad: &Wad) -> Vec<Texture> {
             Some(idx) => idx,
             None => continue,
         };
-        let data = wad.lump_bytes(tex_idx);
+        let data = wad.lump_data(tex_idx);
         let count = match read_u32(data, 0) {
             Some(v) => v as usize,
             None => continue,
@@ -458,7 +458,7 @@ fn init_textures(wad: &Wad) -> Vec<Texture> {
                 tp.originx = originx;
                 tp.originy = originy;
                 tp.patch = patch;
-                tex.patches.extend([tp]);
+                tex.patches.push(tp);
                 j = j + 1;
             }
             // widthmask: largest power of two <= width, minus 1.
@@ -469,12 +469,12 @@ fn init_textures(wad: &Wad) -> Vec<Texture> {
             tex.widthmask = j - 1;
             let mut c: usize = 0;
             while c < (width as usize) {
-                tex.collump.extend([-1]);
-                tex.colofs.extend([0]);
+                tex.collump.push(-1);
+                tex.colofs.push(0);
                 c = c + 1;
             }
             generate_lookup(&mut tex, wad);
-            textures.extend([tex]);
+            textures.push(tex);
             i = i + 1;
         }
     }
@@ -538,7 +538,7 @@ pub fn init_data(doom: &mut Doom) {
     let mut i: i32 = 0;
     while i < numspritelumps {
         let lump = (firstspritelump + i) as usize;
-        let data = wad.lump_bytes(lump);
+        let data = wad.lump_data(lump);
         let mut w: i32 = 0;
         let mut lo: i32 = 0;
         let mut to: i32 = 0;
@@ -556,21 +556,21 @@ pub fn init_data(doom: &mut Doom) {
                 None => 0,
             };
         }
-        spritewidth.extend([w]);
-        spriteoffset.extend([lo]);
-        spritetopoffset.extend([to]);
+        spritewidth.push(w);
+        spriteoffset.push(lo);
+        spritetopoffset.push(to);
         i = i + 1;
     }
     let mut flattranslation: Vec<i32> = Vec::new();
     let mut i: i32 = 0;
     while i < numflats {
-        flattranslation.extend([i]);
+        flattranslation.push(i);
         i = i + 1;
     }
     let mut texturetranslation: Vec<i32> = Vec::new();
     let mut i: i32 = 0;
     while i < numtextures {
-        texturetranslation.extend([i]);
+        texturetranslation.push(i);
         i = i + 1;
     }
     doom.rdata.textures = textures;
@@ -621,6 +621,47 @@ pub fn texture_height(rdata: &RData, texture: i32) -> i32 {
     }
 }
 
+// Zero-copy R_GetColumn slice: returns a direct borrow of the column's bytes
+// from either the single-patch lump or the cached composite buffer (generating
+// the composite lazily once). Avoids copying 128 bytes per wall/sky column.
+pub fn get_column_slice<'a>(
+    rdata: &'a mut RData,
+    wad: &'a Wad,
+    texture: i32,
+    col: i32,
+) -> &'a [u8] {
+    if texture < 0 {
+        return &[];
+    }
+    let tex = match rdata.textures.get_mut(texture as usize) {
+        Some(t) => t,
+        None => return &[],
+    };
+    if tex.width <= 0 {
+        return &[];
+    }
+    let masked = (col & tex.widthmask) as usize;
+    if masked >= tex.collump.len() {
+        return &[];
+    }
+    let lump = tex.collump[masked];
+    let ofs = tex.colofs[masked];
+    if lump >= 0 {
+        let data = wad.lump_data(lump as usize);
+        if ofs < data.len() {
+            return &data[ofs..];
+        }
+        return &[];
+    }
+    if tex.composite.is_none() {
+        generate_composite(tex, wad);
+    }
+    match tex.composite.as_ref() {
+        Some(comp) if ofs < comp.len() => &comp[ofs..],
+        _ => &[],
+    }
+}
+
 // R_GetColumn: the 128-byte column for column `col` of
 // texture `texture`, as an owned copy. `col` is masked
 // by the texture widthmask, as in C. A column past the
@@ -629,47 +670,9 @@ pub fn texture_height(rdata: &RData, texture: i32) -> i32 {
 // functions only ever index inside the texture height).
 pub fn get_column(rdata: &mut RData, wad: &Wad, texture: i32, col: i32) -> [u8; 128] {
     let mut out = [0u8; 128];
-    if texture < 0 {
-        return out;
-    }
-    let tex = match rdata.textures.get_mut(texture as usize) {
-        Some(t) => t,
-        None => return out,
-    };
-    if tex.width <= 0 {
-        return out;
-    }
-    let masked = (col & tex.widthmask) as usize;
-    if masked >= tex.collump.len() {
-        return out;
-    }
-    let lump = tex.collump[masked];
-    let ofs = tex.colofs[masked];
-    if lump >= 0 {
-        let data = wad.lump_bytes(lump as usize);
-        let mut k: usize = 0;
-        while k < 128 {
-            if ofs + k < data.len() {
-                out[k] = data[ofs + k];
-            }
-            k = k + 1;
-        }
-        return out;
-    }
-    if tex.composite.is_none() {
-        generate_composite(tex, wad);
-    }
-    let comp = match tex.composite.as_ref() {
-        Some(c) => c,
-        None => return out,
-    };
-    let mut k: usize = 0;
-    while k < 128 {
-        if ofs + k < comp.len() {
-            out[k] = comp[ofs + k];
-        }
-        k = k + 1;
-    }
+    let src = get_column_slice(rdata, wad, texture, col);
+    let n = if src.len() < 128 { src.len() } else { 128 };
+    out[..n].copy_from_slice(&src[..n]);
     out
 }
 

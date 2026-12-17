@@ -1,24 +1,11 @@
-// Backtick stats overlay (package path only).
+// Backtick stats overlay rendered into a compact RGBA8 image drawn
+// on top of the game frame via `gamepkg::present`.
 //
-// Adapted from the TM2 overlay (~/workspace/gamepkg-ports/
-// twisted-metal-2/source/src/overlay.rs): the same 3x5 pixel
-// font rendered as solid draw_rect calls on the host's 640x480
-// tick canvas, after the game's draw_image, so it sits on top.
-// There is no host text API in GamePKG 0.1.38 (tick2d.rs offers
-// draw_clear / draw_rect / draw_circle / draw_image / draw_clip
-// only). One font pixel is a 2x2 canvas rect; a character cell
-// is 8 wide, lines are 12 apart. Worst case is 3 lines x 22
-// chars x ~9 lit pixels, about 600 rects, well under the host's
-// 4096-draw cap.
-//
-// Lines shown (DOOM's numbers, same units as TM2):
-//   "<ms>.<tenths>MS <fps>FPS" frame time from
-//                              crate::native_tick::nt_frame_time_us() and
-//                              fps = 1e6 / frame us
-//   "TIC <tic>"                35 Hz game tic counter
-//   "F <frame> <s>X <w>X<h>"   loop frame, render scale, window px
-// When the overlay is off, present() queues no extra draws at
-// all, so the framebuffer and the framehash are untouched.
+// Lines shown:
+//   "<ms>.<tenths>MS <fps>FPS"
+//   "TIC <tic> F <frame>"
+//   "INT <iw>X<ih> <scale>X"
+//   "WIN <win_w>X<win_h>"
 
 pub struct OverlayStats {
     pub frame_ms_tenths: u32,
@@ -26,25 +13,23 @@ pub struct OverlayStats {
     pub tic: u32,
     pub frame: u64,
     pub scale: u32,
+    pub internal_w: u32,
+    pub internal_h: u32,
     pub win_w: u32,
     pub win_h: u32,
 }
 
-const PANEL_X: f32 = 8.0;
-const PANEL_Y: f32 = 8.0;
-const PANEL_W: f32 = 184.0;
-const PANEL_H: f32 = 44.0;
-const TEXT_X: f32 = 12.0;
-const TEXT_Y: f32 = 12.0;
-const CHAR_W: f32 = 8.0;
-const LINE_H: f32 = 12.0;
-const PIXEL: f32 = 2.0;
+pub const OVERLAY_W: usize = 208;
+pub const OVERLAY_H: usize = 60;
+pub const OVERLAY_BYTES: usize = OVERLAY_W * OVERLAY_H * 4;
 
-const PANEL_RGBA: u32 = 0x000000ff;
-const TEXT_RGBA: u32 = 0x00ff00ff;
+const TEXT_X: usize = 6;
+const TEXT_Y: usize = 6;
+const CHAR_W: usize = 8;
+const LINE_H: usize = 13;
+const PIXEL: usize = 2;
 
 // 3x5 glyphs, one byte per row, low 3 bits left to right.
-// Only the characters the three overlay lines use.
 fn glyph_rows(ch: u8) -> [u8; 5] {
     match ch {
         b'0' => [0b111, 0b101, 0b101, 0b101, 0b111],
@@ -92,8 +77,7 @@ fn glyph_rows(ch: u8) -> [u8; 5] {
     }
 }
 
-// Append a decimal u64 to a stack buffer; returns the new length.
-fn push_u64(buf: &mut [u8; 64], mut len: usize, mut value: u64) -> usize {
+pub fn push_u64(buf: &mut [u8; 64], mut len: usize, mut value: u64) -> usize {
     let mut digits = [0u8; 20];
     let mut n: usize = 0;
     if value == 0 {
@@ -116,7 +100,7 @@ fn push_u64(buf: &mut [u8; 64], mut len: usize, mut value: u64) -> usize {
     len
 }
 
-fn push_str(buf: &mut [u8; 64], mut len: usize, text: &str) -> usize {
+pub fn push_str(buf: &mut [u8; 64], mut len: usize, text: &str) -> usize {
     let bytes = text.as_bytes();
     let mut i: usize = 0;
     while i < bytes.len() {
@@ -130,7 +114,7 @@ fn push_str(buf: &mut [u8; 64], mut len: usize, text: &str) -> usize {
 }
 
 // Line 1: "<ms>.<tenths>MS <fps>FPS"
-fn build_line1(stats: &OverlayStats, buf: &mut [u8; 64]) -> usize {
+pub fn build_line1(stats: &OverlayStats, buf: &mut [u8; 64]) -> usize {
     let mut len: usize = 0;
     len = push_u64(buf, len, (stats.frame_ms_tenths / 10) as u64);
     len = push_str(buf, len, ".");
@@ -141,45 +125,73 @@ fn build_line1(stats: &OverlayStats, buf: &mut [u8; 64]) -> usize {
     len
 }
 
-// Line 2: "TIC <tic>"
-fn build_line2(stats: &OverlayStats, buf: &mut [u8; 64]) -> usize {
+// Line 2: "TIC <tic> F <frame>"
+pub fn build_line2(stats: &OverlayStats, buf: &mut [u8; 64]) -> usize {
     let mut len: usize = 0;
     len = push_str(buf, len, "TIC ");
     len = push_u64(buf, len, stats.tic as u64);
+    len = push_str(buf, len, " F ");
+    len = push_u64(buf, len, stats.frame);
     len
 }
 
-// Line 3: "F <frame> <scale>X <win_w>X<win_h>"
-fn build_line3(stats: &OverlayStats, buf: &mut [u8; 64]) -> usize {
+// Line 3: "INT <iw>X<ih> <scale>X"
+pub fn build_line3(stats: &OverlayStats, buf: &mut [u8; 64]) -> usize {
     let mut len: usize = 0;
-    len = push_str(buf, len, "F ");
-    len = push_u64(buf, len, stats.frame);
+    len = push_str(buf, len, "INT ");
+    len = push_u64(buf, len, stats.internal_w as u64);
+    len = push_str(buf, len, "X");
+    len = push_u64(buf, len, stats.internal_h as u64);
     len = push_str(buf, len, " ");
     len = push_u64(buf, len, stats.scale as u64);
-    len = push_str(buf, len, "X ");
+    len = push_str(buf, len, "X");
+    len
+}
+
+// Line 4: "WIN <win_w>X<win_h>"
+pub fn build_line4(stats: &OverlayStats, buf: &mut [u8; 64]) -> usize {
+    let mut len: usize = 0;
+    len = push_str(buf, len, "WIN ");
     len = push_u64(buf, len, stats.win_w as u64);
     len = push_str(buf, len, "X");
     len = push_u64(buf, len, stats.win_h as u64);
     len
 }
 
-fn draw_text(x: f32, y: f32, text: &[u8]) {
+fn fill_pixel(rgba: &mut [u8], x: usize, y: usize, r: u8, g: u8, b: u8, a: u8) {
+    if x >= OVERLAY_W || y >= OVERLAY_H {
+        return;
+    }
+    let off = (y * OVERLAY_W + x) * 4;
+    if off + 3 < rgba.len() {
+        rgba[off] = r;
+        rgba[off + 1] = g;
+        rgba[off + 2] = b;
+        rgba[off + 3] = a;
+    }
+}
+
+fn draw_text_rgba(rgba: &mut [u8], x: usize, y: usize, text: &[u8]) {
     let mut i: usize = 0;
     while i < text.len() {
         let rows = glyph_rows(text[i]);
-        let cx = x + (i as f32) * CHAR_W;
+        let cx = x + i * CHAR_W;
         let mut r: usize = 0;
         while r < 5 {
             let mut c: usize = 0;
             while c < 3 {
                 if rows[r] & (0b100 >> c) != 0 {
-                    let _ = crate::native_tick::nt_draw_rect(
-                        cx + (c as f32) * PIXEL,
-                        y + (r as f32) * PIXEL,
-                        PIXEL,
-                        PIXEL,
-                        TEXT_RGBA,
-                    );
+                    let px = cx + c * PIXEL;
+                    let py = y + r * PIXEL;
+                    let mut dy: usize = 0;
+                    while dy < PIXEL {
+                        let mut dx: usize = 0;
+                        while dx < PIXEL {
+                            fill_pixel(rgba, px + dx, py + dy, 0, 255, 80, 255);
+                            dx = dx + 1;
+                        }
+                        dy = dy + 1;
+                    }
                 }
                 c = c + 1;
             }
@@ -189,15 +201,36 @@ fn draw_text(x: f32, y: f32, text: &[u8]) {
     }
 }
 
-pub fn draw_overlay(stats: &OverlayStats) {
-    let _ = crate::native_tick::nt_draw_rect(PANEL_X, PANEL_Y, PANEL_W, PANEL_H, PANEL_RGBA);
+// Render the stats overlay into an OVERLAY_W x OVERLAY_H RGBA8 buffer.
+pub fn render_overlay_rgba(stats: &OverlayStats, rgba: &mut [u8]) {
+    if rgba.len() < OVERLAY_BYTES {
+        return;
+    }
+    // Semi-transparent dark backdrop with 1px green border.
+    let mut y: usize = 0;
+    while y < OVERLAY_H {
+        let mut x: usize = 0;
+        while x < OVERLAY_W {
+            let border = x == 0 || y == 0 || x + 1 == OVERLAY_W || y + 1 == OVERLAY_H;
+            if border {
+                fill_pixel(rgba, x, y, 0, 160, 48, 220);
+            } else {
+                fill_pixel(rgba, x, y, 8, 12, 8, 210);
+            }
+            x = x + 1;
+        }
+        y = y + 1;
+    }
     let mut line = [0u8; 64];
     let len = build_line1(stats, &mut line);
-    draw_text(TEXT_X, TEXT_Y, &line[..len]);
+    draw_text_rgba(rgba, TEXT_X, TEXT_Y, &line[..len]);
     let mut line = [0u8; 64];
     let len = build_line2(stats, &mut line);
-    draw_text(TEXT_X, TEXT_Y + LINE_H, &line[..len]);
+    draw_text_rgba(rgba, TEXT_X, TEXT_Y + LINE_H, &line[..len]);
     let mut line = [0u8; 64];
     let len = build_line3(stats, &mut line);
-    draw_text(TEXT_X, TEXT_Y + 2.0 * LINE_H, &line[..len]);
+    draw_text_rgba(rgba, TEXT_X, TEXT_Y + 2 * LINE_H, &line[..len]);
+    let mut line = [0u8; 64];
+    let len = build_line4(stats, &mut line);
+    draw_text_rgba(rgba, TEXT_X, TEXT_Y + 3 * LINE_H, &line[..len]);
 }

@@ -1,31 +1,31 @@
 // Sprites and masked drawing (r_things.c).
 //
 // Contract (fixed so the other renderer modules can call it):
-// - `init_sprites(doom)`: R_InitSprites — build
+// - `init_sprites(doom)`: R_InitSprites â€” build
 //   rdata.sprites (per-sprite animation frames) and the
 //   spritewidth / spriteoffset / spritetopoffset tables from
 //   the WAD. Called once at startup.
 // - `clear_sprites(render)`: reset the vissprite list
 //   (R_ClearSprites).
-// - `add_sprites(doom, sec)`: R_AddSprites — project every
+// - `add_sprites(doom, sec)`: R_AddSprites â€” project every
 //   thing in sector `sec` (R_ProjectSprite).
-// - `add_psprites(doom)`: R_AddPSprites — project the
+// - `add_psprites(doom)`: R_AddPSprites â€” project the
 //   player's weapon sprite.
-// - `project_sprite(doom, mobj)`: R_ProjectSprite — project
+// - `project_sprite(doom, mobj)`: R_ProjectSprite â€” project
 //   mobj index `mobj` (an index into Level.mobjs) into a
 //   vissprite, if it is on screen. Returns the vissprite
 //   index, or None.
-// - `sort_vis_sprites(render)`: R_SortVisSprites — link the
+// - `sort_vis_sprites(render)`: R_SortVisSprites â€” link the
 //   vissprites into the sorted (back-to-front) list headed
 //   by render.sorted_head.
-// - `draw_masked(doom)`: R_DrawMasked — draw the sorted
+// - `draw_masked(doom)`: R_DrawMasked â€” draw the sorted
 //   vissprites (back to front) and the player sprites
 //   (R_DrawPlayerSprites, when viewangleoffset == 0, which
 //   is always in single player).
-// - `draw_player_sprites(doom)`: R_DrawPlayerSprites —
+// - `draw_player_sprites(doom)`: R_DrawPlayerSprites â€”
 //   draw the weapon sprite via r_draw::draw_column.
-// - `draw_masked_column(render, screen, column, mode)`:
-//   R_DrawMaskedColumn — draw one masked (window /
+// - `draw_masked_column(render, video, column, mode)`:
+//   R_DrawMaskedColumn â€” draw one masked (window /
 //   midtexture) column. `mode` selects the column drawer:
 //   MASKED_NORMAL (r_draw::draw_sprite_column),
 //   MASKED_FUZZ (the shadow / spectre column) or
@@ -59,8 +59,8 @@
 //   by R_DrawPlayerSprites, not added to the vissprite
 //   list. The guest's add_psprites therefore does the
 //   one piece of per-frame psprite setup that exists in
-//   C — selecting the sprite light row from the view
-//   player's sector — and draw_player_sprites does the
+//   C â€” selecting the sprite light row from the view
+//   player's sector â€” and draw_player_sprites does the
 //   drawing. Do not add psprites to the vissprite list:
 //   they must be drawn last, on top, unclipped by walls.
 // - R_DrawMasked also renders remaining masked mid
@@ -86,8 +86,8 @@ use crate::p_mapdata::Level;
 use crate::p_mobj::{MF_SHADOW, MF_TRANSLATION, MF_TRANSSHIFT};
 use crate::p_pspr::{FF_FRAMEMASK, FF_FULLBRIGHT};
 use crate::r_defs::{
-    SpriteDef, SpriteFrame, VisSprite, LIGHTSCALESHIFT, MAXLIGHTSCALE, MAXVISSPRITES, SIL_BOTTOM,
-    SIL_TOP,
+    SpriteDef, SpriteFrame, VisSprite, LIGHTSCALESHIFT, MAXLIGHTSCALE, MAXVISSPRITES,
+    MAX_INTERNAL_W, SIL_BOTTOM, SIL_TOP,
 };
 use crate::r_draw::{draw_fuzz_column, draw_sprite_column, draw_translated_column};
 use crate::r_main::Render;
@@ -250,10 +250,10 @@ fn point_on_seg_side(level: &Level, seg_idx: usize, x: i32, y: i32) -> i32 {
 
 // One R_InstallSpriteLump step: record lump `lump_idx`
 // (relative to firstspritelump) for `frame` / `rotation`
-// (rotation 0 = all rotations). Inconsistent lumps — a
+// (rotation 0 = all rotations). Inconsistent lumps â€” a
 // rot=0 lump on a frame that already has rotations, a
 // rotation on a frame that already has a rot=0 lump, or
-// a second lump for the same rotation — are skipped
+// a second lump for the same rotation â€” are skipped
 // instead of aborting as C does.
 fn install_sprite_lump(
     rotate: &mut [i32; 29],
@@ -308,7 +308,7 @@ fn lump_name_matches(lump: [u8; 8], name: &str) -> bool {
 }
 
 // R_InitSprites: fill negonearray (and screenheightarray
-// when the view height is already set — the C code sets
+// when the view height is already set â€” the C code sets
 // it in R_ExecuteSetViewSize, which runs before the
 // first frame; init_sprites mirrors it when it can) and
 // build rdata.sprites from the SPRNAMES list (info.c
@@ -319,7 +319,7 @@ fn lump_name_matches(lump: [u8; 8], name: &str) -> bool {
 pub fn init_sprites(doom: &mut Doom) {
     let vh = doom.render.viewheight;
     let mut i: usize = 0;
-    while i < 320 {
+    while i < MAX_INTERNAL_W {
         doom.render.negonearray[i] = -1;
         if vh > 0 {
             doom.render.screenheightarray[i] = vh;
@@ -389,11 +389,11 @@ pub fn init_sprites(doom: &mut Doom) {
                     sf.flip[r] = flip[f as usize][r];
                     r = r + 1;
                 }
-                def.frames.extend([sf]);
+                def.frames.push(sf);
                 f = f + 1;
             }
         }
-        defs.extend([def]);
+        defs.push(def);
         s = s + 1;
     }
     doom.rdata.numsprites = NUMSPRITES as i32;
@@ -541,7 +541,12 @@ pub fn project_sprite(doom: &mut Doom, mobj: usize) -> Option<usize> {
         } else {
             0
         };
-        let mut index = xscale >> shift;
+        let scale_for_light = if render.scale > 1 {
+            xscale / render.scale
+        } else {
+            xscale
+        };
+        let mut index = scale_for_light >> shift;
         if index >= MAXLIGHTSCALE as i32 {
             index = MAXLIGHTSCALE as i32 - 1;
         }
@@ -613,7 +618,7 @@ fn psprite_light_row(doom: &mut Doom) {
     doom.render.spritelights_light = lightnum;
 }
 
-// R_AddPSprites: see the header note — upstream only
+// R_AddPSprites: see the header note â€” upstream only
 // declares this function and never defines it. The
 // guest performs the per-frame psprite light setup
 // here; the drawing itself is draw_player_sprites,
@@ -663,7 +668,7 @@ pub fn sort_vis_sprites(render: &mut Render) {
 // column). dc_texturemid is adjusted per post
 // (basetexturemid - topdelta<<FRACBITS) and restored
 // afterwards; the column drawer is chosen by `mode`.
-pub fn draw_masked_column(render: &mut Render, screen: &mut Video, column: &[u8], mode: u8) {
+pub fn draw_masked_column(render: &mut Render, video: &mut Video, column: &[u8], mode: u8) {
     let basetexturemid = render.dc_texturemid;
     let mut pos: usize = 0;
     loop {
@@ -684,8 +689,13 @@ pub fn draw_masked_column(render: &mut Render, screen: &mut Video, column: &[u8]
         let bottomscreen = topscreen.wrapping_add(render.spryscale.wrapping_mul(length));
         render.dc_yl = (topscreen + FRACUNIT - 1) >> FRACBITS;
         render.dc_yh = (bottomscreen - 1) >> FRACBITS;
+        let max_w = if render.screen_w > 0 && render.screen_w <= (MAX_INTERNAL_W as i32) {
+            render.screen_w
+        } else {
+            320
+        };
         let x = render.dc_x;
-        if x >= 0 && x < 320 {
+        if x >= 0 && x < max_w {
             if render.dc_yh >= render.mfloorclip[x as usize] as i32 {
                 render.dc_yh = render.mfloorclip[x as usize] as i32 - 1;
             }
@@ -704,11 +714,11 @@ pub fn draw_masked_column(render: &mut Render, screen: &mut Video, column: &[u8]
                 };
                 let source = &column[start..end];
                 if mode == MASKED_FUZZ {
-                    draw_fuzz_column(render, screen);
+                    draw_fuzz_column(render, video);
                 } else if mode == MASKED_TRANSLATED {
-                    draw_translated_column(render, screen, source);
+                    draw_translated_column(render, video, source);
                 } else {
-                    draw_sprite_column(render, screen, source);
+                    draw_sprite_column(render, video, source);
                 }
             }
         }
@@ -725,7 +735,7 @@ pub fn draw_masked_column(render: &mut Render, screen: &mut Video, column: &[u8]
 // sprite column.
 fn draw_vis_sprite(
     render: &mut Render,
-    screen: &mut Video,
+    video: &mut Video,
     wad: &Wad,
     rdata: &crate::r_defs::RData,
     vis: &VisSprite,
@@ -737,7 +747,7 @@ fn draw_vis_sprite(
     if lump < 0 {
         return;
     }
-    let patch = wad.lump_bytes(lump as usize);
+    let patch = wad.lump_data(lump as usize);
     if patch.len() < 8 {
         return;
     }
@@ -781,7 +791,7 @@ fn draw_vis_sprite(
             if let Some(cofs) = read_u32(patch, entry) {
                 let cofs = cofs as usize;
                 if cofs < patch.len() {
-                    draw_masked_column(render, screen, &patch[cofs..], mode);
+                    draw_masked_column(render, video, &patch[cofs..], mode);
                 }
             }
         }
@@ -802,10 +812,15 @@ fn draw_sprite(doom: &mut Doom, spr: usize) {
     if spr >= doom.render.num_vissprites {
         return;
     }
+    let max_w = if doom.render.screen_w > 0 && doom.render.screen_w <= (MAX_INTERNAL_W as i32) {
+        doom.render.screen_w
+    } else {
+        320
+    };
     let vis = doom.render.vissprites[spr];
     let mut x = vis.x1;
     while x <= vis.x2 {
-        if x >= 0 && x < 320 {
+        if x >= 0 && x < max_w {
             doom.render.clipbot[x as usize] = -2;
             doom.render.cliptop[x as usize] = -2;
         }
@@ -852,9 +867,9 @@ fn draw_sprite(doom: &mut Doom, spr: usize) {
         if silhouette == 1 {
             let mut x = r1;
             while x <= r2 {
-                if x >= 0 && x < 320 && doom.render.clipbot[x as usize] == -2 {
+                if x >= 0 && x < max_w && doom.render.clipbot[x as usize] == -2 {
                     if let Some(off) = ds.sprbottomclip {
-                        let idx = off + (x as usize);
+                        let idx = off.wrapping_add(x as usize);
                         if idx < doom.render.openings.len() {
                             doom.render.clipbot[x as usize] = doom.render.openings[idx];
                         }
@@ -865,9 +880,9 @@ fn draw_sprite(doom: &mut Doom, spr: usize) {
         } else if silhouette == 2 {
             let mut x = r1;
             while x <= r2 {
-                if x >= 0 && x < 320 && doom.render.cliptop[x as usize] == -2 {
+                if x >= 0 && x < max_w && doom.render.cliptop[x as usize] == -2 {
                     if let Some(off) = ds.sprtopclip {
-                        let idx = off + (x as usize);
+                        let idx = off.wrapping_add(x as usize);
                         if idx < doom.render.openings.len() {
                             doom.render.cliptop[x as usize] = doom.render.openings[idx];
                         }
@@ -878,10 +893,10 @@ fn draw_sprite(doom: &mut Doom, spr: usize) {
         } else if silhouette == 3 {
             let mut x = r1;
             while x <= r2 {
-                if x >= 0 && x < 320 {
+                if x >= 0 && x < max_w {
                     if doom.render.clipbot[x as usize] == -2 {
                         if let Some(off) = ds.sprbottomclip {
-                            let idx = off + (x as usize);
+                            let idx = off.wrapping_add(x as usize);
                             if idx < doom.render.openings.len() {
                                 doom.render.clipbot[x as usize] = doom.render.openings[idx];
                             }
@@ -889,7 +904,7 @@ fn draw_sprite(doom: &mut Doom, spr: usize) {
                     }
                     if doom.render.cliptop[x as usize] == -2 {
                         if let Some(off) = ds.sprtopclip {
-                            let idx = off + (x as usize);
+                            let idx = off.wrapping_add(x as usize);
                             if idx < doom.render.openings.len() {
                                 doom.render.cliptop[x as usize] = doom.render.openings[idx];
                             }
@@ -902,7 +917,7 @@ fn draw_sprite(doom: &mut Doom, spr: usize) {
     }
     let mut x = vis.x1;
     while x <= vis.x2 {
-        if x >= 0 && x < 320 {
+        if x >= 0 && x < max_w {
             if doom.render.clipbot[x as usize] == -2 {
                 doom.render.clipbot[x as usize] = doom.render.viewheight as i16;
             }
@@ -912,11 +927,17 @@ fn draw_sprite(doom: &mut Doom, spr: usize) {
         }
         x = x + 1;
     }
-    let mut i: usize = 0;
-    while i < 320 {
-        doom.render.mfloorclip[i] = doom.render.clipbot[i];
-        doom.render.mceilingclip[i] = doom.render.cliptop[i];
-        i = i + 1;
+    let lo = if vis.x1 < 0 { 0usize } else { vis.x1 as usize };
+    let hi = if vis.x2 >= max_w {
+        max_w as usize
+    } else if vis.x2 < 0 {
+        0usize
+    } else {
+        (vis.x2 as usize) + 1
+    };
+    if lo < hi {
+        doom.render.mfloorclip[lo..hi].copy_from_slice(&doom.render.clipbot[lo..hi]);
+        doom.render.mceilingclip[lo..hi].copy_from_slice(&doom.render.cliptop[lo..hi]);
     }
     draw_vis_sprite(&mut doom.render, &mut doom.video, &doom.wad, &doom.rdata, &vis);
 }
@@ -928,14 +949,16 @@ fn draw_sprite(doom: &mut Doom, spr: usize) {
 // when the view is not offset (always in single player).
 pub fn draw_masked(doom: &mut Doom) {
     sort_vis_sprites(&mut doom.render);
-    let mut order: Vec<i32> = Vec::new();
+    let mut order = [0i32; MAXVISSPRITES];
+    let mut order_len: usize = 0;
     let mut cur = doom.render.sorted_head;
-    while cur != -1 {
-        order.extend([cur]);
+    while cur != -1 && order_len < MAXVISSPRITES {
+        order[order_len] = cur;
+        order_len = order_len + 1;
         cur = doom.render.vissprites[cur as usize].next;
     }
     let mut i: usize = 0;
-    while i < order.len() {
+    while i < order_len {
         draw_sprite(doom, order[i] as usize);
         i = i + 1;
     }
@@ -954,7 +977,7 @@ pub fn draw_masked(doom: &mut Doom) {
 
 // R_DrawPSprite: project one weapon psprite into a
 // local vissprite and draw it (never into the
-// vissprite list — psprites draw last, on top).
+// vissprite list â€” psprites draw last, on top).
 fn draw_psprite(doom: &mut Doom, psp_idx: usize) {
     let vp = doom.render.viewplayer;
     if vp >= doom.game.players.len() || psp_idx >= NUMPSPRITES {
@@ -1043,10 +1066,17 @@ fn draw_psprite(doom: &mut Doom, psp_idx: usize) {
 // draw every active psprite.
 pub fn draw_player_sprites(doom: &mut Doom) {
     psprite_light_row(doom);
+    let max_w = if doom.render.viewwidth > 0 && doom.render.viewwidth <= (MAX_INTERNAL_W as i32) {
+        doom.render.viewwidth as usize
+    } else if doom.render.screen_w > 0 && doom.render.screen_w <= (MAX_INTERNAL_W as i32) {
+        doom.render.screen_w as usize
+    } else {
+        320
+    };
+    doom.render.mceilingclip[..max_w].copy_from_slice(&doom.render.negonearray[..max_w]);
     let mut i: usize = 0;
-    while i < 320 {
+    while i < max_w {
         doom.render.mfloorclip[i] = doom.render.screenheightarray[i] as i16;
-        doom.render.mceilingclip[i] = doom.render.negonearray[i];
         i = i + 1;
     }
     let mut p: usize = 0;

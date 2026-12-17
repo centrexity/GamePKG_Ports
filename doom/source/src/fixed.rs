@@ -7,7 +7,6 @@
 // sign of a^b. (The scaffold version only guarded b == 0 and
 // wrapped on e.g. FixedDiv(INT_MAX, 1).)
 
-
 pub const FRACBITS: i32 = 16;
 pub const FRACUNIT: i32 = 1 << FRACBITS;
 

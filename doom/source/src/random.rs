@@ -1,7 +1,7 @@
 // Deterministic random (m_random.c): RNDTABLE + index.
 // Values extracted verbatim from m_random.c; do not hand-edit.
 
-pub static RNDTABLE: [u8; 256] = [
+pub const RNDTABLE: [u8; 256] = [
     0,8,109,220,222,241,149,107,
     75,248,254,140,16,66,74,21,
     211,47,80,242,154,27,205,128,
@@ -52,7 +52,7 @@ impl Random {
     // M_Random (m_random.c): increment first, then return, so
     // the first call returns RNDTABLE[1]. Both indices start at
     // 0 (M_ClearRandom).
-    pub fn next_byte(&mut self) -> u8 {
+    pub fn next_rnd(&mut self) -> u8 {
         self.index = (self.index + 1) & 255;
         RNDTABLE[self.index]
     }

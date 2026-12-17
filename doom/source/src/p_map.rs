@@ -76,7 +76,7 @@ fn is_sky_flat(flat: &[u8; 8]) -> bool {
 
 // R_PointToAngle2 (r_main.c): the angle of the vector
 // (x2-x1, y2-y1). The canonical copy lives in r_bsp
-// (crate::r_bsp::point_to_angle2) — p_map used to carry
+// (crate::r_bsp::point_to_angle2) â€” p_map used to carry
 // its own identical copy; a differential test proved
 // them equal on 172 cases including the i32 edges, so
 // the copy was removed in Phase 6 and the slide calls
@@ -909,17 +909,21 @@ pub fn aim_line_attack(doom: &mut Doom, t1: usize, angle: u32, distance: i32) ->
             let backsector = doom.level.lines[li].backsector;
             let front_floor = doom.level.sectors[frontsector].floorheight;
             let front_ceil = doom.level.sectors[frontsector].ceilingheight;
-            if backsector.is_none()
-                || front_floor != doom.level.sectors[crate::doom::require(backsector)].floorheight
-            {
+            let floor_diff = match backsector {
+                Some(b) => front_floor != doom.level.sectors[b].floorheight,
+                None => true,
+            };
+            if floor_diff {
                 let slope = fixed_div(openbottom - shootz, dist);
                 if slope > bottomslope {
                     bottomslope = slope;
                 }
             }
-            if backsector.is_none()
-                || front_ceil != doom.level.sectors[crate::doom::require(backsector)].ceilingheight
-            {
+            let ceil_diff = match backsector {
+                Some(b) => front_ceil != doom.level.sectors[b].ceilingheight,
+                None => true,
+            };
+            if ceil_diff {
                 let slope = fixed_div(opentop - shootz, dist);
                 if slope < topslope {
                     topslope = slope;
@@ -1051,8 +1055,7 @@ pub fn line_attack(
                         hit = true;
                     }
                 }
-            } else {
-                let back = crate::doom::require(backsector);
+            } else if let Some(back) = backsector {
                 if front_floor != doom.level.sectors[back].floorheight {
                     let s = fixed_div(openbottom - shootz, dist);
                     if s > aimslope {

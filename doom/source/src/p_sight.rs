@@ -5,11 +5,11 @@
 // the upstream p_sight.c does it.
 //
 // The upstream sight check walks the BSP with
-// P_DivlineSide — the coarse, whole-unit side test
-// (>>FRACBITS) — and P_InterceptVector2 for the frac.
+// P_DivlineSide â€” the coarse, whole-unit side test
+// (>>FRACBITS) â€” and P_InterceptVector2 for the frac.
 // An earlier version of this file used path_traverse
 // (P_PathTraverse), which decides "crossed" with
-// P_PointOnDivlineSide — a finer (>>8) side test. The
+// P_PointOnDivlineSide â€” a finer (>>8) side test. The
 // two disagree on a line whose endpoint lies within a
 // map unit of the sight line: P_DivlineSide's truncation
 // can put the endpoint on the opposite side, so vanilla
@@ -26,7 +26,7 @@
 // intercept. The BSP traversal below reproduces
 // vanilla's answer, including the coarse side test and
 // its quirks (P_DivlineSide compares x to node->y in
-// the horizontal case — reproduced as written).
+// the horizontal case â€” reproduced as written).
 //
 // Guest rules: no derive, no unsafe, no closures.
 // Indices, never borrowed references; while loops

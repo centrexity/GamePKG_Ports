@@ -7,7 +7,7 @@
 // Guest rules: indices, never borrowed references; while
 // loops, no closures / function pointers. Psprite actions
 // are dispatched through `p_mobj::run_action` on the
-// player's mobj — the guest equivalent of the C code's
+// player's mobj â€” the guest equivalent of the C code's
 // direct `state->action.acp2(player, psp)` call, since the
 // guest has no function-pointer action field. That is also
 // why `a_bfg_spray` takes the exploding BFG mobj as `idx`
@@ -19,13 +19,13 @@
 // `P_CalcSwing` is reproduced below (calc_swing): the
 // gun-swing offsets from the player's bob, at the
 // FINEANGLES/70 rate. Note this is NOT the weapon bob in
-// A_WeaponReady — that uses 128*leveltime with
+// A_WeaponReady â€” that uses 128*leveltime with
 // finecosine / finesine directly, exactly as the C
 // A_WeaponReady does (the Phase 4 D2 note conflated the
 // two, and the old a_weapon_ready also passed the fine
 // angle to the full-angle fine_sine / fine_cosine
 // helpers, so it always read table index 0 and the bob
-// was constant — fixed with the tables indexed directly
+// was constant â€” fixed with the tables indexed directly
 // below). Vanilla never calls P_CalcSwing anywhere in
 // the reference tree (swingx / swingy appear only in the
 // p_maputl.c intercepts-overrun table), so the values
@@ -241,7 +241,7 @@ fn fire_weapon(doom: &mut Doom, player_idx: usize) {
 }
 
 // DecreaseAmmo (p_pspr.c): the vanilla overflow quirk is
-// reproduced — an ammo type >= NUMAMMO decrements
+// reproduced â€” an ammo type >= NUMAMMO decrements
 // maxammo instead (only reachable via a dehacked weapon,
 // since every built-in weapon's ammo type is < NUMAMMO
 // when this is called).
@@ -324,7 +324,7 @@ pub fn move_psprites(doom: &mut Doom, player_idx: usize) {
 
 // P_DropWeapon: the player died, so put the weapon away.
 // (The C code only lowers the current weapon; it does not
-// pick a pending weapon — the lower state handles the
+// pick a pending weapon â€” the lower state handles the
 // dead-player case in A_Lower.)
 pub fn drop_weapon(doom: &mut Doom, player_idx: usize) {
     let ready = doom.game.players[player_idx].readyweapon;
@@ -427,8 +427,8 @@ pub fn a_weapon_ready(doom: &mut Doom, idx: usize) {
     // The tables are indexed directly with the fine angle,
     // as calc_height and p_map do: the fine_sine /
     // fine_cosine helpers take a FULL angle and shift it
-    // right by 19, so the old code — which passed the fine
-    // angle to the helpers — always read index 0 and the
+    // right by 19, so the old code â€” which passed the fine
+    // angle to the helpers â€” always read index 0 and the
     // bob was constant (sx = FRACUNIT + bob, sy ~ WEAPONTOP)
     // instead of swinging. That was the D2 weapon-box
     // mismatch, not the P_CalcSwing rate.
