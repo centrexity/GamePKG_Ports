@@ -59,9 +59,9 @@ download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0
 id = "com.gamepkg.pokemon-yellow"
 description = "100% Rust statically compiled Game Boy Color port of Pokemon Yellow Version (UE) [C][!] on GamePKG native services. Select your own clean Pokemon Yellow (UE) ROM; no ROM or extracted assets are included."
 title = "GB - Pokemon Yellow — requires your clean UE ROM"
-version = "0.2.0"
+version = "0.2.1"
 requires_rom = true
-download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.10/pokemon-yellow.gamepkg"
+download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.11/pokemon-yellow.gamepkg"
 
 [[games]]
 id = "com.gamepkg.sms-port"
