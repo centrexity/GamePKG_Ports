@@ -48,7 +48,7 @@
       "source_revision": "3ee08c4446646c2242edde7bab3368a7eb444f6b",
       "checkout_directory": "doom",
       "recipe_subdirectory": "doom",
-      "pinned_commit": "f77c2ac8652fd71b41a589629121028bd5da7717"
+      "pinned_commit": "ddc5b39ff2d4ac35f8a120058cdca41d0e92eacf"
     },
     {
       "id": "com.gamepkg.cube2",

@@ -26,11 +26,11 @@ download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0
 
 [[games]]
 id = "com.gamepkg.doom"
-description = "Play the classic first-person shooter using your own compatible DOOM or DOOM II WAD. Select your game data once and return to the same files for later sessions."
+description = "100% Rust native port of DOOM (1993) to GamePKG using native services only. Play the classic first-person shooter using your own compatible DOOM or DOOM II WAD. Select your game data once and return to the same files for later sessions."
 title = "PC - DOOM — requires your PC IWAD"
-version = "0.2.0"
+version = "0.2.3"
 requires_rom = true
-download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.6/doom.gamepkg"
+download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.9/doom.gamepkg"
 
 [[games]]
 id = "com.gamepkg.cube2"
