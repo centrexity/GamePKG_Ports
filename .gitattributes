@@ -16,3 +16,4 @@ cube2/LICENSE -text -whitespace conflict-marker-size=32
 
 # Preserve byte-for-byte integration snapshots and their recorded hashes.
 /host-integration/** -text -whitespace
+pokemon-yellow/source/Cargo.lock text eol=lf
