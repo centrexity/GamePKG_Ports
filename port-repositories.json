@@ -132,7 +132,7 @@
       "source_revision": "3ee08c4446646c2242edde7bab3368a7eb444f6b",
       "checkout_directory": "twisted-metal-2",
       "recipe_subdirectory": "twisted-metal-2",
-      "pinned_commit": "e64dd4590a43a0b7c483fc18b72773bf97d9bc39"
+      "pinned_commit": "d176f61803c463a6af3467a46e8e640b50233b3e"
     }
   ]
 }

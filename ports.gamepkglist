@@ -81,8 +81,8 @@ download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0
 
 [[games]]
 id = "com.sirdorksalot.tm2"
-description = "100% Rust native port of Twisted Metal 2 (PlayStation, 1996) to GamePKG. Vehicular combat across 8 arenas with 15 cars. Your disc stays on your drive; no original game data is included in this package."
+description = "100% Rust statically compiled native port of Twisted Metal 2 (PlayStation, 1996) to GamePKG. Select your own Twisted Metal 2 (USA).zip or Track 01 .bin; no original game data is included in this package."
 title = "PS1 - Twisted Metal 2"
-version = "0.1.0"
+version = "0.2.0"
 requires_rom = true
-download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.8/tm2.gamepkg"
+download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.12/tm2.gamepkg"
