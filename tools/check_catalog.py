@@ -27,6 +27,17 @@ print('OpenCE recipe is unvendored and contains no game data.')
 catalog=tomllib.loads((ROOT/'ports.gamepkglist').read_text());assert catalog['format_version']==1
 recipes={}
 for row in repositories():
+    status = row.get('catalog_status', 'recipe')
+    assert status in {'recipe', 'scaffold'}, f"unknown catalog status: {status}"
+    if status == 'scaffold':
+        # A development-only repository must be initialized, but must not
+        # advertise an incomplete or unsigned downloadable package.
+        relative = Path(row['checkout_directory']) / row['recipe_subdirectory']
+        assert not relative.is_absolute() and '..' not in relative.parts
+        scaffold = ROOT / relative
+        assert (scaffold / 'README.md').is_file(), f"uninitialized scaffold: {scaffold}"
+        assert not (scaffold / 'manifest.toml').exists(), f"review scaffold before admitting its recipe: {scaffold}"
+        continue
     manifest_path=recipe_path(row['package_directory'])/'manifest.toml'
     recipe=tomllib.loads(manifest_path.read_text())
     assert recipe['id']==row['id']

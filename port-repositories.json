@@ -133,6 +133,18 @@
       "checkout_directory": "twisted-metal-2",
       "recipe_subdirectory": "twisted-metal-2",
       "pinned_commit": "bc19842b75f5e97952a3a99a2929991b67575b6c"
+    },
+    {
+      "id": "com.gamepkg.sonic-the-hedgehog",
+      "package_directory": "sonic-the-hedgehog",
+      "platform": "GEN",
+      "repository": "https://github.com/centrexity/GamePKG_Port_GEN_SonicTheHedgehog",
+      "branch": "main",
+      "initial_commit": "b09b0a85b97eab6223b0b0afcd1905021af8bf93",
+      "checkout_directory": "sonic-the-hedgehog",
+      "recipe_subdirectory": "sonic-the-hedgehog",
+      "pinned_commit": "b09b0a85b97eab6223b0b0afcd1905021af8bf93",
+      "catalog_status": "scaffold"
     }
   ]
 }

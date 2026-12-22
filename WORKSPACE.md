@@ -7,14 +7,14 @@ Ports repository: this checkout.
 
 ## Dedicated port repositories
 
-The eleven ports have been split into `centrexity/GamePKG_Port_<Platform>_<Game>`
+The original eleven ports have been split into `centrexity/GamePKG_Port_<Platform>_<Game>`
 repositories. 2048 and Arkanoo use the PC platform label. See
-[port-repositories.json](port-repositories.json) for the exact names and initial
-import commits. New game-specific work belongs in its dedicated repository,
+[port-repositories.json](port-repositories.json) for the exact names and
+initial or import commits. Sonic is a new development scaffold, not an imported or catalog-released recipe. New game-specific work belongs in its dedicated repository,
 including that port's `host-integration/engines/<port>` migration inputs.
 
 This repository continues to own the shared catalog and maintainer tooling.
-The eleven top-level port folders are pinned Git submodules, not copied package
+The twelve top-level port folders are pinned Git submodules, not copied package
 directories. Each recipe lives in the same-named child directory inside its
 submodule, for example `2048/2048/`. Run
 `git submodule update --init --recursive` after cloning. Shared maintainer tools

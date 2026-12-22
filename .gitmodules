@@ -42,3 +42,7 @@
 	path = twisted-metal-2
 	url = https://github.com/centrexity/GamePKG_Port_PS1_TwistedMetal2.git
 	branch = main
+[submodule "sonic-the-hedgehog"]
+	path = sonic-the-hedgehog
+	url = https://github.com/centrexity/GamePKG_Port_GEN_SonicTheHedgehog.git
+	branch = main

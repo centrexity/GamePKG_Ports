@@ -19,6 +19,8 @@ def recipe_path(name):
     row = next((row for row in repositories() if row["package_directory"] == name), None)
     if row is None:
         raise ValueError(f"unknown port: {name}")
+    if row.get("catalog_status", "recipe") != "recipe":
+        raise ValueError(f"Port {name} is a development scaffold, not a catalog recipe")
     checkout = row.get("checkout_directory", name)
     relative = Path(checkout) / row.get("recipe_subdirectory", "")
     if relative.is_absolute() or ".." in relative.parts:

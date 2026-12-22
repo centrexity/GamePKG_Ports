@@ -6,7 +6,7 @@ Shared catalog and repository index for games adapted to [GamePKG](https://githu
 
 Each port now has a dedicated repository using `GamePKG_Port_<Platform>_<Game>`.
 New port development belongs in those repositories. This repository retains the
-shared catalog, tooling, historical commits and releases. The eleven top-level
+shared catalog, tooling, historical commits and releases. The twelve top-level
 port folders are Git submodules linking directly to the dedicated repositories.
 Older app pins and package releases retain their original historical trees.
 The split preserves package IDs, publisher identity and existing update URLs.
@@ -25,8 +25,9 @@ Release URLs will move only when replacement signed assets are published.
 | `super-mario-sunshine` | [GamePKG_Port_GC_SuperMarioSunshine](https://github.com/centrexity/GamePKG_Port_GC_SuperMarioSunshine) |
 | `blast-corps` | [GamePKG_Port_N64_BlastCorps](https://github.com/centrexity/GamePKG_Port_N64_BlastCorps) |
 | `twisted-metal-2` | [GamePKG_Port_PS1_TwistedMetal2](https://github.com/centrexity/GamePKG_Port_PS1_TwistedMetal2) |
+| `sonic-the-hedgehog` (development scaffold) | [GamePKG_Port_GEN_SonicTheHedgehog](https://github.com/centrexity/GamePKG_Port_GEN_SonicTheHedgehog) |
 
-[port-repositories.json](port-repositories.json) records the package IDs, repository URLs and exact import commits. The gitlinks pin the checkout commits.
+[port-repositories.json](port-repositories.json) records the package IDs, repository URLs and exact initial/import commits. The gitlinks pin the checkout commits.
 
 Clone the port folders with their contents:
 
@@ -36,11 +37,13 @@ git clone --recurse-submodules https://github.com/centrexity/GamePKG_Ports.git
 git submodule update --init --recursive
 ```
 
-Each submodule is a complete port repository; its package recipe is inside the
+Each submodule is a dedicated port repository; its package recipe (or development placeholder) is inside the
 same-named child folder (for example `arkanoo/arkanoo/manifest.toml`).
 `python3 tools/port_sources.py arkanoo` prints the recipe path for maintainer tools.
 Commit and push game changes in the dedicated repository, then commit the updated
 submodule pointer here. GitHub displays each top-level folder as a repository link.
+
+The Genesis Sonic repository is a development scaffold only. It has no signed package or download entry in the catalog.
 
 ## Import into GamePKG
 
