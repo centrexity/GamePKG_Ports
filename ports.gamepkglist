@@ -75,9 +75,9 @@ download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0
 id = "com.sirdorksalot.blastcorps"
 description = "100% Rust statically compiled native port of Blast Corps (USA) (Rev 1) to GamePKG. Select your own Blast Corps (U) (V1.1) [!].z64 or .zip ROM; no original game data is included in this package."
 title = "N64 - Blast Corps"
-version = "0.2.0"
+version = "0.2.1"
 requires_rom = true
-download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.14/blastcorps.gamepkg"
+download_url = "https://github.com/centrexity/GamePKG_Ports/releases/download/v0.1.15/blastcorps.gamepkg"
 
 [[games]]
 id = "com.sirdorksalot.tm2"

@@ -120,7 +120,7 @@
       "source_revision": "3ee08c4446646c2242edde7bab3368a7eb444f6b",
       "checkout_directory": "blast-corps",
       "recipe_subdirectory": "blast-corps",
-      "pinned_commit": "8d0c486207f3b051693535d0e879486964c11f0e"
+      "pinned_commit": "9fccb781f8ef9ff8858c38485ea3013b84894fe4"
     },
     {
       "id": "com.sirdorksalot.tm2",
