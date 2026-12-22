@@ -1,5 +1,7 @@
 # GamePKG Ports
 
+[GamePKG host](https://github.com/centrexity/GamePKG) · [Player releases](https://github.com/centrexity/GamePKG/releases/latest) · [Download catalog](https://github.com/centrexity/GamePKG_Ports/releases/latest/download/ports.gamepkglist)
+
 Shared catalog and repository index for games adapted to [GamePKG](https://github.com/centrexity/GamePKG), maintained by Centrexity. Each port’s active source lives in its dedicated repository linked below.
 
 ## Individual port repositories
@@ -12,20 +14,20 @@ Older app pins and package releases retain their original historical trees.
 The split preserves package IDs, publisher identity and existing update URLs.
 Release URLs will move only when replacement signed assets are published.
 
-| Port package | Dedicated repository |
-| --- | --- |
-| `2048` | [GamePKG_Port_PC_2048](https://github.com/centrexity/GamePKG_Port_PC_2048) |
-| `arkanoo` | [GamePKG_Port_PC_Arkanoo](https://github.com/centrexity/GamePKG_Port_PC_Arkanoo) |
-| `zelda3` | [GamePKG_Port_SNES_Zelda3](https://github.com/centrexity/GamePKG_Port_SNES_Zelda3) |
-| `doom` | [GamePKG_Port_PC_DOOM](https://github.com/centrexity/GamePKG_Port_PC_DOOM) |
-| `cube2` | [GamePKG_Port_PC_Cube2](https://github.com/centrexity/GamePKG_Port_PC_Cube2) |
-| `takedawn` | [GamePKG_Port_XBOX_Burnout3Takedown](https://github.com/centrexity/GamePKG_Port_XBOX_Burnout3Takedown) |
-| `halo` | [GamePKG_Port_XBOX_HaloCombatEvolved](https://github.com/centrexity/GamePKG_Port_XBOX_HaloCombatEvolved) |
-| `pokemon-yellow` | [GamePKG_Port_GB_PokemonYellow](https://github.com/centrexity/GamePKG_Port_GB_PokemonYellow) |
-| `super-mario-sunshine` | [GamePKG_Port_GC_SuperMarioSunshine](https://github.com/centrexity/GamePKG_Port_GC_SuperMarioSunshine) |
-| `blast-corps` | [GamePKG_Port_N64_BlastCorps](https://github.com/centrexity/GamePKG_Port_N64_BlastCorps) |
-| `twisted-metal-2` | [GamePKG_Port_PS1_TwistedMetal2](https://github.com/centrexity/GamePKG_Port_PS1_TwistedMetal2) |
-| `sonic-the-hedgehog` (development scaffold) | [GamePKG_Port_GEN_SonicTheHedgehog](https://github.com/centrexity/GamePKG_Port_GEN_SonicTheHedgehog) |
+| Game | Source repository | Catalog status |
+| --- | --- | --- |
+| GB - Pokemon Yellow | [GamePKG_Port_GB_PokemonYellow](https://github.com/centrexity/GamePKG_Port_GB_PokemonYellow) | Catalog entry |
+| GC - Super Mario Sunshine | [GamePKG_Port_GC_SuperMarioSunshine](https://github.com/centrexity/GamePKG_Port_GC_SuperMarioSunshine) | Catalog entry |
+| GEN - Sonic the Hedgehog | [GamePKG_Port_GEN_SonicTheHedgehog](https://github.com/centrexity/GamePKG_Port_GEN_SonicTheHedgehog) | Scaffold only |
+| N64 - Blast Corps | [GamePKG_Port_N64_BlastCorps](https://github.com/centrexity/GamePKG_Port_N64_BlastCorps) | Catalog entry |
+| PC - 2048 | [GamePKG_Port_PC_2048](https://github.com/centrexity/GamePKG_Port_PC_2048) | Catalog entry |
+| PC - Arkanoo | [GamePKG_Port_PC_Arkanoo](https://github.com/centrexity/GamePKG_Port_PC_Arkanoo) | Catalog entry |
+| PC - Cube 2: Sauerbraten | [GamePKG_Port_PC_Cube2](https://github.com/centrexity/GamePKG_Port_PC_Cube2) | Catalog entry |
+| PC - DOOM | [GamePKG_Port_PC_DOOM](https://github.com/centrexity/GamePKG_Port_PC_DOOM) | Catalog entry |
+| PS1 - Twisted Metal 2 | [GamePKG_Port_PS1_TwistedMetal2](https://github.com/centrexity/GamePKG_Port_PS1_TwistedMetal2) | Catalog entry |
+| SNES - Zelda3 | [GamePKG_Port_SNES_Zelda3](https://github.com/centrexity/GamePKG_Port_SNES_Zelda3) | Catalog entry |
+| XBOX - Burnout 3: Takedown | [GamePKG_Port_XBOX_Burnout3Takedown](https://github.com/centrexity/GamePKG_Port_XBOX_Burnout3Takedown) | Catalog entry |
+| XBOX - Halo: Combat Evolved | [GamePKG_Port_XBOX_HaloCombatEvolved](https://github.com/centrexity/GamePKG_Port_XBOX_HaloCombatEvolved) | Catalog entry |
 
 [port-repositories.json](port-repositories.json) records the package IDs, repository URLs and exact initial/import commits. The gitlinks pin the checkout commits.
 

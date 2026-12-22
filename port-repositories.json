@@ -12,7 +12,8 @@
       "source_revision": "3ee08c4446646c2242edde7bab3368a7eb444f6b",
       "checkout_directory": "2048",
       "recipe_subdirectory": "2048",
-      "pinned_commit": "ca36982e9ca72dde53e614aff7cb7586a86a6003"
+      "pinned_commit": "84186c98646f56b673e98ea4cebb8d9f2e0907e8",
+      "display_title": "PC - 2048"
     },
     {
       "id": "com.gamepkg.arkanoo",
@@ -24,7 +25,8 @@
       "source_revision": "3ee08c4446646c2242edde7bab3368a7eb444f6b",
       "checkout_directory": "arkanoo",
       "recipe_subdirectory": "arkanoo",
-      "pinned_commit": "f7e95ed4175167d6325b93fb91a2a69943828bd8"
+      "pinned_commit": "6aae055dc38eb6e9924395aa108ff445346679cf",
+      "display_title": "PC - Arkanoo"
     },
     {
       "id": "com.gamepkg.zelda3",
@@ -36,7 +38,8 @@
       "source_revision": "3ee08c4446646c2242edde7bab3368a7eb444f6b",
       "checkout_directory": "zelda3",
       "recipe_subdirectory": "zelda3",
-      "pinned_commit": "7dacbc4954402a8b9f31e983753bc0da065220a9"
+      "pinned_commit": "e985495feaaeb22b2d0904707af4b9ca70b645d7",
+      "display_title": "SNES - Zelda3"
     },
     {
       "id": "com.gamepkg.doom",
@@ -48,7 +51,8 @@
       "source_revision": "3ee08c4446646c2242edde7bab3368a7eb444f6b",
       "checkout_directory": "doom",
       "recipe_subdirectory": "doom",
-      "pinned_commit": "ddc5b39ff2d4ac35f8a120058cdca41d0e92eacf"
+      "pinned_commit": "a4cd57279bc9105d30375f2d4bfc46e7073fe249",
+      "display_title": "PC - DOOM"
     },
     {
       "id": "com.gamepkg.cube2",
@@ -60,7 +64,8 @@
       "source_revision": "3ee08c4446646c2242edde7bab3368a7eb444f6b",
       "checkout_directory": "cube2",
       "recipe_subdirectory": "cube2",
-      "pinned_commit": "19608c3f2097439150dff15300c20611ea2a078d"
+      "pinned_commit": "97154d71582675da65085ce428913ade38d52b9f",
+      "display_title": "PC - Cube 2: Sauerbraten"
     },
     {
       "id": "com.gamepkg.takedawn",
@@ -72,7 +77,8 @@
       "source_revision": "3ee08c4446646c2242edde7bab3368a7eb444f6b",
       "checkout_directory": "takedawn",
       "recipe_subdirectory": "takedawn",
-      "pinned_commit": "4208ac87f6030cd3e6c3b955bd1f4de4b1a0b900"
+      "pinned_commit": "cc9f566341ed3afb2edf27b61b05afabe10394ae",
+      "display_title": "XBOX - Burnout 3: Takedown"
     },
     {
       "id": "com.gamepkg.halo",
@@ -84,7 +90,8 @@
       "source_revision": "3ee08c4446646c2242edde7bab3368a7eb444f6b",
       "checkout_directory": "halo",
       "recipe_subdirectory": "halo",
-      "pinned_commit": "0f8ef4c35fdedd6d55bf38e3ca842ea089f9027a"
+      "pinned_commit": "30e2b91334d7c437b2a266cfbc913d1852492ae8",
+      "display_title": "XBOX - Halo: Combat Evolved"
     },
     {
       "id": "com.gamepkg.pokemon-yellow",
@@ -96,7 +103,8 @@
       "source_revision": "3ee08c4446646c2242edde7bab3368a7eb444f6b",
       "checkout_directory": "pokemon-yellow",
       "recipe_subdirectory": "pokemon-yellow",
-      "pinned_commit": "4e9426b90e9fa9b48f02a3972bb5f58879804cb0"
+      "pinned_commit": "6e2cab8e32c04ff7091d17db96bd90a0560a1bd8",
+      "display_title": "GB - Pokemon Yellow"
     },
     {
       "id": "com.gamepkg.sms-port",
@@ -108,7 +116,8 @@
       "source_revision": "3ee08c4446646c2242edde7bab3368a7eb444f6b",
       "checkout_directory": "super-mario-sunshine",
       "recipe_subdirectory": "super-mario-sunshine",
-      "pinned_commit": "e68ccfedabb14db968e22b23587e959744bb5b3d"
+      "pinned_commit": "b4921581c907a6f6eaf1805846963d7bde3d217a",
+      "display_title": "GC - Super Mario Sunshine"
     },
     {
       "id": "com.sirdorksalot.blastcorps",
@@ -120,7 +129,8 @@
       "source_revision": "3ee08c4446646c2242edde7bab3368a7eb444f6b",
       "checkout_directory": "blast-corps",
       "recipe_subdirectory": "blast-corps",
-      "pinned_commit": "9fccb781f8ef9ff8858c38485ea3013b84894fe4"
+      "pinned_commit": "1a20f12acb986108ab479c60a91bd2cfa04c4cc2",
+      "display_title": "N64 - Blast Corps"
     },
     {
       "id": "com.sirdorksalot.tm2",
@@ -132,7 +142,8 @@
       "source_revision": "3ee08c4446646c2242edde7bab3368a7eb444f6b",
       "checkout_directory": "twisted-metal-2",
       "recipe_subdirectory": "twisted-metal-2",
-      "pinned_commit": "bc19842b75f5e97952a3a99a2929991b67575b6c"
+      "pinned_commit": "a11058913a59a4ff5208eb70bf964febd3055fb4",
+      "display_title": "PS1 - Twisted Metal 2"
     },
     {
       "id": "com.gamepkg.sonic-the-hedgehog",
@@ -143,8 +154,9 @@
       "initial_commit": "b09b0a85b97eab6223b0b0afcd1905021af8bf93",
       "checkout_directory": "sonic-the-hedgehog",
       "recipe_subdirectory": "sonic-the-hedgehog",
-      "pinned_commit": "b09b0a85b97eab6223b0b0afcd1905021af8bf93",
-      "catalog_status": "scaffold"
+      "pinned_commit": "cc38468ddee80a9ef29b959bfc31d3a6c6a01ab1",
+      "catalog_status": "scaffold",
+      "display_title": "GEN - Sonic the Hedgehog"
     }
   ]
 }
